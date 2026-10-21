@@ -54,7 +54,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     databaseUrl: process.env.DATABASE_URL || undefined,
     port: num(process.env.API_PORT, 4000),
     webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
-    defaultOrgSlug: process.env.ATLAS_DEFAULT_ORG ?? 'al-noor',
+    defaultOrgSlug: process.env.ATLAS_DEFAULT_ORG ?? 'DTE661',
     usersFile: process.env.ATLAS_USERS_FILE ?? path.join(root, 'private', 'users.xlsx'),
     bodyLimit: num(process.env.ATLAS_BODY_LIMIT, 1024 * 1024),
     sessionHours: num(process.env.ATLAS_SESSION_HOURS, 12),

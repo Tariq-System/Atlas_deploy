@@ -86,14 +86,14 @@ afterAll(async () => {
 
 describe('OpenID Connect sign-in', () => {
   it('is off until an administrator configures it; only administrators can configure it', async () => {
-    expect((await anon.get('/auth/sso/providers?org=al-noor')).body).toEqual([]);
-    expect((await anon.get('/auth/oidc/start?org=al-noor')).status).toBe(404);
+    expect((await anon.get('/auth/sso/providers?org=DTE661')).body).toEqual([]);
+    expect((await anon.get('/auth/oidc/start?org=DTE661')).status).toBe(404);
     const sara = await h.login('sara.almutairi');
     expect((await sara.put('/admin/sso/oidc', { enabled: true, config: {} })).status).toBe(403);
     expect((await admin.put('/admin/sso/oidc', { enabled: true, config: { issuer: 'http://evil.example.com', clientId: 'x' } })).status).toBe(400); // plain http is only allowed for localhost
     const save = await admin.put('/admin/sso/oidc', { enabled: true, config: { issuer, clientId: 'atlas-client', clientSecret: 'idp-secret' } });
     expect(save.status).toBe(200);
-    expect((await anon.get('/auth/sso/providers?org=al-noor')).body).toEqual([{ kind: 'oidc' }]);
+    expect((await anon.get('/auth/sso/providers?org=DTE661')).body).toEqual([{ kind: 'oidc' }]);
   });
 
   it('never returns the client secret and stores it encrypted', async () => {
@@ -105,50 +105,50 @@ describe('OpenID Connect sign-in', () => {
   });
 
   it('signs in an existing user (authorization code + PKCE, id token verified)', async () => {
-    const start = await anon.get('/auth/oidc/start?org=al-noor');
+    const start = await anon.get('/auth/oidc/start?org=DTE661');
     expect(start.status).toBe(200);
     const { code, state } = authorize(start.body.url, 'noura.alshammari', 'sub-noura');
-    const cb = await anon.post('/auth/oidc/callback', { org: 'al-noor', code, state });
+    const cb = await anon.post('/auth/oidc/callback', { org: 'DTE661', code, state });
     expect(cb.status).toBe(201);
     expect(cb.body.user.username).toBe('noura.alshammari');
     const me = await makeClient(h.url, cb.body.token).get('/auth/me');
     expect(me.body.role).toBe('architect');
     expect((await admin.get('/admin/audit?action=auth.sso_login')).body.total).toBeGreaterThanOrEqual(1);
     // the state cannot be replayed
-    expect((await anon.post('/auth/oidc/callback', { org: 'al-noor', code, state })).status).toBe(400);
+    expect((await anon.post('/auth/oidc/callback', { org: 'DTE661', code, state })).status).toBe(400);
   });
 
   it('never creates accounts: unknown identities are refused', async () => {
-    const start = await anon.get('/auth/oidc/start?org=al-noor');
+    const start = await anon.get('/auth/oidc/start?org=DTE661');
     const { code, state } = authorize(start.body.url, 'stranger', 'sub-x');
-    const cb = await anon.post('/auth/oidc/callback', { org: 'al-noor', code, state });
+    const cb = await anon.post('/auth/oidc/callback', { org: 'DTE661', code, state });
     expect(cb.status).toBe(403);
     expect(cb.body.code).toBe('sso_user_not_found');
     expect((await h.db.owner(async (q) => Number((await q.query('select count(*)::int as n from users')).rows[0].n)))).toBe(7);
   });
 
   it('refuses a wrong state, a bad code and disabled users', async () => {
-    const start = await anon.get('/auth/oidc/start?org=al-noor');
+    const start = await anon.get('/auth/oidc/start?org=DTE661');
     const { code } = authorize(start.body.url, 'sara.almutairi', 's');
-    expect((await anon.post('/auth/oidc/callback', { org: 'al-noor', code, state: 'forged' })).status).toBe(400);
-    const s2 = await anon.get('/auth/oidc/start?org=al-noor');
+    expect((await anon.post('/auth/oidc/callback', { org: 'DTE661', code, state: 'forged' })).status).toBe(400);
+    const s2 = await anon.get('/auth/oidc/start?org=DTE661');
     const a2 = authorize(s2.body.url, 'sara.almutairi', 's');
-    expect((await anon.post('/auth/oidc/callback', { org: 'al-noor', code: 'wrong', state: a2.state })).status).toBe(401);
+    expect((await anon.post('/auth/oidc/callback', { org: 'DTE661', code: 'wrong', state: a2.state })).status).toBe(401);
     const users = (await admin.get('/admin/users')).body;
     const lina = users.find((u: any) => u.username === 'lina.alqasim');
     await admin.patch(`/admin/users/${lina.id}`, { status: 'disabled' });
-    const s3 = await anon.get('/auth/oidc/start?org=al-noor');
+    const s3 = await anon.get('/auth/oidc/start?org=DTE661');
     const a3 = authorize(s3.body.url, 'lina.alqasim', 'lina');
-    expect((await anon.post('/auth/oidc/callback', { org: 'al-noor', code: a3.code, state: a3.state })).status).toBe(403);
+    expect((await anon.post('/auth/oidc/callback', { org: 'DTE661', code: a3.code, state: a3.state })).status).toBe(403);
     await admin.patch(`/admin/users/${lina.id}`, { status: 'active' });
   });
 
   it('rejects an id token with a wrong nonce', async () => {
-    const start = await anon.get('/auth/oidc/start?org=al-noor');
+    const start = await anon.get('/auth/oidc/start?org=DTE661');
     const u = new URL(start.body.url);
     const code = 'c' + crypto.randomBytes(4).toString('hex');
     codes.set(code, { nonce: 'different-nonce', challenge: u.searchParams.get('code_challenge')!, username: 'sara.almutairi', sub: 's' });
-    expect((await anon.post('/auth/oidc/callback', { org: 'al-noor', code, state: u.searchParams.get('state') })).status).toBe(401);
+    expect((await anon.post('/auth/oidc/callback', { org: 'DTE661', code, state: u.searchParams.get('state') })).status).toBe(401);
   });
 });
 
@@ -192,35 +192,35 @@ describe('SAML 2.0 sign-in', () => {
   });
 
   it('exposes service provider metadata and a sign-in redirect once configured', async () => {
-    expect((await anon.get('/auth/saml/start?org=al-noor')).status).toBe(404);
+    expect((await anon.get('/auth/saml/start?org=DTE661')).status).toBe(404);
     const save = await admin.put('/admin/sso/saml', {
       enabled: true,
       config: { entryPoint: 'https://idp.test/sso', issuer: 'https://atlas.test/saml', idpCert: idpPublicPem, usernameAttribute: 'nameID' },
     });
     expect(save.status).toBe(200);
-    const meta = await fetch(`${h.url}/auth/saml/metadata?org=al-noor`);
+    const meta = await fetch(`${h.url}/auth/saml/metadata?org=DTE661`);
     expect(meta.headers.get('content-type')).toContain('xml');
     const xml = await meta.text();
     expect(xml).toContain('EntityDescriptor');
     expect(xml).toContain('https://atlas.test/saml');
-    const start = await anon.get('/auth/saml/start?org=al-noor');
+    const start = await anon.get('/auth/saml/start?org=DTE661');
     expect(start.body.url).toContain('https://idp.test/sso?SAMLRequest=');
   });
 
   it('signs in with a validly signed assertion', async () => {
-    const res = await anon.post('/auth/saml/acs', { org: 'al-noor', SAMLResponse: await signedResponse('majed.aldosari') });
+    const res = await anon.post('/auth/saml/acs', { org: 'DTE661', SAMLResponse: await signedResponse('majed.aldosari') });
     expect(res.status).toBe(201);
     expect(res.body.user.username).toBe('majed.aldosari');
     expect(res.body.user.role).toBe('auditor');
   });
 
   it('rejects a tampered assertion, a wrong signer, a wrong audience and unknown users', async () => {
-    expect((await anon.post('/auth/saml/acs', { org: 'al-noor', SAMLResponse: await signedResponse('majed.aldosari', { tamper: true }) })).status).toBe(401);
+    expect((await anon.post('/auth/saml/acs', { org: 'DTE661', SAMLResponse: await signedResponse('majed.aldosari', { tamper: true }) })).status).toBe(401);
     const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
-    expect((await anon.post('/auth/saml/acs', { org: 'al-noor', SAMLResponse: await signedResponse('majed.aldosari', { key: other }) })).status).toBe(401);
-    expect((await anon.post('/auth/saml/acs', { org: 'al-noor', SAMLResponse: await signedResponse('majed.aldosari', { audience: 'https://someone-else' }) })).status).toBe(401);
-    const unknown = await anon.post('/auth/saml/acs', { org: 'al-noor', SAMLResponse: await signedResponse('stranger') });
+    expect((await anon.post('/auth/saml/acs', { org: 'DTE661', SAMLResponse: await signedResponse('majed.aldosari', { key: other }) })).status).toBe(401);
+    expect((await anon.post('/auth/saml/acs', { org: 'DTE661', SAMLResponse: await signedResponse('majed.aldosari', { audience: 'https://someone-else' }) })).status).toBe(401);
+    const unknown = await anon.post('/auth/saml/acs', { org: 'DTE661', SAMLResponse: await signedResponse('stranger') });
     expect(unknown.status).toBe(403);
-    expect((await anon.post('/auth/saml/acs', { org: 'al-noor', SAMLResponse: 'garbage' })).status).toBe(401);
+    expect((await anon.post('/auth/saml/acs', { org: 'DTE661', SAMLResponse: 'garbage' })).status).toBe(401);
   });
 });

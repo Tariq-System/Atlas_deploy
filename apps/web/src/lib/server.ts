@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 
 export const SESSION_COOKIE = 'atlas_session';
 export const API_ORIGIN = process.env.ATLAS_API_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? '4000'}`;
-export const DEFAULT_ORG = process.env.ATLAS_DEFAULT_ORG ?? 'al-noor';
+export const DEFAULT_ORG = process.env.ATLAS_DEFAULT_ORG ?? 'DTE661';
 
 /** Client address as seen by the web server, forwarded so the API can rate-limit per client. */
 export function clientAddress(req: NextRequest): string {

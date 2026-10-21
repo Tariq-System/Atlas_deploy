@@ -20,7 +20,7 @@
    ```
    احفظ المفتاحين في مدير كلمات مرور خارج الخادم.
 4. **المشروع في Hostwares**: اختر المستودع، والنوع Docker (يستخدم `Dockerfile`)، أو Node بأمر البناء `npm ci && npm run build` وأمر التشغيل `node scripts/start.mjs`. المنفذ يُقرأ من `PORT`.
-5. **متغيرات البيئة** (Environment): `NODE_ENV=production`، `WEB_ORIGIN=https://dte661.hostwares.app`، `DATABASE_URL`، `ATLAS_MASTER_KEY`، `ATLAS_BACKUP_KEY`، `ATLAS_USERS_B64`، `ATLAS_DEFAULT_ORG=al-noor`، و`ATLAS_SEED_DEMO=true` للعرض (أو `false` لمستودع فارغ).
+5. **متغيرات البيئة** (Environment): `NODE_ENV=production`، `WEB_ORIGIN=https://dte661.hostwares.app`، `DATABASE_URL`، `ATLAS_MASTER_KEY`، `ATLAS_BACKUP_KEY`، `ATLAS_USERS_B64`، `ATLAS_DEFAULT_ORG=DTE661`، و`ATLAS_SEED_DEMO=true` للعرض (أو `false` لمستودع فارغ).
 6. **النطاق**: اربط `dte661.hostwares.app` بالمشروع (الشهادة تلقائية).
 7. **القرص الدائم** (Volume) على `/data` للنسخ الاحتياطية والمفاتيح إن كان متاحاً؛ بدونه تضيع النسخ عند إعادة النشر (قاعدة البيانات نفسها آمنة لأنها خارجية).
 
