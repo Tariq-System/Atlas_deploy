@@ -24,13 +24,18 @@ export class CryptoService {
     if (fromEnv) {
       this.master = Buffer.from(fromEnv, 'hex');
       if (this.master.length !== 32) throw new Error('ATLAS_MASTER_KEY must be 64 hex characters (32 bytes)');
+    } else if (process.env.NODE_ENV === 'production' && process.env.ATLAS_ALLOW_GENERATED_KEYS !== 'true') {
+      // hosting: a key generated on a disk that can be replaced would make stored secrets unreadable after a redeploy
+      throw new Error('ATLAS_MASTER_KEY is required in production (64 hex characters). Set ATLAS_ALLOW_GENERATED_KEYS=true only when ATLAS_DATA_DIR is a persistent disk.');
     } else {
       this.master = this.loadOrCreate(path.join(keyDir, 'master.key'), () => crypto.randomBytes(32).toString('hex'), 'hex');
     }
 
     const pemFile = process.env.ATLAS_AUDIT_SIGNING_KEY_FILE;
     let pem: string;
-    if (pemFile) {
+    if (process.env.ATLAS_AUDIT_SIGNING_KEY_B64) {
+      pem = Buffer.from(process.env.ATLAS_AUDIT_SIGNING_KEY_B64, 'base64').toString('utf8');
+    } else if (pemFile) {
       pem = fs.readFileSync(pemFile, 'utf8');
     } else {
       const file = path.join(keyDir, 'audit-signing.pem');

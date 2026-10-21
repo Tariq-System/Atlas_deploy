@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { Role, parseRole } from '@atlas/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { BCRYPT_COST } from '../auth/auth.service';
@@ -181,7 +183,16 @@ export class SeedService {
   /** Make sure the organization and the users of the users file exist. Safe to run on every start. */
   async run(): Promise<void> {
     let users: SeedUser[] = [];
-    if (fs.existsSync(this.cfg.usersFile)) users = await readUsersFile(this.cfg.usersFile);
+    if (process.env.ATLAS_USERS_B64) {
+      // hosting without file mounts: the users file arrives base64-encoded in a secret variable
+      const tmp = path.join(os.tmpdir(), `atlas-users-${process.pid}.xlsx`);
+      fs.writeFileSync(tmp, Buffer.from(process.env.ATLAS_USERS_B64, 'base64'), { mode: 0o600 });
+      try {
+        users = await readUsersFile(tmp);
+      } finally {
+        fs.rmSync(tmp, { force: true });
+      }
+    } else if (fs.existsSync(this.cfg.usersFile)) users = await readUsersFile(this.cfg.usersFile);
     else this.log.warn(`Users file not found: ${this.cfg.usersFile}. No users were added.`);
 
     let orgId: string | null = null;

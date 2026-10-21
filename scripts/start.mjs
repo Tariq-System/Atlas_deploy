@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dev = process.argv.includes('--dev');
 const apiPort = process.env.API_PORT ?? '4000';
-const webPort = process.env.WEB_PORT ?? process.env.PORT ?? '3000';
+const webPort = process.env.PORT ?? process.env.WEB_PORT ?? '3000';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function run(cmd, args, opts = {}) {
