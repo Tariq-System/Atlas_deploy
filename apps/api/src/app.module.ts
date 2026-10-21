@@ -1,0 +1,73 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AdminController } from './admin/admin.controller';
+import { AuditService } from './audit/audit.service';
+import { AuthController } from './auth/auth.controller';
+import { AuthService } from './auth/auth.service';
+import { SsoController } from './auth/sso.controller';
+import { SsoService } from './auth/sso.service';
+import { AuthGuard } from './common/auth.guard';
+import { IdempotencyInterceptor } from './common/idempotency.interceptor';
+import { RateLimiter } from './common/rate-limiter';
+import { AppConfig, CONFIG, loadConfig } from './config';
+import { DbService } from './db/db.service';
+import { DiagramsController } from './diagrams/diagrams.controller';
+import { DiagramsService } from './diagrams/diagrams.service';
+import { AllExceptionsFilter } from './errors';
+import { GovernanceController } from './governance/governance.controller';
+import { GovernanceService } from './governance/governance.service';
+import { HealthController } from './health.controller';
+import { MetamodelController } from './metamodel/metamodel.controller';
+import { MetamodelService } from './metamodel/metamodel.service';
+import { NotificationsService } from './notifications/notifications.service';
+import { RepositoryOps } from './repository/repository-ops';
+import { RepositoryController } from './repository/repository.controller';
+import { RepositoryService } from './repository/repository.service';
+import { SeedService } from './seed/seed.service';
+import { BackupService } from './security/backup.service';
+import { CryptoService } from './security/crypto.service';
+import { IsolationService } from './security/isolation.service';
+import { SchedulerService } from './security/scheduler.service';
+import { WorkController } from './work/work.controller';
+import { WorkService } from './work/work.service';
+
+export function buildModule(config: AppConfig = loadConfig()) {
+  @Module({
+    controllers: [
+      HealthController,
+      AuthController,
+      SsoController,
+      AdminController,
+      MetamodelController,
+      RepositoryController,
+      DiagramsController,
+      GovernanceController,
+      WorkController,
+    ],
+    providers: [
+      { provide: CONFIG, useValue: config },
+      DbService,
+      CryptoService,
+      RateLimiter,
+      AuditService,
+      AuthService,
+      SsoService,
+      MetamodelService,
+      RepositoryOps,
+      NotificationsService,
+      GovernanceService,
+      RepositoryService,
+      DiagramsService,
+      WorkService,
+      BackupService,
+      IsolationService,
+      SchedulerService,
+      SeedService,
+      { provide: APP_GUARD, useClass: AuthGuard },
+      { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+      { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    ],
+  })
+  class AppModule {}
+  return AppModule;
+}

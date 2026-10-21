@@ -1,0 +1,287 @@
+import { Injectable } from '@nestjs/common';
+import {
+  AttributeDef,
+  DEFINITION_COMPONENTS,
+  EXTENSION_TEMPLATES,
+  LAYERS,
+  OBJECT_TYPES,
+  RELATIONSHIP_TYPES,
+  RELATION_KINDS,
+  VIEWPOINTS,
+  expandTemplate,
+  findTemplate,
+  relationshipKey,
+  relationshipNames,
+  validateRelationship,
+  RelationshipCheckResult,
+  coverage,
+} from '@atlas/metamodel';
+import { AuditService } from '../audit/audit.service';
+import { AuthService } from '../auth/auth.service';
+import { AuthCtx } from '../common/auth-context';
+import { DbService, Q, json } from '../db/db.service';
+import { badRequest, conflict, notFound } from '../errors';
+
+export interface Catalog {
+  types: Map<string, { key: string; layer: string; name_en: string; name_ar: string; attributes: AttributeDef[]; is_standard: boolean }>;
+  rules: { relation: string; source: string; target: string; key: string }[];
+}
+
+const KEY_RE = /^[a-z][a-z0-9_]{1,48}$/;
+
+@Injectable()
+export class MetamodelService {
+  constructor(
+    private readonly db: DbService,
+    private readonly audit: AuditService,
+    private readonly auth: AuthService,
+  ) {}
+
+  /** Copy the standard catalogue into an organization (types are stored per organization, not shared). */
+  async installStandard(q: Q, orgId: string): Promise<void> {
+    for (const t of OBJECT_TYPES) {
+      await q.query(
+        `insert into object_types(org_id, key, layer, name_en, name_ar, archimate, attributes, is_standard, source)
+         values ($1,$2,$3,$4,$5,$6,$7::jsonb,true,'standard') on conflict do nothing`,
+        [orgId, t.key, t.layer, t.en, t.ar, t.archimate, json(t.attributes)],
+      );
+    }
+    for (const r of RELATIONSHIP_TYPES) {
+      await q.query(
+        `insert into relationship_types(org_id, key, relation, source_type, target_type, name_en, name_ar, is_standard, source)
+         values ($1,$2,$3,$4,$5,$6,$7,true,'standard') on conflict do nothing`,
+        [orgId, r.key, r.relation, r.source, r.target, r.en, r.ar],
+      );
+    }
+    for (const v of VIEWPOINTS) {
+      await q.query(
+        'insert into viewpoints(org_id, key, name_en, name_ar, domain, origin, types) values ($1,$2,$3,$4,$5,$6,$7::jsonb) on conflict do nothing',
+        [orgId, v.key, v.en, v.ar, v.domain, v.origin, json(v.types)],
+      );
+    }
+    for (const c of DEFINITION_COMPONENTS) {
+      await q.query(
+        'insert into definition_components(org_id, key, name_en, name_ar, domain, types) values ($1,$2,$3,$4,$5,$6::jsonb) on conflict do nothing',
+        [orgId, c.key, c.en, c.ar, c.domain, json(c.types)],
+      );
+    }
+  }
+
+  /** Types and relationship rules of the caller's organization (RLS limits the query). */
+  async loadCatalog(q: Q): Promise<Catalog> {
+    const types = new Map<string, any>();
+    for (const r of (await q.query('select key, layer, name_en, name_ar, attributes, is_standard from object_types')).rows) types.set(r.key, r);
+    const rules = (await q.query('select key, relation, source_type as source, target_type as target from relationship_types')).rows;
+    return { types, rules };
+  }
+
+  /** Check one relationship against the organization's metamodel. */
+  async checkRelationship(
+    q: Q,
+    input: { relation: string; sourceType: string; targetType: string; sourceId?: string; targetId?: string },
+    catalog?: Catalog,
+  ): Promise<RelationshipCheckResult> {
+    const cat = catalog ?? (await this.loadCatalog(q));
+    const existing =
+      input.sourceId && input.targetId
+        ? (
+            await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = $1 and target_id = $2', [
+              input.sourceId,
+              input.targetId,
+            ])
+          ).rows
+        : [];
+    return validateRelationship(input, cat.rules, new Set(cat.types.keys()), new Set<string>(RELATION_KINDS), existing);
+  }
+
+  async overview(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const n = async (sql: string) => Number((await q.query<{ n: number }>(sql)).rows[0].n);
+      return {
+        objectTypes: await n('select count(*)::int as n from object_types'),
+        standardObjectTypes: await n('select count(*)::int as n from object_types where is_standard'),
+        relationshipTypes: await n('select count(*)::int as n from relationship_types'),
+        standardRelationshipTypes: await n('select count(*)::int as n from relationship_types where is_standard'),
+        viewpoints: await n('select count(*)::int as n from viewpoints'),
+        definitionComponents: await n('select count(*)::int as n from definition_components'),
+        templatesApplied: await n('select count(*)::int as n from applied_templates'),
+      };
+    });
+  }
+
+  async objectTypes(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) =>
+      (
+        await q.query(
+          `select t.key, t.layer, t.name_en as "nameEn", t.name_ar as "nameAr", t.archimate, t.attributes, t.is_standard as "isStandard", t.source,
+                  (select count(*)::int from objects o where o.type_key = t.key) as "objectCount"
+           from object_types t order by t.layer, t.name_en`,
+        )
+      ).rows,
+    );
+  }
+
+  async relationshipTypes(ctx: AuthCtx, f: { relation?: string; type?: string }) {
+    return this.db.tx(ctx, async (q) => {
+      const params: any[] = [];
+      const where: string[] = [];
+      if (f.relation) {
+        params.push(f.relation);
+        where.push(`relation = $${params.length}`);
+      }
+      if (f.type) {
+        params.push(f.type);
+        where.push(`(source_type = $${params.length} or target_type = $${params.length})`);
+      }
+      return (
+        await q.query(
+          `select key, relation, source_type as "sourceType", target_type as "targetType", name_en as "nameEn", name_ar as "nameAr", is_standard as "isStandard", source
+           from relationship_types ${where.length ? 'where ' + where.join(' and ') : ''} order by relation, source_type, target_type`,
+          params,
+        )
+      ).rows;
+    });
+  }
+
+  async viewpoints(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const objs = (await q.query('select type_key, count(*)::int as n from objects group by type_key')).rows;
+      const counts = new Map(objs.map((r) => [r.type_key, Number(r.n)]));
+      return (await q.query('select key, name_en as "nameEn", name_ar as "nameAr", domain, origin, types from viewpoints order by origin, name_en')).rows.map((v) => ({
+        ...v,
+        ...coverage(v.types as string[], counts),
+      }));
+    });
+  }
+
+  async definitionModel(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const objs = (await q.query('select type_key, count(*)::int as n from objects group by type_key')).rows;
+      const counts = new Map(objs.map((r) => [r.type_key, Number(r.n)]));
+      const comps = (await q.query('select key, name_en as "nameEn", name_ar as "nameAr", domain, types from definition_components order by domain, name_en')).rows;
+      return comps.map((c) => ({
+        ...c,
+        ...coverage(c.types as string[], counts),
+      }));
+    });
+  }
+
+  async templates(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const applied = new Map((await q.query('select template_key, applied_at from applied_templates')).rows.map((r) => [r.template_key, r.applied_at]));
+      return EXTENSION_TEMPLATES.map((t) => ({
+        key: t.key,
+        nameEn: t.en,
+        nameAr: t.ar,
+        descriptionEn: t.descriptionEn,
+        descriptionAr: t.descriptionAr,
+        objectTypes: t.objectTypes.map((o) => ({ key: o.key, nameEn: o.en, nameAr: o.ar })),
+        relationshipTypeCount: t.relationshipTypes.length,
+        extraAttributeCount: t.extraAttributes.reduce((s, a) => s + a.attributes.length, 0),
+        appliedAt: applied.get(t.key) ?? null,
+      }));
+    });
+  }
+
+  /** Extend this organization's metamodel with a ready-made template. */
+  async applyTemplate(ctx: AuthCtx, key: string) {
+    const tpl = findTemplate(key);
+    if (!tpl) throw notFound('template_not_found');
+    const expanded = expandTemplate(tpl);
+    return this.db.tx(ctx, async (q) => {
+      const already = await q.query('select 1 from applied_templates where template_key = $1', [key]);
+      if (already.rows.length) throw conflict('template_already_applied');
+      for (const t of expanded.objectTypes) {
+        const clash = await q.query('select 1 from object_types where key = $1', [t.key]);
+        if (clash.rows.length) throw conflict('type_key_exists', { key: t.key });
+        await q.query(
+          `insert into object_types(org_id, key, layer, name_en, name_ar, archimate, attributes, is_standard, source)
+           values ($1,$2,$3,$4,$5,null,$6::jsonb,false,$7)`,
+          [ctx.orgId, t.key, t.layer, t.en, t.ar, json(t.attributes), key],
+        );
+      }
+      for (const ex of expanded.extraAttributes) {
+        const row = (await q.query('select attributes from object_types where key = $1', [ex.type])).rows[0];
+        if (!row) continue;
+        const attrs: AttributeDef[] = row.attributes;
+        for (const a of ex.attributes) if (!attrs.some((x) => x.key === a.key)) attrs.push(a);
+        await q.query('update object_types set attributes = $2::jsonb where key = $1', [ex.type, json(attrs)]);
+      }
+      for (const r of expanded.relationshipTypes) {
+        await q.query(
+          `insert into relationship_types(org_id, key, relation, source_type, target_type, name_en, name_ar, is_standard, source)
+           values ($1,$2,$3,$4,$5,$6,$7,false,$8) on conflict do nothing`,
+          [ctx.orgId, r.key, r.relation, r.source, r.target, r.en, r.ar, key],
+        );
+      }
+      await q.query('insert into applied_templates(org_id, template_key, applied_by) values ($1,$2,$3)', [ctx.orgId, key, ctx.userId]);
+      await this.audit.log(q, this.auth.actor(ctx), {
+        action: 'metamodel.template_applied',
+        entityType: 'template',
+        entityId: key,
+        details: { objectTypes: expanded.objectTypes.length, relationshipTypes: expanded.relationshipTypes.length },
+      });
+      return { ok: true, objectTypes: expanded.objectTypes.length, relationshipTypes: expanded.relationshipTypes.length };
+    });
+  }
+
+  async createObjectType(ctx: AuthCtx, input: { key?: string; nameEn?: string; nameAr?: string; layer?: string }) {
+    const key = String(input?.key ?? '');
+    if (!KEY_RE.test(key)) throw badRequest('invalid_key');
+    if (!input.nameEn?.trim() || !input.nameAr?.trim()) throw badRequest('missing_names');
+    if (!LAYERS.includes(input.layer as any)) throw badRequest('invalid_layer');
+    return this.db.tx(ctx, async (q) => {
+      if ((await q.query('select 1 from object_types where key = $1', [key])).rows.length) throw conflict('type_key_exists', { key });
+      await q.query(
+        `insert into object_types(org_id, key, layer, name_en, name_ar, archimate, attributes, is_standard, source)
+         values ($1,$2,$3,$4,$5,null,$6::jsonb,false,'custom')`,
+        [ctx.orgId, key, input.layer, input.nameEn!.trim().slice(0, 100), input.nameAr!.trim().slice(0, 100), json([{ key: 'owner', en: 'Owner', ar: 'المالك', type: 'text' }])],
+      );
+      await this.audit.log(q, this.auth.actor(ctx), { action: 'metamodel.object_type_created', entityType: 'object_type', entityId: key });
+      return { key };
+    });
+  }
+
+  async addAttribute(ctx: AuthCtx, typeKey: string, attr: Partial<AttributeDef>) {
+    if (!attr?.key || !KEY_RE.test(attr.key)) throw badRequest('invalid_key');
+    if (!attr.en?.trim() || !attr.ar?.trim()) throw badRequest('missing_names');
+    if (!['text', 'longtext', 'number', 'date', 'boolean', 'enum'].includes(attr.type as string)) throw badRequest('invalid_attribute_type');
+    if (attr.type === 'enum' && !(attr.options?.length)) throw badRequest('enum_needs_options');
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select attributes from object_types where key = $1', [typeKey])).rows[0];
+      if (!row) throw notFound('type_not_found');
+      const attrs: AttributeDef[] = row.attributes;
+      if (attrs.some((a) => a.key === attr.key)) throw conflict('attribute_exists', { key: attr.key });
+      attrs.push({
+        key: attr.key!,
+        en: attr.en!.trim().slice(0, 100),
+        ar: attr.ar!.trim().slice(0, 100),
+        type: attr.type as AttributeDef['type'],
+        required: !!attr.required,
+        options: attr.type === 'enum' ? attr.options : undefined,
+      });
+      await q.query('update object_types set attributes = $2::jsonb where key = $1', [typeKey, json(attrs)]);
+      await this.audit.log(q, this.auth.actor(ctx), { action: 'metamodel.attribute_added', entityType: 'object_type', entityId: typeKey, details: { attribute: attr.key } });
+      return { ok: true };
+    });
+  }
+
+  async createRelationshipType(ctx: AuthCtx, input: { relation?: string; source?: string; target?: string }) {
+    if (!RELATION_KINDS.includes(input?.relation as any)) throw badRequest('unknown_relation');
+    return this.db.tx(ctx, async (q) => {
+      const cat = await this.loadCatalog(q);
+      const s = cat.types.get(input.source ?? '');
+      const t = cat.types.get(input.target ?? '');
+      if (!s || !t) throw badRequest('unknown_type');
+      const key = relationshipKey(input.relation!, s.key, t.key);
+      if (cat.rules.some((r) => r.key === key)) throw conflict('relationship_type_exists');
+      const names = relationshipNames(input.relation as any, s.name_en, s.name_ar, t.name_en, t.name_ar);
+      await q.query(
+        `insert into relationship_types(org_id, key, relation, source_type, target_type, name_en, name_ar, is_standard, source) values ($1,$2,$3,$4,$5,$6,$7,false,'custom')`,
+        [ctx.orgId, key, input.relation, s.key, t.key, names.en, names.ar],
+      );
+      await this.audit.log(q, this.auth.actor(ctx), { action: 'metamodel.relationship_type_created', entityType: 'relationship_type', entityId: key });
+      return { key };
+    });
+  }
+}

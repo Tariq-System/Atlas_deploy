@@ -1,0 +1,20 @@
+node_modules
+dist
+.next
+data
+*.log
+.env
+.env.local
+
+# Environment files and secrets
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private local files
+/private/
+
+# Operating system files
+.DS_Store
+Thumbs.db

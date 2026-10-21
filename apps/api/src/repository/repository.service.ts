@@ -1,0 +1,192 @@
+import { Injectable } from '@nestjs/common';
+import { AuthService } from '../auth/auth.service';
+import { AuthCtx } from '../common/auth-context';
+import { clampInt, isUuid } from '../common/util';
+import { DbService, Q } from '../db/db.service';
+import { badRequest, notFound } from '../errors';
+import { GovernanceService } from '../governance/governance.service';
+import { MetamodelService } from '../metamodel/metamodel.service';
+import { Operation, RepositoryOps } from './repository-ops';
+
+const OBJ_COLS = `o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.description, o.status, o.attributes, o.version,
+  o.created_at as "createdAt", o.updated_at as "updatedAt", o.created_by as "createdBy", o.updated_by as "updatedBy"`;
+
+export type WriteResult =
+  | { routed: false; id: string; kind: 'object' | 'relationship' }
+  | { routed: true; changeSetId: string; number?: number; status?: string; seq?: number };
+
+@Injectable()
+export class RepositoryService {
+  constructor(
+    private readonly db: DbService,
+    private readonly ops: RepositoryOps,
+    private readonly gov: GovernanceService,
+    private readonly mm: MetamodelService,
+    private readonly auth: AuthService,
+  ) {}
+
+  // ---------------------------------------------------------------- reads
+
+  async list(ctx: AuthCtx, f: { type?: string; q?: string; status?: string; limit?: number; offset?: number; ids?: string[] }) {
+    const limit = clampInt(f.limit, 50, 1, 500);
+    const offset = clampInt(f.offset, 0, 0, 1_000_000);
+    return this.db.tx(ctx, async (q) => {
+      const params: any[] = [];
+      const where: string[] = [];
+      if (f.type) {
+        params.push(f.type);
+        where.push(`o.type_key = $${params.length}`);
+      }
+      if (f.status) {
+        params.push(f.status);
+        where.push(`o.status = $${params.length}`);
+      }
+      if (f.q) {
+        params.push(`%${f.q.replace(/[%_]/g, '\\$&')}%`);
+        where.push(`(o.name ilike $${params.length} or coalesce(o.name_ar,'') ilike $${params.length} or coalesce(o.description,'') ilike $${params.length})`);
+      }
+      if (f.ids?.length) {
+        params.push(f.ids.filter(isUuid));
+        where.push(`o.id = any($${params.length}::uuid[])`);
+      }
+      const w = where.length ? `where ${where.join(' and ')}` : '';
+      const total = Number((await q.query(`select count(*)::int as n from objects o ${w}`, params)).rows[0].n);
+      const rows = (await q.query(`select ${OBJ_COLS} from objects o ${w} order by o.type_key, o.name limit ${limit} offset ${offset}`, params)).rows;
+      return { total, rows };
+    });
+  }
+
+  async get(ctx: AuthCtx, id: string) {
+    if (!isUuid(id)) throw notFound('object_not_found');
+    return this.db.tx(ctx, async (q) => {
+      const obj = (await q.query(`select ${OBJ_COLS} from objects o where o.id = $1`, [id])).rows[0];
+      if (!obj) throw notFound('object_not_found');
+      const type = (await q.query('select key, layer, name_en as "nameEn", name_ar as "nameAr", attributes from object_types where key = $1', [obj.typeKey])).rows[0];
+      const rel = `r.id, r.relation, r.label, r.created_at as "createdAt"`;
+      const outgoing = (
+        await q.query(
+          `select ${rel}, o.id as "otherId", o.name as "otherName", o.name_ar as "otherNameAr", o.type_key as "otherType" from relationships r join objects o on o.id = r.target_id where r.source_id = $1 order by r.relation, o.name`,
+          [id],
+        )
+      ).rows;
+      const incoming = (
+        await q.query(
+          `select ${rel}, o.id as "otherId", o.name as "otherName", o.name_ar as "otherNameAr", o.type_key as "otherType" from relationships r join objects o on o.id = r.source_id where r.target_id = $1 order by r.relation, o.name`,
+          [id],
+        )
+      ).rows;
+      const versions = (
+        await q.query(
+          `select v.version, v.action, v.changed_at as "changedAt", v.change_set_id as "changeSetId", u.name as "changedByName", v.snapshot
+           from object_versions v left join users u on u.id = v.changed_by where v.object_id = $1 order by v.version desc, v.changed_at desc`,
+          [id],
+        )
+      ).rows;
+      const pending = (
+        await q.query(
+          `select distinct cs.id, cs.number, cs.title, cs.status from change_set_items i join change_sets cs on cs.id = i.change_set_id
+           where cs.status not in ('applied','rejected','withdrawn') and (i.target_id = $1::uuid or i.payload->>'sourceId' = $1::text or i.payload->>'targetId' = $1::text)`,
+          [id],
+        )
+      ).rows;
+      return { ...obj, type, outgoing, incoming, versions, pendingChangeSets: pending };
+    });
+  }
+
+  async stats(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const n = async (sql: string) => Number((await q.query<{ n: number }>(sql)).rows[0].n);
+      const byType = (await q.query('select type_key as "typeKey", count(*)::int as n from objects group by type_key order by n desc')).rows;
+      const byLayer = (await q.query('select t.layer, count(*)::int as n from objects o join object_types t on t.key = o.type_key group by t.layer order by n desc')).rows;
+      return {
+        objects: await n('select count(*)::int as n from objects'),
+        relationships: await n('select count(*)::int as n from relationships'),
+        diagrams: await n('select count(*)::int as n from diagrams'),
+        byType,
+        byLayer,
+        withoutOwner: await n("select count(*)::int as n from objects where coalesce(attributes->>'owner','') = ''"),
+      };
+    });
+  }
+
+  async relationships(ctx: AuthCtx, f: { objectId?: string; limit?: number }) {
+    const limit = clampInt(f.limit, 500, 1, 2000);
+    return this.db.tx(ctx, async (q) => {
+      const params: any[] = [];
+      let where = '';
+      if (f.objectId) {
+        if (!isUuid(f.objectId)) return [];
+        params.push(f.objectId);
+        where = 'where r.source_id = $1 or r.target_id = $1';
+      }
+      return (
+        await q.query(
+          `select r.id, r.relation, r.label, r.source_id as "sourceId", r.target_id as "targetId", s.name as "sourceName", s.type_key as "sourceType", t.name as "targetName", t.type_key as "targetType"
+           from relationships r join objects s on s.id = r.source_id join objects t on t.id = r.target_id ${where} order by r.created_at limit ${limit}`,
+          params,
+        )
+      ).rows;
+    });
+  }
+
+  // --------------------------------------------------------------- writes
+
+  /** Types touched by an operation, to decide whether the policy governs it. */
+  private async typesTouched(q: Q, o: Operation): Promise<string[]> {
+    switch (o.op) {
+      case 'create_object':
+        return [String(o.payload?.typeKey ?? '')];
+      case 'update_object':
+      case 'delete_object': {
+        if (!isUuid(o.targetId)) throw notFound('object_not_found');
+        const r = (await q.query('select type_key from objects where id = $1', [o.targetId])).rows[0];
+        if (!r) throw notFound('object_not_found');
+        return [r.type_key];
+      }
+      case 'create_relationship': {
+        const ids = [o.payload?.sourceId, o.payload?.targetId].filter(isUuid);
+        if (ids.length !== 2) throw badRequest('invalid_relationship_ends');
+        const rows = (await q.query('select type_key from objects where id = any($1::uuid[])', [ids])).rows;
+        if (rows.length < 1) throw notFound('object_not_found');
+        return rows.map((r) => r.type_key);
+      }
+      case 'delete_relationship': {
+        if (!isUuid(o.targetId)) throw notFound('relationship_not_found');
+        const rows = (await q.query('select s.type_key as a, t.type_key as b from relationships r join objects s on s.id = r.source_id join objects t on t.id = r.target_id where r.id = $1', [o.targetId])).rows;
+        if (!rows[0]) throw notFound('relationship_not_found');
+        return [rows[0].a, rows[0].b];
+      }
+    }
+    return [];
+  }
+
+  /**
+   * Write entry point used by the API. Governed edits (and any edit that names a draft change set)
+   * are routed to the approval path instead of changing the repository directly.
+   */
+  async write(ctx: AuthCtx, o: Operation, changeSetId?: string): Promise<WriteResult> {
+    return this.db.tx(ctx, async (q) => {
+      if (changeSetId) {
+        if (!isUuid(changeSetId)) throw notFound('change_set_not_found');
+        const cs = (await q.query('select id, created_by, status from change_sets where id = $1 for update', [changeSetId])).rows[0];
+        if (!cs) throw notFound('change_set_not_found');
+        if (cs.created_by !== ctx.userId) throw badRequest('not_change_set_author');
+        if (cs.status !== 'draft') throw badRequest('change_set_not_draft');
+        const item = await this.gov.appendItem(q, ctx.orgId, changeSetId, o);
+        return { routed: true as const, changeSetId, seq: item.seq };
+      }
+      const policy = await this.gov.loadPolicy(q);
+      const types = await this.typesTouched(q, o);
+      if (this.gov.isGoverned(policy, types)) {
+        const catalog = await this.mm.loadCatalog(q);
+        const clean = await this.ops.validate(q, o, catalog); // reject invalid edits before they reach reviewers
+        const title = await this.ops.describe(q, clean);
+        return this.gov.routeSingle(ctx, q, clean, title);
+      }
+      const catalog = await this.mm.loadCatalog(q);
+      const clean = await this.ops.validate(q, o, catalog);
+      const res = await this.ops.apply(q, { actor: this.auth.actor(ctx) }, clean);
+      return { routed: false as const, ...res };
+    });
+  }
+}

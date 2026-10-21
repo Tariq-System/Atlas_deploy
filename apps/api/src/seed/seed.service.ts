@@ -1,0 +1,324 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
+import * as fs from 'node:fs';
+import { Role, parseRole } from '@atlas/metamodel';
+import { AuditService } from '../audit/audit.service';
+import { BCRYPT_COST } from '../auth/auth.service';
+import { AppConfig, CONFIG } from '../config';
+import { DbService, Q, json } from '../db/db.service';
+import { DEFAULT_GOVERNED_TYPES, GovernanceService } from '../governance/governance.service';
+import { MetamodelService } from '../metamodel/metamodel.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { Operation, RepositoryOps } from '../repository/repository-ops';
+import { CryptoService } from '../security/crypto.service';
+
+export interface SeedUser {
+  username: string;
+  name: string;
+  role: Role;
+  password: string;
+}
+
+/** Read the users spreadsheet. Usernames, names and passwords are taken exactly as written in the file. */
+export async function readUsersFile(file: string): Promise<SeedUser[]> {
+  const ExcelJS = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(file);
+  const ws = wb.worksheets[0];
+  const header = new Map<string, number>();
+  ws.getRow(1).eachCell((cell, col) => header.set(String(cell.value ?? '').trim().toLowerCase(), col));
+  for (const need of ['username', 'name', 'role', 'password']) if (!header.has(need)) throw new Error(`Users file: missing column "${need}"`);
+  const text = (row: any, col: string): string => {
+    const v = row.getCell(header.get(col)!).value as any;
+    if (v && typeof v === 'object' && 'richText' in v) return v.richText.map((r: any) => r.text).join('');
+    return v === null || v === undefined ? '' : String(v);
+  };
+  const users: SeedUser[] = [];
+  ws.eachRow((row, n) => {
+    if (n === 1) return;
+    const username = text(row, 'username').trim();
+    if (!username) return;
+    users.push({ username, name: text(row, 'name').trim(), role: parseRole(text(row, 'role')), password: text(row, 'password') });
+  });
+  return users;
+}
+
+type Ref = string;
+interface Obj {
+  ref: Ref;
+  type: string;
+  en: string;
+  ar: string;
+  attrs?: Record<string, unknown>;
+  description?: string;
+}
+
+const O = (ref: Ref, type: string, en: string, ar: string, attrs: Record<string, unknown> = {}, description?: string): Obj => ({ ref, type, en, ar, attrs, description });
+
+const OBJECTS: Obj[] = [
+  // motivation
+  O('drv_digital', 'driver', 'Digital transformation programme', 'برنامج التحول الرقمي', { owner: 'Strategy office' }),
+  O('stk_board', 'stakeholder', 'Executive board', 'المجلس التنفيذي', { owner: 'Strategy office' }),
+  O('goal_sat', 'goal', 'Improve beneficiary satisfaction', 'تحسين رضا المستفيدين', { owner: 'Service delivery', target_date: '2027-12-31' }),
+  O('goal_digital', 'goal', 'Deliver all services digitally', 'تقديم جميع الخدمات رقمياً', { owner: 'Service delivery', target_date: '2028-06-30' }),
+  O('prin_reuse', 'principle', 'Reuse before buy before build', 'إعادة الاستخدام قبل الشراء قبل البناء', { owner: 'Enterprise architecture' }),
+  O('req_invoice', 'requirement', 'Invoices issued within 24 hours', 'إصدار الفواتير خلال 24 ساعة', { owner: 'Finance IT', priority: 'high' }),
+  O('req_audit', 'requirement', 'Every financial change is auditable', 'قابلية تدقيق كل تغيير مالي', { priority: 'high' }),
+  // strategy
+  O('cap_billing', 'capability', 'Billing and invoicing', 'الفوترة وإصدار الفواتير', { owner: 'Finance IT', lifecycle: 'active', priority: 'high' }),
+  O('cap_payments', 'capability', 'Payment collection', 'تحصيل المدفوعات', { owner: 'Finance IT', lifecycle: 'active', priority: 'high' }),
+  O('cap_customer', 'capability', 'Customer management', 'إدارة المستفيدين', { lifecycle: 'active', priority: 'medium' }),
+  O('cap_fraud', 'capability', 'Fraud management', 'إدارة الاحتيال', { lifecycle: 'planned', priority: 'medium' }),
+  // business
+  O('org_finance', 'organization_unit', 'Finance department', 'إدارة المالية', { owner: 'Director of Finance' }),
+  O('org_it', 'organization_unit', 'IT operations', 'عمليات تقنية المعلومات', { owner: 'Yousef Al-Shehri' }),
+  O('role_billing', 'business_role', 'Billing officer', 'موظف الفوترة', { owner: 'Finance department' }),
+  O('bp_issue', 'business_process', 'Issue invoice', 'إصدار الفاتورة', { owner: 'Finance department', lifecycle: 'active', criticality: 'high' }),
+  O('bp_collect', 'business_process', 'Collect payment', 'تحصيل الدفعة', { owner: 'Finance department', lifecycle: 'active', criticality: 'high' }),
+  O('bp_dispute', 'business_process', 'Handle billing dispute', 'معالجة نزاع الفاتورة', { lifecycle: 'active', criticality: 'medium' }),
+  O('bs_invoicing', 'business_service', 'Invoicing service', 'خدمة الفوترة', { owner: 'Service delivery', lifecycle: 'active', criticality: 'high' }),
+  O('bs_payment', 'business_service', 'Payment service', 'خدمة السداد', { owner: 'Service delivery', lifecycle: 'active', criticality: 'high' }),
+  O('bo_invoice', 'business_object', 'Invoice', 'الفاتورة', { owner: 'Finance department', classification: 'confidential' }),
+  O('bo_customer', 'business_object', 'Beneficiary record', 'سجل المستفيد', { owner: 'Service delivery', classification: 'confidential' }),
+  // application
+  O('app_billing', 'application_component', 'Billing core system', 'نظام الفوترة الأساسي', { owner: 'Finance IT', lifecycle: 'phasing_out', criticality: 'high', annual_cost: 240000, vendor: 'Oracle', version: '12', compliance: 'SOX' }),
+  O('app_payhub', 'application_component', 'Payment hub', 'مركز المدفوعات', { owner: 'Finance IT', lifecycle: 'active', criticality: 'high', annual_cost: 180000, vendor: 'In-house', version: '3.1' }),
+  O('app_portal', 'application_component', 'Beneficiary portal', 'بوابة المستفيدين', { owner: 'Service delivery', lifecycle: 'active', criticality: 'high', annual_cost: 120000, version: '5.2' }),
+  O('app_orders', 'application_component', 'Orders gateway', 'بوابة الطلبات', { owner: 'Finance IT', lifecycle: 'active', criticality: 'medium', annual_cost: 90000 }),
+  O('app_fraud', 'application_component', 'Fraud engine', 'محرك كشف الاحتيال', { lifecycle: 'planned', criticality: 'medium' }),
+  O('app_registry', 'application_component', 'Document registry', 'سجل المستندات', { lifecycle: 'active', criticality: 'low', annual_cost: 30000 }),
+  O('as_invoice', 'application_service', 'Invoice issuing service', 'خدمة إصدار الفواتير', { owner: 'Finance IT', lifecycle: 'active' }),
+  O('as_payment', 'application_service', 'Payment processing service', 'خدمة معالجة المدفوعات', { owner: 'Finance IT', lifecycle: 'active' }),
+  O('ai_billing', 'application_interface', 'Billing integration interface', 'واجهة تكامل الفوترة', { owner: 'Finance IT', lifecycle: 'active' }),
+  O('ai_orders', 'application_interface', 'Orders integration interface', 'واجهة تكامل الطلبات', { owner: 'Finance IT', lifecycle: 'active' }),
+  O('do_invoice', 'data_object', 'Invoice data', 'بيانات الفاتورة', { owner: 'Finance IT', classification: 'confidential' }),
+  O('do_customer', 'data_object', 'Beneficiary data', 'بيانات المستفيد', { classification: 'confidential' }),
+  // technology
+  O('node_web', 'node', 'web-billing-01', 'web-billing-01', { owner: 'IT operations', lifecycle: 'active', criticality: 'high', annual_cost: 15000 }),
+  O('node_db', 'node', 'db-server-01', 'db-server-01', { owner: 'IT operations', lifecycle: 'active', criticality: 'high', annual_cost: 40000 }),
+  O('sw_oracle', 'system_software', 'Oracle Database 12', 'قاعدة بيانات Oracle 12', { owner: 'IT operations', lifecycle: 'phasing_out', vendor: 'Oracle', version: '12', annual_cost: 90000 }),
+  O('sw_pg', 'system_software', 'PostgreSQL 16', 'قاعدة بيانات PostgreSQL 16', { owner: 'IT operations', lifecycle: 'active', vendor: 'PostgreSQL', version: '16', annual_cost: 0 }),
+  O('sw_kafka', 'system_software', 'Kafka 3.5', 'منصة Kafka 3.5', { owner: 'IT operations', lifecycle: 'active', vendor: 'Apache', version: '3.5' }),
+  O('ts_db', 'technology_service', 'Database service', 'خدمة قواعد البيانات', { owner: 'IT operations', lifecycle: 'active' }),
+  // implementation
+  O('wp_modern', 'work_package', 'Billing modernization', 'تحديث نظام الفوترة', { owner: 'Finance IT', priority: 'high', target_date: '2027-06-30', annual_cost: undefined }),
+  O('plat_base', 'plateau', 'Baseline 2026', 'الوضع الراهن 2026', { owner: 'Enterprise architecture', target_date: '2026-12-31' }),
+  O('plat_target', 'plateau', 'Target 2027', 'الوضع المستهدف 2027', { owner: 'Enterprise architecture', target_date: '2027-12-31' }),
+  O('gap_billing', 'gap', 'Legacy billing gap', 'فجوة نظام الفوترة القديم', { owner: 'Enterprise architecture', priority: 'high' }),
+];
+
+const RELS: [string, Ref, Ref][] = [
+  ['influence', 'drv_digital', 'goal_digital'],
+  ['influence', 'stk_board', 'drv_digital'],
+  ['influence', 'goal_digital', 'goal_sat'],
+  ['realization', 'req_invoice', 'goal_sat'],
+  ['association', 'req_audit', 'wp_modern'],
+  ['serving', 'cap_payments', 'cap_billing'],
+  ['assignment', 'org_finance', 'role_billing'],
+  ['assignment', 'role_billing', 'bp_issue'],
+  ['assignment', 'role_billing', 'bp_collect'],
+  ['realization', 'bp_issue', 'bs_invoicing'],
+  ['realization', 'bp_collect', 'bs_payment'],
+  ['access', 'bp_issue', 'bo_invoice'],
+  ['access', 'bp_collect', 'bo_invoice'],
+  ['access', 'bp_dispute', 'bo_invoice'],
+  ['serving', 'as_invoice', 'bp_issue'],
+  ['serving', 'as_payment', 'bp_collect'],
+  ['realization', 'app_billing', 'as_invoice'],
+  ['realization', 'app_payhub', 'as_payment'],
+  ['assignment', 'app_billing', 'ai_billing'],
+  ['assignment', 'app_orders', 'ai_orders'],
+  ['access', 'app_billing', 'do_invoice'],
+  ['access', 'app_portal', 'do_customer'],
+  ['access', 'app_payhub', 'do_invoice'],
+  ['flow', 'app_orders', 'app_billing'],
+  ['flow', 'app_billing', 'app_payhub'],
+  ['flow', 'app_payhub', 'app_portal'],
+  ['aggregation', 'plat_base', 'app_billing'],
+  ['aggregation', 'plat_target', 'app_payhub'],
+  ['aggregation', 'plat_target', 'app_fraud'],
+  ['association', 'gap_billing', 'plat_base'],
+  ['association', 'gap_billing', 'plat_target'],
+  ['serving', 'ts_db', 'app_billing'],
+  ['serving', 'ts_db', 'app_payhub'],
+  ['serving', 'sw_oracle', 'app_billing'],
+  ['serving', 'sw_pg', 'app_payhub'],
+  ['serving', 'sw_kafka', 'app_payhub'],
+  ['realization', 'node_db', 'ts_db'],
+  ['realization', 'do_invoice', 'bo_invoice'],
+];
+
+const DIAGRAMS: { name: string; description: string; viewpoint: string; refs: Ref[] }[] = [
+  {
+    name: 'Billing landscape',
+    description: 'Applications, interfaces and technology that support billing.',
+    viewpoint: 'application_cooperation',
+    refs: ['ai_orders', 'ai_billing', 'app_orders', 'app_billing', 'app_payhub', 'app_portal', 'sw_oracle', 'sw_pg', 'sw_kafka'],
+  },
+  {
+    name: 'Invoice to technology',
+    description: 'From the invoicing service down to the infrastructure.',
+    viewpoint: 'service_realization',
+    refs: ['bs_invoicing', 'bp_issue', 'as_invoice', 'app_billing', 'ts_db', 'node_db', 'bo_invoice'],
+  },
+];
+
+@Injectable()
+export class SeedService {
+  private readonly log = new Logger('Seed');
+
+  constructor(
+    private readonly db: DbService,
+    private readonly mm: MetamodelService,
+    private readonly gov: GovernanceService,
+    private readonly ops: RepositoryOps,
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
+    private readonly crypto: CryptoService,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
+  ) {}
+
+  /** Make sure the organization and the users of the users file exist. Safe to run on every start. */
+  async run(): Promise<void> {
+    let users: SeedUser[] = [];
+    if (fs.existsSync(this.cfg.usersFile)) users = await readUsersFile(this.cfg.usersFile);
+    else this.log.warn(`Users file not found: ${this.cfg.usersFile}. No users were added.`);
+
+    let orgId: string | null = null;
+    let created = false;
+    await this.db.owner(async (q) => {
+      const org = (await q.query('select id from orgs where slug = $1', [this.cfg.defaultOrgSlug])).rows[0];
+      if (org) {
+        orgId = org.id;
+      } else {
+        orgId = (await q.query("insert into orgs(slug, name_en, name_ar) values ($1, 'Al-Noor', 'النور') returning id", [this.cfg.defaultOrgSlug])).rows[0].id;
+        created = true;
+        await this.mm.installStandard(q, orgId!);
+        await this.gov.installWorkflows(q, orgId!);
+        await q.query(
+          `insert into governance_policy(org_id, governed_types, approver_roles, allow_self_approval, workflow_key) values ($1,$2::jsonb,'["administrator","architect"]'::jsonb,false,'standard_change')`,
+          [orgId, json(DEFAULT_GOVERNED_TYPES)],
+        );
+      }
+      // add users that are in the file but not in the database; existing accounts keep their current password
+      for (const u of users) {
+        const exists = (await q.query('select 1 from users where lower(username) = lower($1)', [u.username])).rows.length;
+        if (exists) continue;
+        const hash = await bcrypt.hash(u.password, BCRYPT_COST);
+        await q.query('insert into users(org_id, username, name, role, password_hash) values ($1,$2,$3,$4,$5)', [orgId, u.username, u.name, u.role, hash]);
+        this.log.log(`user added: ${u.username} (${u.role})`);
+      }
+    });
+    if (created && this.cfg.seedDemoData && users.length) await this.demoData(orgId!);
+  }
+
+  private async demoData(orgId: string): Promise<void> {
+    this.log.log('creating demo repository content');
+    const people = await this.db.owner(async (q) => (await q.query('select id, username, name, role from users')).rows);
+    // demo actors are chosen by role, so any users file with an administrator works
+    const as = (role: string, nth = 0) => {
+      const list = people.filter((x) => x.role === role);
+      const p = list[nth] ?? list[0] ?? people.find((x) => x.role === 'administrator') ?? people[0];
+      return { orgId, userId: p.id, username: p.username, name: p.name, role: p.role as Role, scope: 'write' as const };
+    };
+    const theeb = as('administrator'); // administrator: applies change sets
+    const sara = as('architect'); // architect: reviews
+    const noura = sara; // architect: authors the model
+    const huda = as('contributor'); // contributor: proposes changes
+    const yousef = as('contributor', 1).userId === huda.userId ? sara : as('contributor', 1);
+
+    const ids = new Map<Ref, string>();
+    await this.db.tx({ orgId }, async (q) => {
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (a: { orgId: string; userId: string; username: string }, op: Operation) => {
+        const clean = await this.ops.validate(q, op, catalog);
+        return this.ops.apply(q, { actor: { orgId, userId: a.userId, name: a.username } }, clean);
+      };
+      for (const o of OBJECTS) {
+        const attrs = Object.fromEntries(Object.entries(o.attrs ?? {}).filter(([, v]) => v !== undefined));
+        const author = ['capability', 'goal', 'principle', 'requirement', 'driver', 'stakeholder', 'plateau', 'gap'].includes(o.type) ? sara : noura;
+        const r = await make(author, { op: 'create_object', payload: { typeKey: o.type, name: o.en, nameAr: o.ar, description: o.description, attributes: attrs } });
+        ids.set(o.ref, r.id);
+      }
+      for (const [relation, s, t] of RELS) {
+        const sid = ids.get(s);
+        const tid = ids.get(t);
+        if (!sid || !tid || sid === tid) continue;
+        await make(noura, { op: 'create_relationship', payload: { relation, sourceId: sid, targetId: tid } });
+      }
+      // diagrams
+      for (const d of DIAGRAMS) {
+        const objectIds = d.refs.map((r) => ids.get(r)!).filter(Boolean);
+        const rels = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [objectIds])).rows;
+        const { autoLayout } = await import('@atlas/metamodel');
+        const pos = autoLayout(objectIds.map((id) => ({ id, width: 190, height: 58 })), rels.map((r) => ({ source: r.sourceId, target: r.targetId })));
+        const content = { nodes: objectIds.map((id) => ({ objectId: id, x: Math.round(pos[id].x), y: Math.round(pos[id].y) })), edges: rels };
+        const row = (
+          await q.query('insert into diagrams(org_id, name, viewpoint_key, description, content, created_by, updated_by) values ($1,$2,$3,$4,$5::jsonb,$6,$6) returning id', [
+            orgId,
+            d.name,
+            d.viewpoint,
+            d.description,
+            json(content),
+            noura.userId,
+          ])
+        ).rows[0];
+        await q.query('insert into diagram_versions(org_id, diagram_id, version, name, content, note, saved_by) values ($1,$2,1,$3,$4::jsonb,$5,$6)', [orgId, row.id, d.name, json(content), 'created', noura.userId]);
+        await this.audit.log(q, { orgId, userId: noura.userId, name: noura.username }, { action: 'diagram.created', entityType: 'diagram', entityId: row.id, details: { name: d.name } });
+      }
+    });
+
+    // Governance examples go through the real workflow engine.
+    await this.db.tx({ orgId }, async (q) => {
+      const actorOf = (c: any) => ({ orgId, userId: c.userId, name: c.username });
+      // 1) a finished change set: submitted by Noura, approved by Sara, applied by Theeb
+      const done = await this.gov.createDraft(q, actorOf(huda) as any, { title: 'Add fraud engine to the billing landscape', description: 'Plan the fraud engine as a new application and connect it to the payment hub.' });
+      await this.gov.appendItem(q, orgId, done, { op: 'update_object', targetId: ids.get('app_fraud'), payload: { attributes: { owner: 'Finance IT', annual_cost: 60000 } } });
+      await this.gov.appendItem(q, orgId, done, { op: 'create_relationship', payload: { relation: 'flow', sourceId: ids.get('app_payhub'), targetId: ids.get('app_fraud') } });
+      await this.gov.performTransition(q, huda as any, done, 'submit', 'Ready for review.');
+      await this.gov.performTransition(q, sara as any, done, 'approve', 'Looks consistent with the target architecture.');
+      await this.gov.performTransition(q, theeb as any, done, 'apply');
+
+      // 2) a change set waiting for review (by Noura)
+      const waiting = await this.gov.createDraft(q, actorOf(noura) as any, { title: 'Retire the legacy document registry interface', description: 'Documents move to the new registry next quarter.' });
+      await this.gov.appendItem(q, orgId, waiting, { op: 'update_object', targetId: ids.get('app_registry'), payload: { attributes: { lifecycle: 'phasing_out' } } });
+      await this.gov.appendItem(q, orgId, waiting, { op: 'create_object', payload: { typeKey: 'application_component', name: 'Records management system', nameAr: 'نظام إدارة السجلات', attributes: { owner: 'Service delivery', lifecycle: 'planned' } } });
+      await this.gov.appendItem(q, orgId, waiting, { op: 'create_relationship', payload: { relation: 'flow', sourceId: ids.get('app_registry'), targetRef: 2 } });
+      await this.gov.performTransition(q, noura as any, waiting, 'submit');
+
+      // 3) a draft by Huda (contributor)
+      const draft = await this.gov.createDraft(q, actorOf(huda) as any, { title: 'Update Beneficiary portal ownership and cost', description: 'Draft: confirm figures with Finance before submitting.' });
+      await this.gov.appendItem(q, orgId, draft, { op: 'update_object', targetId: ids.get('app_portal'), payload: { attributes: { owner: 'Service delivery directorate', annual_cost: 135000 } } });
+
+      // tasks
+      for (const [assignee, by, title, desc] of [
+        [huda, sara, 'Confirm the owner of the Fraud engine', 'The owner attribute is empty. Answer or update it.'],
+        [yousef, theeb, 'Review hosting of web-billing-01', 'Check the environment and criticality values.'],
+      ] as const) {
+        await q.query('insert into tasks(org_id, title, description, assignee_id, created_by, due_date) values ($1,$2,$3,$4,$5,$6)', [orgId, title, desc, assignee.userId, by.userId, new Date(Date.now() + 14 * 86400000)]);
+        await this.notifications.notify(q, orgId, [assignee.userId], 'task_assigned', { title, actor: by.username }, '/tasks');
+      }
+
+      // a data quality questionnaire: applications without an owner
+      const qn = (
+        await q.query(`insert into questionnaires(org_id, title, description, target_type, attribute_keys, created_by) values ($1,$2,$3,'application_component','["owner","lifecycle"]'::jsonb,$4) returning id`, [
+          orgId,
+          'Application ownership check',
+          'Applications with a missing owner or lifecycle stage. Confirm the values.',
+          sara.userId,
+        ])
+      ).rows[0];
+      const task = (
+        await q.query(`insert into tasks(org_id, title, description, assignee_id, created_by, related_type, related_id) values ($1,'Application ownership check','Answer the questionnaire.',$2,$3,'questionnaire',$4) returning id`, [orgId, huda.userId, sara.userId, qn.id])
+      ).rows[0];
+      const incomplete = (await q.query("select id, attributes from objects where type_key = 'application_component' order by name")).rows.filter((o) => !o.attributes.owner || !o.attributes.lifecycle);
+      for (const o of incomplete) {
+        await q.query('insert into questionnaire_assignments(org_id, questionnaire_id, object_id, assignee_id, task_id) values ($1,$2,$3,$4,$5)', [orgId, qn.id, o.id, huda.userId, task.id]);
+      }
+      if (incomplete.length) await this.notifications.notify(q, orgId, [huda.userId], 'questionnaire_assigned', { title: 'Application ownership check', count: incomplete.length, actor: sara.username }, `/questionnaires/${qn.id}`);
+    });
+
+    await this.audit.createCheckpoint({ orgId, userId: theeb.userId, name: theeb.username } as any);
+    this.log.log('demo content ready');
+  }
+}
