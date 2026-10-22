@@ -4,7 +4,7 @@ services:
   - type: web
     name: dte661
     runtime: docker
-    plan: starter
+    plan: standard
     healthCheckPath: /login
     autoDeploy: true
     envVars:
