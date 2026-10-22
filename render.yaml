@@ -1,0 +1,34 @@
+# Render Blueprint for ATLAS: one Docker web service (web + API) and a PostgreSQL database.
+# Secrets are not stored here: Render asks for the three "sync: false" values when the Blueprint is created.
+services:
+  - type: web
+    name: dte661
+    runtime: docker
+    plan: starter
+    healthCheckPath: /login
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WEB_ORIGIN
+        value: https://dte661.onrender.com
+      - key: ATLAS_DEFAULT_ORG
+        value: DTE661
+      - key: ATLAS_SEED_DEMO
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dte661-db
+          property: connectionString
+      - key: ATLAS_MASTER_KEY
+        sync: false
+      - key: ATLAS_BACKUP_KEY
+        sync: false
+      - key: ATLAS_USERS_B64
+        sync: false
+
+databases:
+  - name: dte661-db
+    plan: free
+    databaseName: atlas
+    user: atlas
