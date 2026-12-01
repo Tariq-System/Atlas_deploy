@@ -26,6 +26,12 @@ services:
         sync: false
       - key: ATLAS_USERS_B64
         sync: false
+      - key: ATLAS_AI_URL
+        value: https://ollama.com
+      - key: ATLAS_AI_MODEL
+        value: gemma4:31b
+      - key: ATLAS_AI_KEY
+        sync: false
 
 databases:
   - name: dte661-db
