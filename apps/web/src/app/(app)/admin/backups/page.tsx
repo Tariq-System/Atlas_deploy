@@ -1,147 +1,264 @@
+// @ts-nocheck
 'use client';
-
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useState } from 'react';
 import { Badge, Button, Empty, ErrorBox, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { Person } from '@/components/common';
 import { api, useFetch } from '@/lib/api';
 import { useI18n } from '@/i18n';
-
-function size(n: number): string {
-  if (n > 1_000_000) return `${(n / 1_000_000).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(n / 1000))} KB`;
+function size(n) {
+    if (n > 1000000) return "".concat((n / 1000000).toFixed(1), " MB");
+    return "".concat(Math.max(1, Math.round(n / 1000)), " KB");
 }
-
 export default function BackupsPage() {
-  const { t, fmtDateTime, fmtNumber } = useI18n();
-  const { toast } = useToast();
-  const onError = useErrorToast();
-  const list = useFetch<any[]>('/admin/backups');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [report, setReport] = useState<any | null>(null);
-
-  async function create() {
-    setBusy('create');
-    try {
-      await api('/admin/backups', { method: 'POST' });
-      toast(t('backup.created'));
-      list.reload();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function test(id: string) {
-    setBusy(id);
-    try {
-      const r = await api<any>(`/admin/backups/${id}/restore-test`, { method: 'POST' });
-      setReport({ id, ...r });
-      toast(r.ok ? t('backup.testPassed') : t('backup.testFailed'), r.ok ? 'success' : 'danger');
-      list.reload();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <>
-      <PageHead
-        eyebrow={t('nav.sec.admin')}
-        title={t('backup.title')}
-        lede={t('backup.lede')}
-        actions={
-          <Button variant="primary" onClick={create} disabled={busy === 'create'}>
-            <Icon name="database" /> {t('backup.create')}
-          </Button>
+    const { t, fmtDateTime, fmtNumber } = useI18n();
+    const { toast } = useToast();
+    const onError = useErrorToast();
+    const list = useFetch('/admin/backups');
+    const [busy, setBusy] = useState(null);
+    const [report, setReport] = useState(null);
+    async function create() {
+        setBusy('create');
+        try {
+            await api('/admin/backups', {
+                method: 'POST'
+            });
+            toast(t('backup.created'));
+            list.reload();
+        } catch (e) {
+            onError(e);
+        } finally{
+            setBusy(null);
         }
-      />
-      <div className="banner" data-tone="info" role="note">
-        <p>{t('backup.keyNotice')}</p>
-      </div>
-      <ErrorBox error={list.error} onRetry={list.reload} />
-      {list.loading && !list.data ? <Loading /> : null}
-      {list.data && list.data.length === 0 ? (
-        <div className="atlas-surface">
-          <Empty>{t('backup.empty')}</Empty>
-        </div>
-      ) : null}
-      {list.data && list.data.length > 0 ? (
-        <div className="atlas-surface table-scroll">
-          <table className="data-table">
-            <caption className="sr-only">{t('backup.title')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('backup.file')}</th>
-                <th scope="col">{t('common.date')}</th>
-                <th scope="col">{t('repo.changedBy')}</th>
-                <th scope="col" className="num">
-                  {t('backup.size')}
-                </th>
-                <th scope="col">{t('backup.restoreTest')}</th>
-                <th scope="col">
-                  <span className="sr-only">{t('common.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.map((b) => (
-                <tr key={b.id}>
-                  <td>
-                    <div className="mono">{b.filename}</div>
-                    <div className="small mono" title={b.sha256}>
-                      SHA-256 {b.sha256.slice(0, 16)}…
-                    </div>
-                  </td>
-                  <td>{fmtDateTime(b.createdAt)}</td>
-                  <td>
-                    <Person name={b.createdByName} />
-                  </td>
-                  <td className="num">{size(b.sizeBytes)}</td>
-                  <td>
-                    {b.restoreTest ? (
-                      <>
-                        <Badge tone={b.restoreTest.ok ? 'success' : 'danger'}>{b.restoreTest.ok ? t('backup.testPassed') : t('backup.testFailed')}</Badge>
-                        <div className="small">{fmtDateTime(b.restoreTestedAt)}</div>
-                      </>
-                    ) : (
-                      <Badge tone="warning">{t('backup.notTested')}</Badge>
-                    )}
-                  </td>
-                  <td>
-                    <div className="row">
-                      <Button size="sm" onClick={() => test(b.id)} disabled={busy === b.id}>
-                        {busy === b.id ? t('common.loading') : t('backup.runTest')}
-                      </Button>
-                      <a className="atlas-btn" data-size="sm" href={`/api/proxy/admin/backups/${b.id}/download`} download>
-                        <Icon name="download" /> {t('common.download')}
-                      </a>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-
-      {report ? (
-        <section className="atlas-surface section" data-pad="true" aria-labelledby="h-report" style={{ marginTop: 16 }}>
-          <h2 id="h-report" style={{ fontSize: 17 }}>
-            {t('backup.report')}
-          </h2>
-          <ol className="stack" style={{ paddingInlineStart: 20 }}>
-            {report.steps.map((s: any) => (
-              <li key={s.name} className="check-item" data-ok={s.ok}>
-                <strong>{t(`backup.step.${s.name}`)}</strong> — {s.ok ? t('backup.ok') : t('backup.fail')}
-                {s.detail ? <span className="small"> · {s.detail}</span> : null}
-              </li>
-            ))}
-          </ol>
-          <p className="small">{t('backup.reportSummary', { rows: fmtNumber(report.restoredRows), ms: fmtNumber(report.durationMs) })}</p>
-        </section>
-      ) : null}
-    </>
-  );
+    }
+    async function test(id) {
+        setBusy(id);
+        try {
+            const r = await api("/admin/backups/".concat(id, "/restore-test"), {
+                method: 'POST'
+            });
+            setReport({
+                id,
+                ...r
+            });
+            toast(r.ok ? t('backup.testPassed') : t('backup.testFailed'), r.ok ? 'success' : 'danger');
+            list.reload();
+        } catch (e) {
+            onError(e);
+        } finally{
+            setBusy(null);
+        }
+    }
+    return /*#__PURE__*/ _jsxs(_Fragment, {
+        children: [
+            /*#__PURE__*/ _jsx(PageHead, {
+                eyebrow: t('nav.sec.admin'),
+                title: t('backup.title'),
+                lede: t('backup.lede'),
+                actions: /*#__PURE__*/ _jsxs(Button, {
+                    variant: "primary",
+                    onClick: create,
+                    disabled: busy === 'create',
+                    children: [
+                        /*#__PURE__*/ _jsx(Icon, {
+                            name: "database"
+                        }),
+                        " ",
+                        t('backup.create')
+                    ]
+                })
+            }),
+            /*#__PURE__*/ _jsx("div", {
+                className: "banner",
+                "data-tone": "info",
+                role: "note",
+                children: /*#__PURE__*/ _jsx("p", {
+                    children: t('backup.keyNotice')
+                })
+            }),
+            /*#__PURE__*/ _jsx(ErrorBox, {
+                error: list.error,
+                onRetry: list.reload
+            }),
+            list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
+            list.data && list.data.length === 0 ? /*#__PURE__*/ _jsx("div", {
+                className: "atlas-surface",
+                children: /*#__PURE__*/ _jsx(Empty, {
+                    children: t('backup.empty')
+                })
+            }) : null,
+            list.data && list.data.length > 0 ? /*#__PURE__*/ _jsx("div", {
+                className: "atlas-surface table-scroll",
+                children: /*#__PURE__*/ _jsxs("table", {
+                    className: "data-table",
+                    children: [
+                        /*#__PURE__*/ _jsx("caption", {
+                            className: "sr-only",
+                            children: t('backup.title')
+                        }),
+                        /*#__PURE__*/ _jsx("thead", {
+                            children: /*#__PURE__*/ _jsxs("tr", {
+                                children: [
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('backup.file')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('common.date')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('repo.changedBy')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        className: "num",
+                                        children: t('backup.size')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('backup.restoreTest')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: /*#__PURE__*/ _jsx("span", {
+                                            className: "sr-only",
+                                            children: t('common.actions')
+                                        })
+                                    })
+                                ]
+                            })
+                        }),
+                        /*#__PURE__*/ _jsx("tbody", {
+                            children: list.data.map((b)=>/*#__PURE__*/ _jsxs("tr", {
+                                    children: [
+                                        /*#__PURE__*/ _jsxs("td", {
+                                            children: [
+                                                /*#__PURE__*/ _jsx("div", {
+                                                    className: "mono",
+                                                    children: b.filename
+                                                }),
+                                                /*#__PURE__*/ _jsxs("div", {
+                                                    className: "small mono",
+                                                    title: b.sha256,
+                                                    children: [
+                                                        "SHA-256 ",
+                                                        b.sha256.slice(0, 16),
+                                                        "…"
+                                                    ]
+                                                })
+                                            ]
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: fmtDateTime(b.createdAt)
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: /*#__PURE__*/ _jsx(Person, {
+                                                name: b.createdByName
+                                            })
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            className: "num",
+                                            children: size(b.sizeBytes)
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: b.restoreTest ? /*#__PURE__*/ _jsxs(_Fragment, {
+                                                children: [
+                                                    /*#__PURE__*/ _jsx(Badge, {
+                                                        tone: b.restoreTest.ok ? 'success' : 'danger',
+                                                        children: b.restoreTest.ok ? t('backup.testPassed') : t('backup.testFailed')
+                                                    }),
+                                                    /*#__PURE__*/ _jsx("div", {
+                                                        className: "small",
+                                                        children: fmtDateTime(b.restoreTestedAt)
+                                                    })
+                                                ]
+                                            }) : /*#__PURE__*/ _jsx(Badge, {
+                                                tone: "warning",
+                                                children: t('backup.notTested')
+                                            })
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: /*#__PURE__*/ _jsxs("div", {
+                                                className: "row",
+                                                children: [
+                                                    /*#__PURE__*/ _jsx(Button, {
+                                                        size: "sm",
+                                                        onClick: ()=>test(b.id),
+                                                        disabled: busy === b.id,
+                                                        children: busy === b.id ? t('common.loading') : t('backup.runTest')
+                                                    }),
+                                                    /*#__PURE__*/ _jsxs("a", {
+                                                        className: "atlas-btn",
+                                                        "data-size": "sm",
+                                                        href: "/api/proxy/admin/backups/".concat(b.id, "/download"),
+                                                        download: true,
+                                                        children: [
+                                                            /*#__PURE__*/ _jsx(Icon, {
+                                                                name: "download"
+                                                            }),
+                                                            " ",
+                                                            t('common.download')
+                                                        ]
+                                                    })
+                                                ]
+                                            })
+                                        })
+                                    ]
+                                }, b.id))
+                        })
+                    ]
+                })
+            }) : null,
+            report ? /*#__PURE__*/ _jsxs("section", {
+                className: "atlas-surface section",
+                "data-pad": "true",
+                "aria-labelledby": "h-report",
+                style: {
+                    marginTop: 16
+                },
+                children: [
+                    /*#__PURE__*/ _jsx("h2", {
+                        id: "h-report",
+                        style: {
+                            fontSize: 17
+                        },
+                        children: t('backup.report')
+                    }),
+                    /*#__PURE__*/ _jsx("ol", {
+                        className: "stack",
+                        style: {
+                            paddingInlineStart: 20
+                        },
+                        children: report.steps.map((s)=>/*#__PURE__*/ _jsxs("li", {
+                                className: "check-item",
+                                "data-ok": s.ok,
+                                children: [
+                                    /*#__PURE__*/ _jsx("strong", {
+                                        children: t("backup.step.".concat(s.name))
+                                    }),
+                                    " — ",
+                                    s.ok ? t('backup.ok') : t('backup.fail'),
+                                    s.detail ? /*#__PURE__*/ _jsxs("span", {
+                                        className: "small",
+                                        children: [
+                                            " \xb7 ",
+                                            s.detail
+                                        ]
+                                    }) : null
+                                ]
+                            }, s.name))
+                    }),
+                    /*#__PURE__*/ _jsx("p", {
+                        className: "small",
+                        children: t('backup.reportSummary', {
+                            rows: fmtNumber(report.restoredRows),
+                            ms: fmtNumber(report.durationMs)
+                        })
+                    })
+                ]
+            }) : null
+        ]
+    });
 }

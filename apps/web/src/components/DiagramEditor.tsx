@@ -1,550 +1,869 @@
+// @ts-nocheck
 'use client';
-
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import '@xyflow/react/dist/style.css';
-import {
-  Background,
-  Connection,
-  ConnectionMode,
-  Controls,
-  Edge,
-  EdgeChange,
-  Handle,
-  MarkerType,
-  MiniMap,
-  Node,
-  NodeChange,
-  NodeProps,
-  Position,
-  ReactFlow,
-  ReactFlowProvider,
-  applyEdgeChanges,
-  applyNodeChanges,
-  useReactFlow,
-} from '@xyflow/react';
+import { Background, ConnectionMode, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, applyEdgeChanges, applyNodeChanges, useReactFlow } from '@xyflow/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { autoLayout as layoutNodes } from '@atlas/metamodel';
-import { ApiError, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useMe } from '@/lib/me';
 import { errorMessage, useI18n } from '@/i18n';
 import { Badge, Button, Dialog, ErrorBox, Field, Icon, Loading, useErrorToast, useToast } from './ui';
-import { WriteResult } from './ObjectForm';
 import { Person } from './common';
-
-interface DiagramObject {
-  id: string;
-  typeKey: string;
-  name: string;
-  nameAr: string | null;
-  status: string;
+function ObjectNode(param) {
+    let { data, selected } = param;
+    const { loc } = useI18n();
+    const { typeName, typeLayer } = useCatalog();
+    const o = data.object;
+    return /*#__PURE__*/ _jsxs("div", {
+        className: "atlas-node",
+        "data-layer": typeLayer(o.typeKey),
+        style: selected ? {
+            outline: '3px solid var(--accent-fill)',
+            outlineOffset: 1
+        } : undefined,
+        children: [
+            /*#__PURE__*/ _jsx(Handle, {
+                type: "source",
+                position: Position.Top,
+                id: "t"
+            }),
+            /*#__PURE__*/ _jsx(Handle, {
+                type: "source",
+                position: Position.Left,
+                id: "l"
+            }),
+            /*#__PURE__*/ _jsx("small", {
+                children: typeName(o.typeKey)
+            }),
+            /*#__PURE__*/ _jsx("strong", {
+                children: loc(o.name, o.nameAr)
+            }),
+            /*#__PURE__*/ _jsx(Handle, {
+                type: "source",
+                position: Position.Right,
+                id: "r"
+            }),
+            /*#__PURE__*/ _jsx(Handle, {
+                type: "source",
+                position: Position.Bottom,
+                id: "b"
+            })
+        ]
+    });
 }
-interface DiagramData {
-  id: string;
-  name: string;
-  description: string | null;
-  viewpointKey: string | null;
-  version: number;
-  nodes: { objectId: string; x: number; y: number; object: DiagramObject }[];
-  edges: { relation: string; sourceId: string; targetId: string; state: 'saved' | 'pending'; changeSetId: string | null; changeSetNumber: number | null }[];
-  undrawnRelationships: { id: string; relation: string; sourceId: string; targetId: string }[];
+const nodeTypes = {
+    atlas: ObjectNode
+};
+function toNode(n) {
+    return {
+        id: n.objectId,
+        type: 'atlas',
+        position: {
+            x: n.x,
+            y: n.y
+        },
+        data: {
+            object: n.object
+        }
+    };
 }
-
-type AtlasNode = Node<{ object: DiagramObject }, 'atlas'>;
-type AtlasEdge = Edge<{ relation: string; state: 'saved' | 'pending'; changeSetId?: string | null }>;
-
-function ObjectNode({ data, selected }: NodeProps<AtlasNode>) {
-  const { loc } = useI18n();
-  const { typeName, typeLayer } = useCatalog();
-  const o = data.object;
-  return (
-    <div className="atlas-node" data-layer={typeLayer(o.typeKey)} style={selected ? { outline: '3px solid var(--accent-fill)', outlineOffset: 1 } : undefined}>
-      <Handle type="source" position={Position.Top} id="t" />
-      <Handle type="source" position={Position.Left} id="l" />
-      <small>{typeName(o.typeKey)}</small>
-      <strong>{loc(o.name, o.nameAr)}</strong>
-      <Handle type="source" position={Position.Right} id="r" />
-      <Handle type="source" position={Position.Bottom} id="b" />
-    </div>
-  );
+export function DiagramEditor(param) {
+    let { id } = param;
+    return /*#__PURE__*/ _jsx(ReactFlowProvider, {
+        children: /*#__PURE__*/ _jsx(Editor, {
+            id: id
+        })
+    });
 }
-const nodeTypes = { atlas: ObjectNode };
-
-function toNode(n: DiagramData['nodes'][number]): AtlasNode {
-  return { id: n.objectId, type: 'atlas', position: { x: n.x, y: n.y }, data: { object: n.object } };
-}
-
-export function DiagramEditor({ id }: { id: string }) {
-  return (
-    <ReactFlowProvider>
-      <Editor id={id} />
-    </ReactFlowProvider>
-  );
-}
-
-function Editor({ id }: { id: string }) {
-  const { t, locale, loc } = useI18n();
-  const { can } = useMe();
-  const { typeName } = useCatalog();
-  const router = useRouter();
-  const { toast } = useToast();
-  const onError = useErrorToast();
-  const rf = useReactFlow<AtlasNode, AtlasEdge>();
-  const editable = can('diagram.write');
-
-  const [diagram, setDiagram] = useState<DiagramData | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [nodes, setNodes] = useState<AtlasNode[]>([]);
-  const [edges, setEdges] = useState<AtlasEdge[]>([]);
-  const [name, setName] = useState('');
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [history, setHistory] = useState(false);
-  const [direction, setDirection] = useState<'TB' | 'LR'>('TB');
-  const [connect, setConnect] = useState<{ source: string; target: string } | null>(null);
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<DiagramObject[]>([]);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const loaded = useRef(false);
-  useEffect(() => {
-    if (diagram) document.title = `${diagram.name} · ${t('app.name')}`;
-  }, [diagram, t]);
-
-  const edgeFrom = useCallback(
-    (e: DiagramData['edges'][number]): AtlasEdge => ({
-      id: `${e.relation}|${e.sourceId}|${e.targetId}`,
-      source: e.sourceId,
-      target: e.targetId,
-      label: t(`rel.${e.relation}`),
-      markerEnd: { type: MarkerType.ArrowClosed },
-      animated: e.state === 'pending',
-      style: e.state === 'pending' ? { strokeDasharray: '6 4', stroke: 'var(--brand-fill)' } : undefined,
-      data: { relation: e.relation, state: e.state, changeSetId: e.changeSetId },
-    }),
-    [t],
-  );
-
-  const load = useCallback(async () => {
-    try {
-      const d = await api<DiagramData>(`/diagrams/${id}`);
-      setDiagram(d);
-      setName(d.name);
-      setNodes(d.nodes.map(toNode));
-      setEdges(d.edges.map(edgeFrom));
-      setDirty(false);
-      setError(null);
-      loaded.current = true;
-      setTimeout(() => rf.fitView({ padding: 0.2 }), 50);
-    } catch (e) {
-      setError(e as ApiError);
-    }
-  }, [id, edgeFrom, rf]);
-
-  useEffect(() => {
-    load();
+function Editor(param) {
+    let { id } = param;
+    const { t, locale, loc } = useI18n();
+    const { can } = useMe();
+    const { typeName } = useCatalog();
+    const router = useRouter();
+    const { toast } = useToast();
+    const onError = useErrorToast();
+    const rf = useReactFlow();
+    const editable = can('diagram.write');
+    const [diagram, setDiagram] = useState(null);
+    const [error, setError] = useState(null);
+    const [nodes, setNodes] = useState([]);
+    const [edges, setEdges] = useState([]);
+    const [name, setName] = useState('');
+    const [dirty, setDirty] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [history, setHistory] = useState(false);
+    const [direction, setDirection] = useState('TB');
+    const [connect, setConnect] = useState(null);
+    const [q, setQ] = useState('');
+    const [results, setResults] = useState([]);
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const loaded = useRef(false);
+    useEffect(()=>{
+        if (diagram) document.title = "".concat(diagram.name, " \xb7 ").concat(t('app.name'));
+    }, [
+        diagram,
+        t
+    ]);
+    const edgeFrom = useCallback((e)=>({
+            id: "".concat(e.relation, "|").concat(e.sourceId, "|").concat(e.targetId),
+            source: e.sourceId,
+            target: e.targetId,
+            label: t("rel.".concat(e.relation)),
+            markerEnd: {
+                type: MarkerType.ArrowClosed
+            },
+            animated: e.state === 'pending',
+            style: e.state === 'pending' ? {
+                strokeDasharray: '6 4',
+                stroke: 'var(--brand-fill)'
+            } : undefined,
+            data: {
+                relation: e.relation,
+                state: e.state,
+                changeSetId: e.changeSetId
+            }
+        }), [
+        t
+    ]);
+    const load = useCallback(async ()=>{
+        try {
+            const d = await api("/diagrams/".concat(id));
+            setDiagram(d);
+            setName(d.name);
+            setNodes(d.nodes.map(toNode));
+            setEdges(d.edges.map(edgeFrom));
+            setDirty(false);
+            setError(null);
+            loaded.current = true;
+            setTimeout(()=>rf.fitView({
+                    padding: 0.2
+                }), 50);
+        } catch (e) {
+            setError(e);
+        }
+    }, [
+        id,
+        edgeFrom,
+        rf
+    ]);
+    useEffect(()=>{
+        load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  // relation labels follow the language
-  useEffect(() => {
-    setEdges((es) => es.map((e) => ({ ...e, label: t(`rel.${e.data?.relation}`) })));
-  }, [t]);
-
-  useEffect(() => {
-    if (q.trim().length < 1) {
-      setResults([]);
-      return;
+    }, [
+        id
+    ]);
+    // relation labels follow the language
+    useEffect(()=>{
+        setEdges((es)=>es.map((e)=>{
+                var _e_data;
+                return {
+                    ...e,
+                    label: t("rel.".concat((_e_data = e.data) === null || _e_data === void 0 ? void 0 : _e_data.relation))
+                };
+            }));
+    }, [
+        t
+    ]);
+    useEffect(()=>{
+        if (q.trim().length < 1) {
+            setResults([]);
+            return;
+        }
+        const h = setTimeout(()=>{
+            api("/repository/objects?q=".concat(encodeURIComponent(q), "&limit=15")).then((r)=>setResults(r.rows)).catch(()=>setResults([]));
+        }, 250);
+        return ()=>clearTimeout(h);
+    }, [
+        q
+    ]);
+    const onNodesChange = useCallback((changes)=>{
+        setNodes((n)=>applyNodeChanges(changes, n));
+        if (changes.some((c)=>c.type === 'position' && c.dragging === false) || changes.some((c)=>c.type === 'remove')) setDirty(true);
+    }, []);
+    const onEdgesChange = useCallback((changes)=>{
+        setEdges((e)=>applyEdgeChanges(changes, e));
+        if (changes.some((c)=>c.type === 'remove')) setDirty(true);
+    }, []);
+    const onConnect = useCallback((c)=>{
+        if (!editable || !c.source || !c.target) return;
+        if (c.source === c.target) {
+            toast(t('err.relationship_self_relationship'), 'danger');
+            return;
+        }
+        setConnect({
+            source: c.source,
+            target: c.target
+        });
+    }, [
+        editable,
+        toast,
+        t
+    ]);
+    async function addObject(o) {
+        if (nodes.some((n)=>n.id === o.id)) {
+            toast(t('diag.alreadyOnCanvas'), 'danger');
+            return;
+        }
+        const center = rf.screenToFlowPosition({
+            x: window.innerWidth / 2 - 100,
+            y: window.innerHeight / 2 - 40
+        });
+        const jitter = nodes.length % 6 * 24;
+        setNodes((n)=>[
+                ...n,
+                {
+                    id: o.id,
+                    type: 'atlas',
+                    position: {
+                        x: center.x + jitter,
+                        y: center.y + jitter
+                    },
+                    data: {
+                        object: o
+                    }
+                }
+            ]);
+        // draw the relationships that already exist between this object and the others on the canvas
+        try {
+            const rels = await api("/repository/relationships?objectId=".concat(o.id));
+            const present = new Set([
+                ...nodes.map((n)=>n.id),
+                o.id
+            ]);
+            setEdges((es)=>{
+                const have = new Set(es.map((e)=>e.id));
+                const add = rels.filter((r)=>present.has(r.sourceId) && present.has(r.targetId)).map((r)=>edgeFrom({
+                        ...r,
+                        state: 'saved',
+                        changeSetId: null,
+                        changeSetNumber: null
+                    })).filter((e)=>!have.has(e.id));
+                return [
+                    ...es,
+                    ...add
+                ];
+            });
+        } catch (e) {
+        /* the object is still added */ }
+        setDirty(true);
     }
-    const h = setTimeout(() => {
-      api<{ rows: DiagramObject[] }>(`/repository/objects?q=${encodeURIComponent(q)}&limit=15`)
-        .then((r) => setResults(r.rows))
-        .catch(() => setResults([]));
-    }, 250);
-    return () => clearTimeout(h);
-  }, [q]);
-
-  const onNodesChange = useCallback(
-    (changes: NodeChange<AtlasNode>[]) => {
-      setNodes((n) => applyNodeChanges(changes, n));
-      if (changes.some((c) => c.type === 'position' && c.dragging === false) || changes.some((c) => c.type === 'remove')) setDirty(true);
-    },
-    [],
-  );
-  const onEdgesChange = useCallback((changes: EdgeChange<AtlasEdge>[]) => {
-    setEdges((e) => applyEdgeChanges(changes, e));
-    if (changes.some((c) => c.type === 'remove')) setDirty(true);
-  }, []);
-
-  const onConnect = useCallback(
-    (c: Connection) => {
-      if (!editable || !c.source || !c.target) return;
-      if (c.source === c.target) {
-        toast(t('err.relationship_self_relationship'), 'danger');
-        return;
-      }
-      setConnect({ source: c.source, target: c.target });
-    },
-    [editable, toast, t],
-  );
-
-  async function addObject(o: DiagramObject) {
-    if (nodes.some((n) => n.id === o.id)) {
-      toast(t('diag.alreadyOnCanvas'), 'danger');
-      return;
+    /** Layered automatic layout (the same function the API uses), applied to the canvas; saving is up to the user. */ function autoLayout() {
+        const pos = layoutNodes(nodes.map((n)=>({
+                id: n.id,
+                width: 190,
+                height: 58
+            })), edges.map((e)=>({
+                source: e.source,
+                target: e.target
+            })), {
+            direction
+        });
+        setNodes((ns)=>ns.map((n)=>{
+                var _pos_n_id;
+                return {
+                    ...n,
+                    position: (_pos_n_id = pos[n.id]) !== null && _pos_n_id !== void 0 ? _pos_n_id : n.position
+                };
+            }));
+        setDirty(true);
+        setTimeout(()=>rf.fitView({
+                padding: 0.2
+            }), 60);
     }
-    const center = rf.screenToFlowPosition({ x: window.innerWidth / 2 - 100, y: window.innerHeight / 2 - 40 });
-    const jitter = (nodes.length % 6) * 24;
-    setNodes((n) => [...n, { id: o.id, type: 'atlas', position: { x: center.x + jitter, y: center.y + jitter }, data: { object: o } }]);
-    // draw the relationships that already exist between this object and the others on the canvas
-    try {
-      const rels = await api<{ relation: string; sourceId: string; targetId: string }[]>(`/repository/relationships?objectId=${o.id}`);
-      const present = new Set([...nodes.map((n) => n.id), o.id]);
-      setEdges((es) => {
-        const have = new Set(es.map((e) => e.id));
-        const add = rels
-          .filter((r) => present.has(r.sourceId) && present.has(r.targetId))
-          .map((r) => edgeFrom({ ...r, state: 'saved', changeSetId: null, changeSetNumber: null }))
-          .filter((e) => !have.has(e.id));
-        return [...es, ...add];
-      });
-    } catch {
-      /* the object is still added */
+    async function save(note) {
+        if (!diagram) return;
+        setSaving(true);
+        try {
+            const content = {
+                nodes: nodes.map((n)=>({
+                        objectId: n.id,
+                        x: n.position.x,
+                        y: n.position.y
+                    })),
+                edges: edges.map((e)=>({
+                        relation: e.data.relation,
+                        sourceId: e.source,
+                        targetId: e.target
+                    }))
+            };
+            const res = await api("/diagrams/".concat(id), {
+                method: 'PUT',
+                body: {
+                    name,
+                    content,
+                    expectedVersion: diagram.version,
+                    note
+                }
+            });
+            toast(t('diag.saved', {
+                v: res.version
+            }));
+            await load();
+        } catch (e) {
+            onError(e);
+        } finally{
+            setSaving(false);
+        }
     }
-    setDirty(true);
-  }
-
-  /** Layered automatic layout (the same function the API uses), applied to the canvas; saving is up to the user. */
-  function autoLayout() {
-    const pos = layoutNodes(
-      nodes.map((n) => ({ id: n.id, width: 190, height: 58 })),
-      edges.map((e) => ({ source: e.source, target: e.target })),
-      { direction },
-    );
-    setNodes((ns) => ns.map((n) => ({ ...n, position: pos[n.id] ?? n.position })));
-    setDirty(true);
-    setTimeout(() => rf.fitView({ padding: 0.2 }), 60);
-  }
-
-  async function save(note?: string) {
-    if (!diagram) return;
-    setSaving(true);
-    try {
-      const content = {
-        nodes: nodes.map((n) => ({ objectId: n.id, x: n.position.x, y: n.position.y })),
-        edges: edges.map((e) => ({ relation: e.data!.relation, sourceId: e.source, targetId: e.target })),
-      };
-      const res = await api<{ version: number }>(`/diagrams/${id}`, { method: 'PUT', body: { name, content, expectedVersion: diagram.version, note } });
-      toast(t('diag.saved', { v: res.version }));
-      await load();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
+    async function deleteDiagram() {
+        try {
+            await api("/diagrams/".concat(id), {
+                method: 'DELETE'
+            });
+            toast(t('diag.deleted'));
+            router.push('/diagrams');
+        } catch (e) {
+            onError(e);
+        }
     }
-  }
-
-  async function deleteDiagram() {
-    try {
-      await api(`/diagrams/${id}`, { method: 'DELETE' });
-      toast(t('diag.deleted'));
-      router.push('/diagrams');
-    } catch (e) {
-      onError(e);
-    }
-  }
-
-  const selected = useMemo(() => edges.filter((e) => e.selected).length + nodes.filter((n) => n.selected).length, [edges, nodes]);
-
-  if (error) return <ErrorBox error={error} onRetry={load} />;
-  if (!diagram) return <Loading />;
-
-  return (
-    <div className="diagram-wrap">
-      <div className="diagram-main">
-        <div className="diagram-toolbar">
-          <Link href="/diagrams" className="atlas-btn" data-variant="ghost">
-            {t('nav.diagrams')}
-          </Link>
-          <label className="sr-only" htmlFor="diagram-name">
-            {t('diag.name')}
-          </label>
-          <input id="diagram-name" className="field" style={{ width: 260, flex: '0 0 auto' }} value={name} disabled={!editable} onChange={(e) => (setName(e.target.value), setDirty(true))} />
-          <Badge>{t('diag.version', { v: diagram.version })}</Badge>
-          {dirty ? <Badge tone="warning">{t('diag.unsaved')}</Badge> : null}
-          <span className="top-spacer" />
-          {editable ? (
-            <>
-              <label className="sr-only" htmlFor="layout-dir">
-                {t('diag.layoutDirection')}
-              </label>
-              <select id="layout-dir" className="field" style={{ maxWidth: 150, flex: '0 0 auto' }} value={direction} onChange={(e) => setDirection(e.target.value as 'TB' | 'LR')}>
-                <option value="TB">{t('diag.topDown')}</option>
-                <option value="LR">{t('diag.leftRight')}</option>
-              </select>
-              <Button onClick={autoLayout}>
-                <Icon name="layout" /> {t('diag.autoLayout')}
-              </Button>
-            </>
-          ) : null}
-          <Button onClick={() => rf.fitView({ padding: 0.2 })}>{t('diag.fit')}</Button>
-          <Button onClick={() => setHistory(true)}>
-            <Icon name="history" /> {t('diag.history')}
-          </Button>
-          <a className="atlas-btn" href={`/api/proxy/diagrams/${id}/export?format=svg&lang=${locale}`} download>
-            <Icon name="download" /> SVG
-          </a>
-          <a className="atlas-btn" href={`/api/proxy/diagrams/${id}/export?format=json`} download>
-            <Icon name="download" /> JSON
-          </a>
-          {editable ? (
-            <>
-              <Button variant="primary" onClick={() => save()} disabled={saving || !dirty}>
-                <Icon name="save" /> {t('common.save')}
-              </Button>
-              <Button variant="danger" onClick={() => setConfirmDelete(true)} aria-label={t('diag.delete')}>
-                <Icon name="trash" />
-              </Button>
-            </>
-          ) : null}
-        </div>
-        <div className="diagram-canvas" aria-label={t('diag.canvas')} role="application">
-          <ReactFlow<AtlasNode, AtlasEdge>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            connectionMode={ConnectionMode.Loose}
-            nodesDraggable={editable}
-            nodesConnectable={editable}
-            elementsSelectable
-            deleteKeyCode={editable ? ['Delete', 'Backspace'] : null}
-            fitView
-            minZoom={0.2}
-            maxZoom={2}
-            onlyRenderVisibleElements={nodes.length > 150}
-          >
-            <Background />
-            <Controls showInteractive={false} />
-            <MiniMap pannable zoomable />
-          </ReactFlow>
-        </div>
-      </div>
-      <aside className="diagram-side" aria-label={t('diag.palette')}>
-        <h2 style={{ fontSize: 15 }}>{t('diag.addObjects')}</h2>
-        <p className="small">{t('diag.tip')}</p>
-        {editable ? (
-          <>
-            <Field label={t('common.search')}>{(fid) => <input id={fid} className="field" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('repo.searchPlaceholder')} />}</Field>
-            {results.length ? (
-              <ul className="palette-list">
-                {results.map((r) => (
-                  <li key={r.id}>
-                    <button type="button" onClick={() => addObject(r)}>
-                      <span>{loc(r.name, r.nameAr)}</span>
-                      <span className="small">{typeName(r.typeKey)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </>
-        ) : (
-          <p className="small">{t('diag.readOnly')}</p>
-        )}
-        <div className="banner" data-tone="info" role="note" style={{ marginTop: 16 }}>
-          <p>{t('diag.pendingLegend')}</p>
-        </div>
-        <p className="small" aria-live="polite">
-          {selected ? t('diag.selected', { n: selected }) : ''}
-        </p>
-        {diagram.undrawnRelationships.length ? <p className="small">{t('diag.undrawn', { n: diagram.undrawnRelationships.length })}</p> : null}
-      </aside>
-
-      {connect ? (
-        <ConnectDialog
-          source={nodes.find((n) => n.id === connect.source)!.data.object}
-          target={nodes.find((n) => n.id === connect.target)!.data.object}
-          onClose={() => setConnect(null)}
-          onCreated={(relation, res) => {
-            setConnect(null);
-            const e = edgeFrom({ relation, sourceId: connect.source, targetId: connect.target, state: res.routed ? 'pending' : 'saved', changeSetId: res.changeSetId ?? null, changeSetNumber: res.number ?? null });
-            setEdges((es) => (es.some((x) => x.id === e.id) ? es : [...es, e]));
-            setDirty(true);
-          }}
-        />
-      ) : null}
-      {history ? (
-        <HistoryDialog
-          id={id}
-          editable={editable}
-          onClose={() => setHistory(false)}
-          onRestored={() => {
-            setHistory(false);
-            load();
-          }}
-        />
-      ) : null}
-      {confirmDelete ? (
-        <Dialog
-          title={t('diag.delete')}
-          onClose={() => setConfirmDelete(false)}
-          actions={
-            <Button variant="danger" onClick={deleteDiagram}>
-              {t('common.delete')}
-            </Button>
-          }
-        >
-          <p>{t('diag.deleteBody', { name: diagram.name })}</p>
-        </Dialog>
-      ) : null}
-    </div>
-  );
+    const selected = useMemo(()=>edges.filter((e)=>e.selected).length + nodes.filter((n)=>n.selected).length, [
+        edges,
+        nodes
+    ]);
+    if (error) return /*#__PURE__*/ _jsx(ErrorBox, {
+        error: error,
+        onRetry: load
+    });
+    if (!diagram) return /*#__PURE__*/ _jsx(Loading, {});
+    return /*#__PURE__*/ _jsxs("div", {
+        className: "diagram-wrap",
+        children: [
+            /*#__PURE__*/ _jsxs("div", {
+                className: "diagram-main",
+                children: [
+                    /*#__PURE__*/ _jsxs("div", {
+                        className: "diagram-toolbar",
+                        children: [
+                            /*#__PURE__*/ _jsx(Link, {
+                                href: "/diagrams",
+                                className: "atlas-btn",
+                                "data-variant": "ghost",
+                                children: t('nav.diagrams')
+                            }),
+                            /*#__PURE__*/ _jsx("label", {
+                                className: "sr-only",
+                                htmlFor: "diagram-name",
+                                children: t('diag.name')
+                            }),
+                            /*#__PURE__*/ _jsx("input", {
+                                id: "diagram-name",
+                                className: "field",
+                                style: {
+                                    width: 260,
+                                    flex: '0 0 auto'
+                                },
+                                value: name,
+                                disabled: !editable,
+                                onChange: (e)=>(setName(e.target.value), setDirty(true))
+                            }),
+                            /*#__PURE__*/ _jsx(Badge, {
+                                children: t('diag.version', {
+                                    v: diagram.version
+                                })
+                            }),
+                            dirty ? /*#__PURE__*/ _jsx(Badge, {
+                                tone: "warning",
+                                children: t('diag.unsaved')
+                            }) : null,
+                            /*#__PURE__*/ _jsx("span", {
+                                className: "top-spacer"
+                            }),
+                            editable ? /*#__PURE__*/ _jsxs(_Fragment, {
+                                children: [
+                                    /*#__PURE__*/ _jsx("label", {
+                                        className: "sr-only",
+                                        htmlFor: "layout-dir",
+                                        children: t('diag.layoutDirection')
+                                    }),
+                                    /*#__PURE__*/ _jsxs("select", {
+                                        id: "layout-dir",
+                                        className: "field",
+                                        style: {
+                                            maxWidth: 150,
+                                            flex: '0 0 auto'
+                                        },
+                                        value: direction,
+                                        onChange: (e)=>setDirection(e.target.value),
+                                        children: [
+                                            /*#__PURE__*/ _jsx("option", {
+                                                value: "TB",
+                                                children: t('diag.topDown')
+                                            }),
+                                            /*#__PURE__*/ _jsx("option", {
+                                                value: "LR",
+                                                children: t('diag.leftRight')
+                                            })
+                                        ]
+                                    }),
+                                    /*#__PURE__*/ _jsxs(Button, {
+                                        onClick: autoLayout,
+                                        children: [
+                                            /*#__PURE__*/ _jsx(Icon, {
+                                                name: "layout"
+                                            }),
+                                            " ",
+                                            t('diag.autoLayout')
+                                        ]
+                                    })
+                                ]
+                            }) : null,
+                            /*#__PURE__*/ _jsx(Button, {
+                                onClick: ()=>rf.fitView({
+                                        padding: 0.2
+                                    }),
+                                children: t('diag.fit')
+                            }),
+                            /*#__PURE__*/ _jsxs(Button, {
+                                onClick: ()=>setHistory(true),
+                                children: [
+                                    /*#__PURE__*/ _jsx(Icon, {
+                                        name: "history"
+                                    }),
+                                    " ",
+                                    t('diag.history')
+                                ]
+                            }),
+                            /*#__PURE__*/ _jsxs("a", {
+                                className: "atlas-btn",
+                                href: "/api/proxy/diagrams/".concat(id, "/export?format=svg&lang=").concat(locale),
+                                download: true,
+                                children: [
+                                    /*#__PURE__*/ _jsx(Icon, {
+                                        name: "download"
+                                    }),
+                                    " SVG"
+                                ]
+                            }),
+                            /*#__PURE__*/ _jsxs("a", {
+                                className: "atlas-btn",
+                                href: "/api/proxy/diagrams/".concat(id, "/export?format=json"),
+                                download: true,
+                                children: [
+                                    /*#__PURE__*/ _jsx(Icon, {
+                                        name: "download"
+                                    }),
+                                    " JSON"
+                                ]
+                            }),
+                            editable ? /*#__PURE__*/ _jsxs(_Fragment, {
+                                children: [
+                                    /*#__PURE__*/ _jsxs(Button, {
+                                        variant: "primary",
+                                        onClick: ()=>save(),
+                                        disabled: saving || !dirty,
+                                        children: [
+                                            /*#__PURE__*/ _jsx(Icon, {
+                                                name: "save"
+                                            }),
+                                            " ",
+                                            t('common.save')
+                                        ]
+                                    }),
+                                    /*#__PURE__*/ _jsx(Button, {
+                                        variant: "danger",
+                                        onClick: ()=>setConfirmDelete(true),
+                                        "aria-label": t('diag.delete'),
+                                        children: /*#__PURE__*/ _jsx(Icon, {
+                                            name: "trash"
+                                        })
+                                    })
+                                ]
+                            }) : null
+                        ]
+                    }),
+                    /*#__PURE__*/ _jsx("div", {
+                        className: "diagram-canvas",
+                        "aria-label": t('diag.canvas'),
+                        role: "application",
+                        children: /*#__PURE__*/ _jsxs(ReactFlow, {
+                            nodes: nodes,
+                            edges: edges,
+                            nodeTypes: nodeTypes,
+                            onNodesChange: onNodesChange,
+                            onEdgesChange: onEdgesChange,
+                            onConnect: onConnect,
+                            connectionMode: ConnectionMode.Loose,
+                            nodesDraggable: editable,
+                            nodesConnectable: editable,
+                            elementsSelectable: true,
+                            deleteKeyCode: editable ? [
+                                'Delete',
+                                'Backspace'
+                            ] : null,
+                            fitView: true,
+                            minZoom: 0.2,
+                            maxZoom: 2,
+                            onlyRenderVisibleElements: nodes.length > 150,
+                            children: [
+                                /*#__PURE__*/ _jsx(Background, {}),
+                                /*#__PURE__*/ _jsx(Controls, {
+                                    showInteractive: false
+                                }),
+                                /*#__PURE__*/ _jsx(MiniMap, {
+                                    pannable: true,
+                                    zoomable: true
+                                })
+                            ]
+                        })
+                    })
+                ]
+            }),
+            /*#__PURE__*/ _jsxs("aside", {
+                className: "diagram-side",
+                "aria-label": t('diag.palette'),
+                children: [
+                    /*#__PURE__*/ _jsx("h2", {
+                        style: {
+                            fontSize: 15
+                        },
+                        children: t('diag.addObjects')
+                    }),
+                    /*#__PURE__*/ _jsx("p", {
+                        className: "small",
+                        children: t('diag.tip')
+                    }),
+                    editable ? /*#__PURE__*/ _jsxs(_Fragment, {
+                        children: [
+                            /*#__PURE__*/ _jsx(Field, {
+                                label: t('common.search'),
+                                children: (fid)=>/*#__PURE__*/ _jsx("input", {
+                                        id: fid,
+                                        className: "field",
+                                        type: "search",
+                                        value: q,
+                                        onChange: (e)=>setQ(e.target.value),
+                                        placeholder: t('repo.searchPlaceholder')
+                                    })
+                            }),
+                            results.length ? /*#__PURE__*/ _jsx("ul", {
+                                className: "palette-list",
+                                children: results.map((r)=>/*#__PURE__*/ _jsx("li", {
+                                        children: /*#__PURE__*/ _jsxs("button", {
+                                            type: "button",
+                                            onClick: ()=>addObject(r),
+                                            children: [
+                                                /*#__PURE__*/ _jsx("span", {
+                                                    children: loc(r.name, r.nameAr)
+                                                }),
+                                                /*#__PURE__*/ _jsx("span", {
+                                                    className: "small",
+                                                    children: typeName(r.typeKey)
+                                                })
+                                            ]
+                                        })
+                                    }, r.id))
+                            }) : null
+                        ]
+                    }) : /*#__PURE__*/ _jsx("p", {
+                        className: "small",
+                        children: t('diag.readOnly')
+                    }),
+                    /*#__PURE__*/ _jsx("div", {
+                        className: "banner",
+                        "data-tone": "info",
+                        role: "note",
+                        style: {
+                            marginTop: 16
+                        },
+                        children: /*#__PURE__*/ _jsx("p", {
+                            children: t('diag.pendingLegend')
+                        })
+                    }),
+                    /*#__PURE__*/ _jsx("p", {
+                        className: "small",
+                        "aria-live": "polite",
+                        children: selected ? t('diag.selected', {
+                            n: selected
+                        }) : ''
+                    }),
+                    diagram.undrawnRelationships.length ? /*#__PURE__*/ _jsx("p", {
+                        className: "small",
+                        children: t('diag.undrawn', {
+                            n: diagram.undrawnRelationships.length
+                        })
+                    }) : null
+                ]
+            }),
+            connect ? /*#__PURE__*/ _jsx(ConnectDialog, {
+                source: nodes.find((n)=>n.id === connect.source).data.object,
+                target: nodes.find((n)=>n.id === connect.target).data.object,
+                onClose: ()=>setConnect(null),
+                onCreated: (relation, res)=>{
+                    setConnect(null);
+                    var _res_changeSetId, _res_number;
+                    const e = edgeFrom({
+                        relation,
+                        sourceId: connect.source,
+                        targetId: connect.target,
+                        state: res.routed ? 'pending' : 'saved',
+                        changeSetId: (_res_changeSetId = res.changeSetId) !== null && _res_changeSetId !== void 0 ? _res_changeSetId : null,
+                        changeSetNumber: (_res_number = res.number) !== null && _res_number !== void 0 ? _res_number : null
+                    });
+                    setEdges((es)=>es.some((x)=>x.id === e.id) ? es : [
+                            ...es,
+                            e
+                        ]);
+                    setDirty(true);
+                }
+            }) : null,
+            history ? /*#__PURE__*/ _jsx(HistoryDialog, {
+                id: id,
+                editable: editable,
+                onClose: ()=>setHistory(false),
+                onRestored: ()=>{
+                    setHistory(false);
+                    load();
+                }
+            }) : null,
+            confirmDelete ? /*#__PURE__*/ _jsx(Dialog, {
+                title: t('diag.delete'),
+                onClose: ()=>setConfirmDelete(false),
+                actions: /*#__PURE__*/ _jsx(Button, {
+                    variant: "danger",
+                    onClick: deleteDiagram,
+                    children: t('common.delete')
+                }),
+                children: /*#__PURE__*/ _jsx("p", {
+                    children: t('diag.deleteBody', {
+                        name: diagram.name
+                    })
+                })
+            }) : null
+        ]
+    });
 }
-
-/** Choose the relation for a new connection: only relations the metamodel allows are offered. */
-function ConnectDialog({ source, target, onClose, onCreated }: { source: DiagramObject; target: DiagramObject; onClose: () => void; onCreated: (relation: string, r: WriteResult) => void }) {
-  const { t, loc } = useI18n();
-  const { toast } = useToast();
-  const [allowed, setAllowed] = useState<{ relation: string }[] | null>(null);
-  const [relation, setRelation] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    api<{ relations: { relation: string }[] }>('/metamodel/allowed-relations', { method: 'POST', body: { sourceId: source.id, targetId: target.id } })
-      .then((r) => {
-        setAllowed(r.relations);
-        if (r.relations.length === 1) setRelation(r.relations[0].relation);
-      })
-      .catch(() => setAllowed([]));
-  }, [source.id, target.id]);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api<WriteResult>('/repository/relationships', { method: 'POST', body: { relation, sourceId: source.id, targetId: target.id } });
-      toast(res.routed ? t('repo.sentForApproval', { number: res.number ?? '' }) : t('repo.relationshipAdded'));
-      onCreated(relation, res);
-    } catch (err) {
-      const e2 = err as ApiError;
-      setError(errorMessage(t, e2.code, e2.params));
-    } finally {
-      setBusy(false);
+/** Choose the relation for a new connection: only relations the metamodel allows are offered. */ function ConnectDialog(param) {
+    let { source, target, onClose, onCreated } = param;
+    const { t, loc } = useI18n();
+    const { toast } = useToast();
+    const [allowed, setAllowed] = useState(null);
+    const [relation, setRelation] = useState('');
+    const [error, setError] = useState(null);
+    const [busy, setBusy] = useState(false);
+    useEffect(()=>{
+        api('/metamodel/allowed-relations', {
+            method: 'POST',
+            body: {
+                sourceId: source.id,
+                targetId: target.id
+            }
+        }).then((r)=>{
+            setAllowed(r.relations);
+            if (r.relations.length === 1) setRelation(r.relations[0].relation);
+        }).catch(()=>setAllowed([]));
+    }, [
+        source.id,
+        target.id
+    ]);
+    async function submit(e) {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        try {
+            const res = await api('/repository/relationships', {
+                method: 'POST',
+                body: {
+                    relation,
+                    sourceId: source.id,
+                    targetId: target.id
+                }
+            });
+            var _res_number;
+            toast(res.routed ? t('repo.sentForApproval', {
+                number: (_res_number = res.number) !== null && _res_number !== void 0 ? _res_number : ''
+            }) : t('repo.relationshipAdded'));
+            onCreated(relation, res);
+        } catch (err) {
+            const e2 = err;
+            setError(errorMessage(t, e2.code, e2.params));
+        } finally{
+            setBusy(false);
+        }
     }
-  }
-
-  return (
-    <Dialog
-      title={t('diag.newConnection')}
-      onClose={onClose}
-      actions={
-        <button type="submit" form="connect-form" className="atlas-btn" data-variant="primary" disabled={!relation || busy}>
-          {t('common.create')}
-        </button>
-      }
-    >
-      <form id="connect-form" className="stack" onSubmit={submit} noValidate>
-        <p>
-          <strong>{loc(source.name, source.nameAr)}</strong> → <strong>{loc(target.name, target.nameAr)}</strong>
-        </p>
-        {allowed === null ? <Loading /> : null}
-        {allowed && allowed.length === 0 ? (
-          <div className="banner" data-tone="danger" role="alert">
-            <p>{t('diag.notAllowed')}</p>
-          </div>
-        ) : null}
-        {allowed && allowed.length > 0 ? (
-          <Field label={t('repo.relation')}>
-            {(id) => (
-              <select id={id} className="field" value={relation} onChange={(e) => setRelation(e.target.value)}>
-                <option value="">—</option>
-                {allowed.map((a) => (
-                  <option key={a.relation} value={a.relation}>
-                    {t(`rel.${a.relation}`)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        ) : null}
-        {error ? (
-          <div className="banner" data-tone="danger" role="alert">
-            <p>{error}</p>
-          </div>
-        ) : null}
-      </form>
-    </Dialog>
-  );
+    return /*#__PURE__*/ _jsx(Dialog, {
+        title: t('diag.newConnection'),
+        onClose: onClose,
+        actions: /*#__PURE__*/ _jsx("button", {
+            type: "submit",
+            form: "connect-form",
+            className: "atlas-btn",
+            "data-variant": "primary",
+            disabled: !relation || busy,
+            children: t('common.create')
+        }),
+        children: /*#__PURE__*/ _jsxs("form", {
+            id: "connect-form",
+            className: "stack",
+            onSubmit: submit,
+            noValidate: true,
+            children: [
+                /*#__PURE__*/ _jsxs("p", {
+                    children: [
+                        /*#__PURE__*/ _jsx("strong", {
+                            children: loc(source.name, source.nameAr)
+                        }),
+                        " → ",
+                        /*#__PURE__*/ _jsx("strong", {
+                            children: loc(target.name, target.nameAr)
+                        })
+                    ]
+                }),
+                allowed === null ? /*#__PURE__*/ _jsx(Loading, {}) : null,
+                allowed && allowed.length === 0 ? /*#__PURE__*/ _jsx("div", {
+                    className: "banner",
+                    "data-tone": "danger",
+                    role: "alert",
+                    children: /*#__PURE__*/ _jsx("p", {
+                        children: t('diag.notAllowed')
+                    })
+                }) : null,
+                allowed && allowed.length > 0 ? /*#__PURE__*/ _jsx(Field, {
+                    label: t('repo.relation'),
+                    children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                            id: id,
+                            className: "field",
+                            value: relation,
+                            onChange: (e)=>setRelation(e.target.value),
+                            children: [
+                                /*#__PURE__*/ _jsx("option", {
+                                    value: "",
+                                    children: "—"
+                                }),
+                                allowed.map((a)=>/*#__PURE__*/ _jsx("option", {
+                                        value: a.relation,
+                                        children: t("rel.".concat(a.relation))
+                                    }, a.relation))
+                            ]
+                        })
+                }) : null,
+                error ? /*#__PURE__*/ _jsx("div", {
+                    className: "banner",
+                    "data-tone": "danger",
+                    role: "alert",
+                    children: /*#__PURE__*/ _jsx("p", {
+                        children: error
+                    })
+                }) : null
+            ]
+        })
+    });
 }
-
-function HistoryDialog({ id, editable, onClose, onRestored }: { id: string; editable: boolean; onClose: () => void; onRestored: () => void }) {
-  const { t, fmtDateTime } = useI18n();
-  const { toast } = useToast();
-  const onError = useErrorToast();
-  const [rows, setRows] = useState<any[] | null>(null);
-  useEffect(() => {
-    api<any[]>(`/diagrams/${id}/versions`)
-      .then(setRows)
-      .catch(() => setRows([]));
-  }, [id]);
-  async function restore(v: number) {
-    try {
-      await api(`/diagrams/${id}/restore/${v}`, { method: 'POST' });
-      toast(t('diag.restored', { v }));
-      onRestored();
-    } catch (e) {
-      onError(e);
+function HistoryDialog(param) {
+    let { id, editable, onClose, onRestored } = param;
+    const { t, fmtDateTime } = useI18n();
+    const { toast } = useToast();
+    const onError = useErrorToast();
+    const [rows, setRows] = useState(null);
+    useEffect(()=>{
+        api("/diagrams/".concat(id, "/versions")).then(setRows).catch(()=>setRows([]));
+    }, [
+        id
+    ]);
+    async function restore(v) {
+        try {
+            await api("/diagrams/".concat(id, "/restore/").concat(v), {
+                method: 'POST'
+            });
+            toast(t('diag.restored', {
+                v
+            }));
+            onRestored();
+        } catch (e) {
+            onError(e);
+        }
     }
-  }
-  return (
-    <Dialog title={t('diag.history')} onClose={onClose} wide>
-      {rows === null ? <Loading /> : null}
-      {rows ? (
-        <div className="table-scroll">
-          <table className="data-table">
-            <caption className="sr-only">{t('diag.history')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('repo.version')}</th>
-                <th scope="col">{t('common.date')}</th>
-                <th scope="col">{t('repo.changedBy')}</th>
-                <th scope="col">{t('diag.note')}</th>
-                <th scope="col" className="num">
-                  {t('diag.nodes')}
-                </th>
-                <th scope="col">
-                  <span className="sr-only">{t('common.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((v, i) => (
-                <tr key={v.version}>
-                  <td className="num">{v.version}</td>
-                  <td>{fmtDateTime(v.savedAt)}</td>
-                  <td>
-                    <Person name={v.savedByName} />
-                  </td>
-                  <td>{v.note ?? ''}</td>
-                  <td className="num">{v.nodeCount}</td>
-                  <td>
-                    {editable && i > 0 ? (
-                      <Button size="sm" onClick={() => restore(v.version)}>
-                        {t('diag.restore')}
-                      </Button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </Dialog>
-  );
+    return /*#__PURE__*/ _jsxs(Dialog, {
+        title: t('diag.history'),
+        onClose: onClose,
+        wide: true,
+        children: [
+            rows === null ? /*#__PURE__*/ _jsx(Loading, {}) : null,
+            rows ? /*#__PURE__*/ _jsx("div", {
+                className: "table-scroll",
+                children: /*#__PURE__*/ _jsxs("table", {
+                    className: "data-table",
+                    children: [
+                        /*#__PURE__*/ _jsx("caption", {
+                            className: "sr-only",
+                            children: t('diag.history')
+                        }),
+                        /*#__PURE__*/ _jsx("thead", {
+                            children: /*#__PURE__*/ _jsxs("tr", {
+                                children: [
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('repo.version')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('common.date')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('repo.changedBy')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('diag.note')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        className: "num",
+                                        children: t('diag.nodes')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: /*#__PURE__*/ _jsx("span", {
+                                            className: "sr-only",
+                                            children: t('common.actions')
+                                        })
+                                    })
+                                ]
+                            })
+                        }),
+                        /*#__PURE__*/ _jsx("tbody", {
+                            children: rows.map((v, i)=>{
+                                var _v_note;
+                                return /*#__PURE__*/ _jsxs("tr", {
+                                    children: [
+                                        /*#__PURE__*/ _jsx("td", {
+                                            className: "num",
+                                            children: v.version
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: fmtDateTime(v.savedAt)
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: /*#__PURE__*/ _jsx(Person, {
+                                                name: v.savedByName
+                                            })
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: (_v_note = v.note) !== null && _v_note !== void 0 ? _v_note : ''
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            className: "num",
+                                            children: v.nodeCount
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: editable && i > 0 ? /*#__PURE__*/ _jsx(Button, {
+                                                size: "sm",
+                                                onClick: ()=>restore(v.version),
+                                                children: t('diag.restore')
+                                            }) : null
+                                        })
+                                    ]
+                                }, v.version);
+                            })
+                        })
+                    ]
+                })
+            }) : null
+        ]
+    });
 }

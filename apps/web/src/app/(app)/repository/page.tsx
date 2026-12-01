@@ -1,5 +1,6 @@
+// @ts-nocheck
 'use client';
-
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -10,148 +11,244 @@ import { useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
-
 const LIMIT = 25;
-
 export default function RepositoryPage() {
-  const { t, loc, fmtDate } = useI18n();
-  const { types, optionLabel, getType } = useCatalog();
-  const { can } = useMe();
-  const router = useRouter();
-  const [q, setQ] = useState('');
-  const [debounced, setDebounced] = useState('');
-  const [type, setType] = useState('');
-  const [status, setStatus] = useState('');
-  const [offset, setOffset] = useState(0);
-  const [creating, setCreating] = useState(false);
-
-  useEffect(() => {
-    const id = setTimeout(() => {
-      setDebounced(q);
-      setOffset(0);
-    }, 250);
-    return () => clearTimeout(id);
-  }, [q]);
-
-  const params = new URLSearchParams({ limit: String(LIMIT), offset: String(offset) });
-  if (debounced) params.set('q', debounced);
-  if (type) params.set('type', type);
-  if (status) params.set('status', status);
-  const list = useFetch<{ total: number; rows: any[] }>(`/repository/objects?${params}`);
-
-  return (
-    <>
-      <PageHead
-        eyebrow={t('nav.sec.architecture')}
-        title={t('repo.title')}
-        lede={t('repo.lede')}
-        actions={
-          can('repo.write') ? (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Icon name="plus" /> {t('repo.newObject')}
-            </Button>
-          ) : null
-        }
-      />
-      <div className="filter-bar" role="search">
-        <Field label={t('common.search')}>{(id) => <input id={id} className="field" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('repo.searchPlaceholder')} />}</Field>
-        <Field label={t('repo.type')}>
-          {(id) => (
-            <select
-              id={id}
-              className="field"
-              value={type}
-              onChange={(e) => {
-                setType(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="">{t('common.all')}</option>
-              {types.map((x) => (
-                <option key={x.key} value={x.key}>
-                  {loc(x.nameEn, x.nameAr)} ({x.objectCount})
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label={t('repo.status')}>
-          {(id) => (
-            <select
-              id={id}
-              className="field"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="">{t('common.all')}</option>
-              <option value="active">{t('status.active')}</option>
-              <option value="retired">{t('status.retired')}</option>
-            </select>
-          )}
-        </Field>
-      </div>
-      <ErrorBox error={list.error} onRetry={list.reload} />
-      <div className="atlas-surface">
-        {list.loading && !list.data ? (
-          <Loading />
-        ) : list.data && list.data.rows.length === 0 ? (
-          <Empty>{t('repo.empty')}</Empty>
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <caption className="sr-only">{t('repo.title')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('repo.name')}</th>
-                  <th scope="col">{t('repo.type')}</th>
-                  <th scope="col">{t('attr.owner')}</th>
-                  <th scope="col">{t('attr.lifecycle')}</th>
-                  <th scope="col" className="num">
-                    {t('repo.version')}
-                  </th>
-                  <th scope="col">{t('repo.updated')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.data?.rows.map((o) => {
-                  const lifecycle = getType(o.typeKey)?.attributes.find((a) => a.key === 'lifecycle');
-                  return (
-                    <tr key={o.id}>
-                      <td>
-                        <Link href={`/repository/${o.id}`}>{loc(o.name, o.nameAr)}</Link>
-                        {o.status === 'retired' ? <span className="small"> · {t('status.retired')}</span> : null}
-                      </td>
-                      <td>
-                        <TypeBadge type={o.typeKey} />
-                      </td>
-                      <td>{o.attributes.owner ?? <span className="muted">—</span>}</td>
-                      <td>{lifecycle && o.attributes.lifecycle ? optionLabel(lifecycle, o.attributes.lifecycle) : <span className="muted">—</span>}</td>
-                      <td className="num">{o.version}</td>
-                      <td>{fmtDate(o.updatedAt)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {list.data ? <Pager total={list.data.total} offset={offset} limit={LIMIT} onChange={setOffset} /> : null}
-      </div>
-      {creating ? (
-        <ObjectFormDialog
-          mode="create"
-          onClose={() => setCreating(false)}
-          onDone={(r) => {
-            setCreating(false);
-            if (r.routed && r.changeSetId) router.push(`/governance/change-sets/${r.changeSetId}`);
-            else if (r.id) router.push(`/repository/${r.id}`);
-            else list.reload();
-          }}
-        />
-      ) : null}
-    </>
-  );
+    var _list_data;
+    const { t, loc, fmtDate } = useI18n();
+    const { types, optionLabel, getType } = useCatalog();
+    const { can } = useMe();
+    const router = useRouter();
+    const [q, setQ] = useState('');
+    const [debounced, setDebounced] = useState('');
+    const [type, setType] = useState('');
+    const [status, setStatus] = useState('');
+    const [offset, setOffset] = useState(0);
+    const [creating, setCreating] = useState(false);
+    useEffect(()=>{
+        const id = setTimeout(()=>{
+            setDebounced(q);
+            setOffset(0);
+        }, 250);
+        return ()=>clearTimeout(id);
+    }, [
+        q
+    ]);
+    const params = new URLSearchParams({
+        limit: String(LIMIT),
+        offset: String(offset)
+    });
+    if (debounced) params.set('q', debounced);
+    if (type) params.set('type', type);
+    if (status) params.set('status', status);
+    const list = useFetch("/repository/objects?".concat(params));
+    return /*#__PURE__*/ _jsxs(_Fragment, {
+        children: [
+            /*#__PURE__*/ _jsx(PageHead, {
+                eyebrow: t('nav.sec.architecture'),
+                title: t('repo.title'),
+                lede: t('repo.lede'),
+                actions: can('repo.write') ? /*#__PURE__*/ _jsxs(Button, {
+                    variant: "primary",
+                    onClick: ()=>setCreating(true),
+                    children: [
+                        /*#__PURE__*/ _jsx(Icon, {
+                            name: "plus"
+                        }),
+                        " ",
+                        t('repo.newObject')
+                    ]
+                }) : null
+            }),
+            /*#__PURE__*/ _jsxs("div", {
+                className: "filter-bar",
+                role: "search",
+                children: [
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('common.search'),
+                        children: (id)=>/*#__PURE__*/ _jsx("input", {
+                                id: id,
+                                className: "field",
+                                type: "search",
+                                value: q,
+                                onChange: (e)=>setQ(e.target.value),
+                                placeholder: t('repo.searchPlaceholder')
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('repo.type'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: type,
+                                onChange: (e)=>{
+                                    setType(e.target.value);
+                                    setOffset(0);
+                                },
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "",
+                                        children: t('common.all')
+                                    }),
+                                    types.map((x)=>/*#__PURE__*/ _jsxs("option", {
+                                            value: x.key,
+                                            children: [
+                                                loc(x.nameEn, x.nameAr),
+                                                " (",
+                                                x.objectCount,
+                                                ")"
+                                            ]
+                                        }, x.key))
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('repo.status'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: status,
+                                onChange: (e)=>{
+                                    setStatus(e.target.value);
+                                    setOffset(0);
+                                },
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "",
+                                        children: t('common.all')
+                                    }),
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "active",
+                                        children: t('status.active')
+                                    }),
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "retired",
+                                        children: t('status.retired')
+                                    })
+                                ]
+                            })
+                    })
+                ]
+            }),
+            /*#__PURE__*/ _jsx(ErrorBox, {
+                error: list.error,
+                onRetry: list.reload
+            }),
+            /*#__PURE__*/ _jsxs("div", {
+                className: "atlas-surface",
+                children: [
+                    list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : list.data && list.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
+                        children: t('repo.empty')
+                    }) : /*#__PURE__*/ _jsx("div", {
+                        className: "table-scroll",
+                        children: /*#__PURE__*/ _jsxs("table", {
+                            className: "data-table",
+                            children: [
+                                /*#__PURE__*/ _jsx("caption", {
+                                    className: "sr-only",
+                                    children: t('repo.title')
+                                }),
+                                /*#__PURE__*/ _jsx("thead", {
+                                    children: /*#__PURE__*/ _jsxs("tr", {
+                                        children: [
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
+                                                children: t('repo.name')
+                                            }),
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
+                                                children: t('repo.type')
+                                            }),
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
+                                                children: t('attr.owner')
+                                            }),
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
+                                                children: t('attr.lifecycle')
+                                            }),
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
+                                                className: "num",
+                                                children: t('repo.version')
+                                            }),
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
+                                                children: t('repo.updated')
+                                            })
+                                        ]
+                                    })
+                                }),
+                                /*#__PURE__*/ _jsx("tbody", {
+                                    children: (_list_data = list.data) === null || _list_data === void 0 ? void 0 : _list_data.rows.map((o)=>{
+                                        var _getType;
+                                        const lifecycle = (_getType = getType(o.typeKey)) === null || _getType === void 0 ? void 0 : _getType.attributes.find((a)=>a.key === 'lifecycle');
+                                        var _o_attributes_owner;
+                                        return /*#__PURE__*/ _jsxs("tr", {
+                                            children: [
+                                                /*#__PURE__*/ _jsxs("td", {
+                                                    children: [
+                                                        /*#__PURE__*/ _jsx(Link, {
+                                                            href: "/repository/".concat(o.id),
+                                                            children: loc(o.name, o.nameAr)
+                                                        }),
+                                                        o.status === 'retired' ? /*#__PURE__*/ _jsxs("span", {
+                                                            className: "small",
+                                                            children: [
+                                                                " \xb7 ",
+                                                                t('status.retired')
+                                                            ]
+                                                        }) : null
+                                                    ]
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    children: /*#__PURE__*/ _jsx(TypeBadge, {
+                                                        type: o.typeKey
+                                                    })
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    children: (_o_attributes_owner = o.attributes.owner) !== null && _o_attributes_owner !== void 0 ? _o_attributes_owner : /*#__PURE__*/ _jsx("span", {
+                                                        className: "muted",
+                                                        children: "—"
+                                                    })
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    children: lifecycle && o.attributes.lifecycle ? optionLabel(lifecycle, o.attributes.lifecycle) : /*#__PURE__*/ _jsx("span", {
+                                                        className: "muted",
+                                                        children: "—"
+                                                    })
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    className: "num",
+                                                    children: o.version
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    children: fmtDate(o.updatedAt)
+                                                })
+                                            ]
+                                        }, o.id);
+                                    })
+                                })
+                            ]
+                        })
+                    }),
+                    list.data ? /*#__PURE__*/ _jsx(Pager, {
+                        total: list.data.total,
+                        offset: offset,
+                        limit: LIMIT,
+                        onChange: setOffset
+                    }) : null
+                ]
+            }),
+            creating ? /*#__PURE__*/ _jsx(ObjectFormDialog, {
+                mode: "create",
+                onClose: ()=>setCreating(false),
+                onDone: (r)=>{
+                    setCreating(false);
+                    if (r.routed && r.changeSetId) router.push("/governance/change-sets/".concat(r.changeSetId));
+                    else if (r.id) router.push("/repository/".concat(r.id));
+                    else list.reload();
+                }
+            }) : null
+        ]
+    });
 }

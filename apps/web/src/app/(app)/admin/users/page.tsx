@@ -1,115 +1,337 @@
+// @ts-nocheck
 'use client';
-
-import { Badge, Button, ErrorBox, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { useState } from 'react';
+import { Badge, Button, Dialog, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { displayName, parseName } from '@/lib/people';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
-
-const ROLES = ['administrator', 'architect', 'contributor', 'viewer', 'auditor'];
-
+const ROLES = [
+    'administrator',
+    'architect',
+    'contributor',
+    'department_manager',
+    'viewer',
+    'auditor'
+];
 export default function UsersPage() {
-  const { t, locale, fmtDateTime } = useI18n();
-  const { me } = useMe();
-  const { toast } = useToast();
-  const onError = useErrorToast();
-  const list = useFetch<any[]>('/admin/users');
-
-  async function act(path: string, method: 'POST' | 'PATCH', body?: unknown, message = t('users.updated')) {
-    try {
-      await api(path, { method, body });
-      toast(message);
-      list.reload();
-    } catch (e) {
-      onError(e);
+    const { t, locale, fmtDateTime } = useI18n();
+    const { me } = useMe();
+    const { toast } = useToast();
+    const onError = useErrorToast();
+    const list = useFetch('/admin/users');
+    const [creating, setCreating] = useState(false);
+    const [form, setForm] = useState({
+        name: '',
+        username: '',
+        role: 'department_manager',
+        password: ''
+    });
+    async function create(e) {
+        e.preventDefault();
+        try {
+            await api('/admin/users', {
+                method: 'POST',
+                body: form
+            });
+            toast(t('users.created'));
+            setCreating(false);
+            setForm({
+                name: '',
+                username: '',
+                role: 'department_manager',
+                password: ''
+            });
+            list.reload();
+        } catch (err) {
+            onError(err);
+        }
     }
-  }
-
-  return (
-    <>
-      <PageHead eyebrow={t('nav.sec.admin')} title={t('users.title')} lede={t('users.lede')} />
-      <ErrorBox error={list.error} onRetry={list.reload} />
-      {list.loading && !list.data ? <Loading /> : null}
-      <div className="atlas-surface table-scroll">
-        <table className="data-table">
-          <caption className="sr-only">{t('users.title')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('sec.name')}</th>
-              <th scope="col">{t('login.username')}</th>
-              <th scope="col">{t('sec.role')}</th>
-              <th scope="col">{t('users.state')}</th>
-              <th scope="col">{t('sec.mfa')}</th>
-              <th scope="col">{t('users.lastLogin')}</th>
-              <th scope="col" className="num">
-                {t('sec.sessions')}
-              </th>
-              <th scope="col">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {(list.data ?? []).map((u) => {
-              const self = u.id === me.id;
-              return (
-                <tr key={u.id}>
-                  <td>
-                    <strong>{displayName(u.name, locale)}</strong>
-                    <div className="small">{parseName(u.name).title}</div>
-                  </td>
-                  <td className="mono">{u.username}</td>
-                  <td>
-                    <label className="sr-only" htmlFor={`role-${u.id}`}>
-                      {t('sec.role')}
-                    </label>
-                    <select id={`role-${u.id}`} className="field" value={u.role} disabled={self} onChange={(e) => act(`/admin/users/${u.id}`, 'PATCH', { role: e.target.value })}>
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {t(`role.${r}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    {u.locked ? <Badge tone="danger">{t('users.locked')}</Badge> : u.status === 'active' ? <Badge tone="success">{t('users.active')}</Badge> : <Badge tone="warning">{t('users.disabled')}</Badge>}
-                  </td>
-                  <td>{u.mfaEnabled ? <Badge tone="success">{t('common.on')}</Badge> : <Badge>{t('common.off')}</Badge>}</td>
-                  <td>{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : '—'}</td>
-                  <td className="num">{u.activeSessions}</td>
-                  <td>
-                    <div className="row">
-                      {u.locked ? (
-                        <Button size="sm" onClick={() => act(`/admin/users/${u.id}/unlock`, 'POST', undefined, t('users.unlocked'))}>
-                          {t('users.unlock')}
-                        </Button>
-                      ) : null}
-                      {u.mfaEnabled ? (
-                        <Button size="sm" onClick={() => act(`/admin/users/${u.id}/reset-mfa`, 'POST', undefined, t('users.mfaReset'))}>
-                          {t('users.resetMfa')}
-                        </Button>
-                      ) : null}
-                      {u.activeSessions > 0 && !self ? (
-                        <Button size="sm" onClick={() => act(`/admin/users/${u.id}/revoke-sessions`, 'POST', undefined, t('sec.sessionRevoked'))}>
-                          {t('users.revokeSessions')}
-                        </Button>
-                      ) : null}
-                      {!self ? (
-                        <Button size="sm" variant={u.status === 'active' ? 'danger' : undefined} onClick={() => act(`/admin/users/${u.id}`, 'PATCH', { status: u.status === 'active' ? 'disabled' : 'active' })}>
-                          {u.status === 'active' ? t('users.disable') : t('users.enable')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="small" style={{ marginTop: 12 }}>
-        {t('users.note')}
-      </p>
-    </>
-  );
+    async function act(path, method, body) {
+        let message = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : t('users.updated');
+        try {
+            await api(path, {
+                method,
+                body
+            });
+            toast(message);
+            list.reload();
+        } catch (e) {
+            onError(e);
+        }
+    }
+    var _list_data;
+    return /*#__PURE__*/ _jsxs(_Fragment, {
+        children: [
+            /*#__PURE__*/ _jsx(PageHead, {
+                eyebrow: t('nav.sec.admin'),
+                title: t('users.title'),
+                lede: t('users.lede'),
+                actions: /*#__PURE__*/ _jsxs(Button, {
+                    variant: "primary",
+                    onClick: ()=>setCreating(true),
+                    children: [
+                        /*#__PURE__*/ _jsx(Icon, {
+                            name: "plus"
+                        }),
+                        " ",
+                        t('users.new')
+                    ]
+                })
+            }),
+            creating ? /*#__PURE__*/ _jsx(Dialog, {
+                title: t('users.new'),
+                onClose: ()=>setCreating(false),
+                actions: /*#__PURE__*/ _jsx("button", {
+                    type: "submit",
+                    form: "user-form",
+                    className: "atlas-btn",
+                    "data-variant": "primary",
+                    disabled: !form.name.trim() || !form.username.trim() || form.password.length < 12,
+                    children: t('common.create')
+                }),
+                children: /*#__PURE__*/ _jsxs("form", {
+                    id: "user-form",
+                    className: "stack",
+                    onSubmit: create,
+                    noValidate: true,
+                    autoComplete: "off",
+                    children: [
+                        /*#__PURE__*/ _jsx(Field, {
+                            label: t('users.fullName'),
+                            children: (id)=>/*#__PURE__*/ _jsx("input", {
+                                    id: id,
+                                    className: "field",
+                                    value: form.name,
+                                    maxLength: 120,
+                                    onChange: (e)=>setForm({
+                                            ...form,
+                                            name: e.target.value
+                                        })
+                                })
+                        }),
+                        /*#__PURE__*/ _jsx(Field, {
+                            label: t('login.username'),
+                            hint: t('users.usernameHint'),
+                            children: (id)=>/*#__PURE__*/ _jsx("input", {
+                                    id: id,
+                                    className: "field mono",
+                                    dir: "ltr",
+                                    value: form.username,
+                                    maxLength: 60,
+                                    autoComplete: "off",
+                                    onChange: (e)=>setForm({
+                                            ...form,
+                                            username: e.target.value.toLowerCase()
+                                        })
+                                })
+                        }),
+                        /*#__PURE__*/ _jsx(Field, {
+                            label: t('sec.role'),
+                            children: (id)=>/*#__PURE__*/ _jsx("select", {
+                                    id: id,
+                                    className: "field",
+                                    value: form.role,
+                                    onChange: (e)=>setForm({
+                                            ...form,
+                                            role: e.target.value
+                                        }),
+                                    children: ROLES.map((r)=>/*#__PURE__*/ _jsx("option", {
+                                            value: r,
+                                            children: t("role.".concat(r))
+                                        }, r))
+                                })
+                        }),
+                        /*#__PURE__*/ _jsx(Field, {
+                            label: t('login.password'),
+                            hint: t('users.passwordHint'),
+                            children: (id)=>/*#__PURE__*/ _jsx("input", {
+                                    id: id,
+                                    className: "field",
+                                    type: "password",
+                                    dir: "ltr",
+                                    value: form.password,
+                                    maxLength: 200,
+                                    autoComplete: "new-password",
+                                    onChange: (e)=>setForm({
+                                            ...form,
+                                            password: e.target.value
+                                        })
+                                })
+                        })
+                    ]
+                })
+            }) : null,
+            /*#__PURE__*/ _jsx(ErrorBox, {
+                error: list.error,
+                onRetry: list.reload
+            }),
+            list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
+            /*#__PURE__*/ _jsx("div", {
+                className: "atlas-surface table-scroll",
+                children: /*#__PURE__*/ _jsxs("table", {
+                    className: "data-table",
+                    children: [
+                        /*#__PURE__*/ _jsx("caption", {
+                            className: "sr-only",
+                            children: t('users.title')
+                        }),
+                        /*#__PURE__*/ _jsx("thead", {
+                            children: /*#__PURE__*/ _jsxs("tr", {
+                                children: [
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('sec.name')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('login.username')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('sec.role')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('users.state')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('sec.mfa')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: t('users.lastLogin')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        className: "num",
+                                        children: t('sec.sessions')
+                                    }),
+                                    /*#__PURE__*/ _jsx("th", {
+                                        scope: "col",
+                                        children: /*#__PURE__*/ _jsx("span", {
+                                            className: "sr-only",
+                                            children: t('common.actions')
+                                        })
+                                    })
+                                ]
+                            })
+                        }),
+                        /*#__PURE__*/ _jsx("tbody", {
+                            children: ((_list_data = list.data) !== null && _list_data !== void 0 ? _list_data : []).map((u)=>{
+                                const self = u.id === me.id;
+                                return /*#__PURE__*/ _jsxs("tr", {
+                                    children: [
+                                        /*#__PURE__*/ _jsxs("td", {
+                                            children: [
+                                                /*#__PURE__*/ _jsx("strong", {
+                                                    children: displayName(u.name, locale)
+                                                }),
+                                                /*#__PURE__*/ _jsx("div", {
+                                                    className: "small",
+                                                    children: parseName(u.name).title
+                                                })
+                                            ]
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            className: "mono",
+                                            children: u.username
+                                        }),
+                                        /*#__PURE__*/ _jsxs("td", {
+                                            children: [
+                                                /*#__PURE__*/ _jsx("label", {
+                                                    className: "sr-only",
+                                                    htmlFor: "role-".concat(u.id),
+                                                    children: t('sec.role')
+                                                }),
+                                                /*#__PURE__*/ _jsx("select", {
+                                                    id: "role-".concat(u.id),
+                                                    className: "field",
+                                                    value: u.role,
+                                                    disabled: self,
+                                                    onChange: (e)=>act("/admin/users/".concat(u.id), 'PATCH', {
+                                                            role: e.target.value
+                                                        }),
+                                                    children: ROLES.map((r)=>/*#__PURE__*/ _jsx("option", {
+                                                            value: r,
+                                                            children: t("role.".concat(r))
+                                                        }, r))
+                                                })
+                                            ]
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: u.locked ? /*#__PURE__*/ _jsx(Badge, {
+                                                tone: "danger",
+                                                children: t('users.locked')
+                                            }) : u.status === 'active' ? /*#__PURE__*/ _jsx(Badge, {
+                                                tone: "success",
+                                                children: t('users.active')
+                                            }) : /*#__PURE__*/ _jsx(Badge, {
+                                                tone: "warning",
+                                                children: t('users.disabled')
+                                            })
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: u.mfaEnabled ? /*#__PURE__*/ _jsx(Badge, {
+                                                tone: "success",
+                                                children: t('common.on')
+                                            }) : /*#__PURE__*/ _jsx(Badge, {
+                                                children: t('common.off')
+                                            })
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : '—'
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            className: "num",
+                                            children: u.activeSessions
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: /*#__PURE__*/ _jsxs("div", {
+                                                className: "row",
+                                                children: [
+                                                    u.locked ? /*#__PURE__*/ _jsx(Button, {
+                                                        size: "sm",
+                                                        onClick: ()=>act("/admin/users/".concat(u.id, "/unlock"), 'POST', undefined, t('users.unlocked')),
+                                                        children: t('users.unlock')
+                                                    }) : null,
+                                                    u.mfaEnabled ? /*#__PURE__*/ _jsx(Button, {
+                                                        size: "sm",
+                                                        onClick: ()=>act("/admin/users/".concat(u.id, "/reset-mfa"), 'POST', undefined, t('users.mfaReset')),
+                                                        children: t('users.resetMfa')
+                                                    }) : null,
+                                                    u.activeSessions > 0 && !self ? /*#__PURE__*/ _jsx(Button, {
+                                                        size: "sm",
+                                                        onClick: ()=>act("/admin/users/".concat(u.id, "/revoke-sessions"), 'POST', undefined, t('sec.sessionRevoked')),
+                                                        children: t('users.revokeSessions')
+                                                    }) : null,
+                                                    !self ? /*#__PURE__*/ _jsx(Button, {
+                                                        size: "sm",
+                                                        variant: u.status === 'active' ? 'danger' : undefined,
+                                                        onClick: ()=>act("/admin/users/".concat(u.id), 'PATCH', {
+                                                                status: u.status === 'active' ? 'disabled' : 'active'
+                                                            }),
+                                                        children: u.status === 'active' ? t('users.disable') : t('users.enable')
+                                                    }) : null
+                                                ]
+                                            })
+                                        })
+                                    ]
+                                }, u.id);
+                            })
+                        })
+                    ]
+                })
+            }),
+            /*#__PURE__*/ _jsx("p", {
+                className: "small",
+                style: {
+                    marginTop: 12
+                },
+                children: t('users.note')
+            })
+        ]
+    });
 }
