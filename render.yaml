@@ -29,6 +29,6 @@ services:
 
 databases:
   - name: dte661-db
-    plan: free
+    plan: basic-1gb
     databaseName: atlas
     user: atlas
