@@ -43,6 +43,12 @@ export interface AppConfig {
   /** 0 turns scheduled backups off. */
   backupHours: number;
   backupKeep: number;
+  /** Language model used to review project requests (Ollama-compatible chat API). */
+  aiEnabled: boolean;
+  aiUrl: string;
+  aiModel: string;
+  aiKey?: string;
+  aiTimeoutMs: number;
 }
 
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
@@ -68,6 +74,11 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     checkpointHours: num(process.env.ATLAS_CHECKPOINT_HOURS, 24),
     backupHours: num(process.env.ATLAS_BACKUP_HOURS, 24),
     backupKeep: num(process.env.ATLAS_BACKUP_KEEP, 7),
+    aiEnabled: Boolean(process.env.ATLAS_AI_KEY || process.env.ATLAS_AI_URL),
+    aiUrl: (process.env.ATLAS_AI_URL ?? 'https://ollama.com').replace(/\/+$/, ''),
+    aiModel: process.env.ATLAS_AI_MODEL ?? 'gemma4:31b',
+    aiKey: process.env.ATLAS_AI_KEY || undefined,
+    aiTimeoutMs: num(process.env.ATLAS_AI_TIMEOUT_MS, 45000),
     ...overrides,
   };
 }

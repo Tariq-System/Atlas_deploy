@@ -89,10 +89,18 @@ const families = {
   'sec.scope.': ['read', 'write'],
   'action.': ['create', 'update', 'delete'],
   'backup.step.': ['file_checksum', 'ciphertext_checksum', 'signature', 'decrypt', 'organization_matches', 'table_checksums', 'row_counts', 'audit_chain', 'parse_envelope', 'load_into_scratch_database'],
+  'req.status.': ['approved', 'rejected', 'consult', 'clarification', 'final_rejected'],
+  'req.decidedBy.': ['budget', 'ai', 'advisor'],
+  'req.exec.': ['not_started', 'in_progress', 'completed', 'cancelled'],
+  'lic.kind.': ['license', 'subscription', 'support', 'certificate', 'domain'],
+  'lic.asset.': ['server', 'application', 'database', 'other'],
+  'lic.cycle.': ['one_time', 'monthly', 'quarterly', 'yearly'],
+  'lic.status.': ['ok', 'warning', 'critical', 'expired', 'none'],
+  'req.event.': ['submitted', 'auto_approved', 'auto_rejected', 'forwarded_to_advisor', 'consult_requested', 'advisor_approve', 'advisor_clarify', 'advisor_reject', 'clarified'],
   'iso.check.': ['foreign_context_reads_nothing', 'own_context_reads_own_rows', 'cannot_write_rows_of_another_organization', 'cannot_move_rows_to_another_organization', 'audit_log_cannot_be_updated', 'audit_log_cannot_be_deleted', 'audit_log_cannot_be_truncated'],
 };
 for (const [prefix, values] of Object.entries(families)) for (const v of values) check(`${prefix}${v}` in en && `${prefix}${v}` in ar, 'keys', `dynamic key missing: ${prefix}${v}`);
-for (const kind of ['approval_requested', 'change_set_approved', 'change_set_rejected', 'change_set_returned', 'change_set_applied', 'change_set_stage_approved', 'task_assigned', 'questionnaire_assigned', 'questionnaire_answered']) {
+for (const kind of ['approval_requested', 'change_set_approved', 'change_set_rejected', 'change_set_returned', 'change_set_applied', 'change_set_stage_approved', 'task_assigned', 'questionnaire_assigned', 'questionnaire_answered', 'consult_requested', 'consult_approved', 'consult_returned', 'consult_rejected', 'license_expiring', 'license_expired', 'license_payment_due', 'license_payment_overdue']) {
   for (const part of ['title', 'body']) check(`notif.${kind}.${part}` in en && `notif.${kind}.${part}` in ar, 'keys', `notification text missing: ${kind}.${part}`);
 }
 // every error code of the API has a message in both languages

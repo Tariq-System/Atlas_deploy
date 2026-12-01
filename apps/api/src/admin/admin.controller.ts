@@ -2,15 +2,19 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from 
 import type { Response } from 'express';
 import { ROLES } from '@atlas/metamodel';
 import { AuditService } from '../audit/audit.service';
-import { AuthService } from '../auth/auth.service';
+import { AuthService, BCRYPT_COST } from '../auth/auth.service';
 import { AuthCtx, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
-import { isUuid } from '../common/util';
+import * as bcrypt from 'bcryptjs';
+import { isUuid, str } from '../common/util';
 import { DbService } from '../db/db.service';
 import { badRequest, conflict, notFound } from '../errors';
 import { BackupService } from '../security/backup.service';
 import { CryptoService } from '../security/crypto.service';
 import { IsolationService } from '../security/isolation.service';
+
+/** Same rule as a password change. */
+const MIN_NEW_PASSWORD = 12;
 
 @Controller('admin')
 export class AdminController {
@@ -37,6 +41,26 @@ export class AdminController {
         )
       ).rows.map((u) => ({ ...u, locked: !!u.lockedUntil && new Date(u.lockedUntil) > new Date() })),
     );
+  }
+
+  /** Create an account. The administrator gives the user name and the first password to the person, who can change it. */
+  @RequirePermission('users.manage')
+  @Post('users')
+  async createUser(@Auth() ctx: AuthCtx, @Body() body: { username?: string; name?: string; role?: string; password?: string }) {
+    const username = str(body?.username, 60).toLowerCase();
+    const name = str(body?.name, 120);
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (!/^[a-z0-9][a-z0-9._-]{2,59}$/.test(username)) throw badRequest('invalid_username');
+    if (!name) throw badRequest('name_required');
+    if (!ROLES.includes(body?.role as any)) throw badRequest('invalid_role');
+    if (password.length < MIN_NEW_PASSWORD || password.length > 200) throw badRequest('password_too_short', { min: MIN_NEW_PASSWORD });
+    const hash = await bcrypt.hash(password, BCRYPT_COST);
+    return this.db.tx(ctx, async (q) => {
+      if ((await q.query('select 1 from users where lower(username) = $1', [username])).rows.length) throw conflict('username_taken');
+      const r = await q.query('insert into users(org_id, username, name, role, password_hash) values ($1,$2,$3,$4,$5) returning id', [ctx.orgId, username, name, body.role, hash]);
+      await this.audit.log(q, this.auth.actor(ctx), { action: 'user.created', entityType: 'user', entityId: r.rows[0].id, details: { username, role: body.role } });
+      return { id: r.rows[0].id };
+    });
   }
 
   @RequirePermission('users.manage')

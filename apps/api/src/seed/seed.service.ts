@@ -73,7 +73,7 @@ const OBJECTS: Obj[] = [
   O('cap_fraud', 'capability', 'Fraud management', 'إدارة الاحتيال', { lifecycle: 'planned', priority: 'medium' }),
   // business
   O('org_finance', 'organization_unit', 'Finance department', 'إدارة المالية', { owner: 'Director of Finance' }),
-  O('org_it', 'organization_unit', 'IT operations', 'عمليات تقنية المعلومات', { owner: 'Yousef Al-Shehri' }),
+  O('org_it', 'organization_unit', 'IT operations', 'عمليات تقنية المعلومات', { owner: 'Dawood Al-Dawood' }),
   O('role_billing', 'business_role', 'Billing officer', 'موظف الفوترة', { owner: 'Finance department' }),
   O('bp_issue', 'business_process', 'Issue invoice', 'إصدار الفاتورة', { owner: 'Finance department', lifecycle: 'active', criticality: 'high' }),
   O('bp_collect', 'business_process', 'Collect payment', 'تحصيل الدفعة', { owner: 'Finance department', lifecycle: 'active', criticality: 'high' }),
@@ -202,7 +202,7 @@ export class SeedService {
       if (org) {
         orgId = org.id;
       } else {
-        orgId = (await q.query("insert into orgs(slug, name_en, name_ar) values ($1, 'Al-Noor', 'النور') returning id", [this.cfg.defaultOrgSlug])).rows[0].id;
+        orgId = (await q.query("insert into orgs(slug, name_en, name_ar) values ($1, 'TARIQ', 'TARIQ') returning id", [this.cfg.defaultOrgSlug])).rows[0].id;
         created = true;
         await this.mm.installStandard(q, orgId!);
         await this.gov.installWorkflows(q, orgId!);
@@ -221,6 +221,40 @@ export class SeedService {
       }
     });
     if (created && this.cfg.seedDemoData && users.length) await this.demoData(orgId!);
+    if (this.cfg.seedDemoData && orgId && users.length) await this.demoDepartments(orgId);
+  }
+
+  /** Example department hierarchy for the departments module. Only added when the organization has no departments yet. */
+  private async demoDepartments(orgId: string): Promise<void> {
+    await this.db.owner(async (q) => {
+      if (Number((await q.query('select count(*)::int as n from departments where org_id = $1', [orgId])).rows[0].n) > 0) return;
+      const manager = (await q.query("select id from users where org_id = $1 and role = 'contributor' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      const advisor = (await q.query("select id from users where org_id = $1 and role = 'architect' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      const root = (await q.query(`insert into departments(org_id, name_ar, name_en, budget) values ($1, 'وكالة التقنية', 'Technology Agency', 2000000) returning id`, [orgId])).rows[0];
+      const add = (nameAr: string, nameEn: string, budget: number, scope: string, directions: string, characteristics: string) =>
+        q.query(
+          `insert into departments(org_id, parent_id, name_ar, name_en, manager_id, advisor_id, budget, scope_text, directions_text, characteristics_text, profile_source, profile_updated_at)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'manual',now())`,
+          [orgId, root.id, nameAr, nameEn, manager?.id ?? null, advisor?.id ?? null, budget, scope, directions, characteristics],
+        );
+      await add(
+        'إدارة التطبيقات',
+        'Applications Department',
+        500000,
+        'تطوير وتشغيل التطبيقات والخدمات الرقمية للجهة، وتحسين تجربة المستفيدين.',
+        'التحول إلى الخدمات الرقمية، وتوحيد التطبيقات المتشابهة، وتحسين تجربة المستخدم.',
+        'مشاريع البرمجيات والتطبيقات فقط. لا تشمل مشاريع الأجهزة والشبكات أو الأعمال الإنشائية.',
+      );
+      await add(
+        'إدارة البنية التحتية',
+        'Infrastructure Department',
+        300000,
+        'إدارة الخوادم والشبكات ومراكز البيانات والحوسبة السحابية.',
+        'رفع الاعتمادية والأمان، والتوسع في الحوسبة السحابية.',
+        'مشاريع الأجهزة والشبكات والاستضافة فقط. لا تشمل تطوير التطبيقات.',
+      );
+      this.log.log('demo departments added');
+    });
   }
 
   private async demoData(orgId: string): Promise<void> {

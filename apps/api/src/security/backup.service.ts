@@ -36,6 +36,13 @@ export const BACKUP_TABLES = [
   'tasks',
   'questionnaires',
   'questionnaire_assignments',
+  'departments',
+  'project_requests',
+  'request_events',
+  'department_budgets',
+  'request_allocations',
+  'project_expenses',
+  'licenses',
   'audit_log',
   'audit_checkpoints',
 ] as const;

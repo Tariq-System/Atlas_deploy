@@ -13,7 +13,15 @@ export type NotificationKind =
   | 'change_set_stage_approved'
   | 'task_assigned'
   | 'questionnaire_assigned'
-  | 'questionnaire_answered';
+  | 'questionnaire_answered'
+  | 'consult_requested'
+  | 'consult_approved'
+  | 'consult_returned'
+  | 'consult_rejected'
+  | 'license_expiring'
+  | 'license_expired'
+  | 'license_payment_due'
+  | 'license_payment_overdue';
 
 @Injectable()
 export class NotificationsService {

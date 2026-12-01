@@ -47,7 +47,7 @@ ok('the API refuses requests without a session', anonApi.status === 401);
 for (const path_ of ['/private/users.xlsx', '/users.xlsx', '/Atlas%20DEMO%20users%20.xlsx', '/_next/../private/users.xlsx', '/data/pgdata/PG_VERSION']) {
   const r = await fetch(`${base}${path_}`, { redirect: 'manual' });
   const body = r.status === 200 ? await r.text() : '';
-  ok(`not reachable from the browser: ${path_}`, r.status !== 200 || (!body.startsWith('PK') && !body.includes('AlNoor')));
+  ok(`not reachable from the browser: ${path_}`, r.status !== 200 || (!body.startsWith('PK') && !body.includes('Tariq-Demo')));
 }
 
 // every user signs in

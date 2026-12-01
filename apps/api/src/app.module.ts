@@ -11,11 +11,20 @@ import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { RateLimiter } from './common/rate-limiter';
 import { AppConfig, CONFIG, loadConfig } from './config';
 import { DbService } from './db/db.service';
+import { AssistantController } from './assistant/assistant.controller';
+import { AssistantService } from './assistant/assistant.service';
+import { AiService } from './departments/ai.service';
+import { BudgetController } from './departments/budget.controller';
+import { BudgetService } from './departments/budget.service';
+import { DepartmentsController } from './departments/departments.controller';
+import { DepartmentsService } from './departments/departments.service';
 import { DiagramsController } from './diagrams/diagrams.controller';
 import { DiagramsService } from './diagrams/diagrams.service';
 import { AllExceptionsFilter } from './errors';
 import { GovernanceController } from './governance/governance.controller';
 import { GovernanceService } from './governance/governance.service';
+import { LicensesController } from './licenses/licenses.controller';
+import { LicensesService } from './licenses/licenses.service';
 import { HealthController } from './health.controller';
 import { MetamodelController } from './metamodel/metamodel.controller';
 import { MetamodelService } from './metamodel/metamodel.service';
@@ -43,6 +52,10 @@ export function buildModule(config: AppConfig = loadConfig()) {
       DiagramsController,
       GovernanceController,
       WorkController,
+      DepartmentsController,
+      AssistantController,
+      BudgetController,
+      LicensesController,
     ],
     providers: [
       { provide: CONFIG, useValue: config },
@@ -59,6 +72,11 @@ export function buildModule(config: AppConfig = loadConfig()) {
       RepositoryService,
       DiagramsService,
       WorkService,
+      AiService,
+      DepartmentsService,
+      AssistantService,
+      BudgetService,
+      LicensesService,
       BackupService,
       IsolationService,
       SchedulerService,

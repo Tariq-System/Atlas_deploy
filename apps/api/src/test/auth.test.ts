@@ -40,7 +40,7 @@ describe('users from the spreadsheet', () => {
     expect(rows).toHaveLength(7);
     for (const r of rows) {
       expect(r.password_hash).toMatch(/^\$2[aby]\$\d\d\$/);
-      expect(r.password_hash).not.toContain('AlNoor');
+      expect(r.password_hash).not.toContain('Tariq-Demo');
     }
   });
 

@@ -9,5 +9,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+rem Local run: the keys are generated once and kept in the data folder.
+set ATLAS_ALLOW_GENERATED_KEYS=true
+rem Optional: connect the language model (Ollama Cloud) by setting these two lines, then remove "rem".
+rem set ATLAS_AI_KEY=your-key
+rem set ATLAS_AI_MODEL=gemma4:31b
 node scripts\start.mjs
 pause

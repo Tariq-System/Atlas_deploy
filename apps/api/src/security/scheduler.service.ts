@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthCtx } from '../common/auth-context';
 import { AppConfig, CONFIG } from '../config';
 import { DbService } from '../db/db.service';
+import { LicensesService } from '../licenses/licenses.service';
 import { BackupService } from './backup.service';
 
 export interface SchedulerReport {
@@ -33,6 +34,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     private readonly db: DbService,
     private readonly audit: AuditService,
     private readonly backups: BackupService,
+    private readonly licenses: LicensesService,
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
@@ -70,6 +72,9 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
           const c = await q.query("delete from sso_states where created_at < now() - interval '1 hour' returning id");
           return a.rows.length + b.rows.length + c.rows.length;
         });
+
+        // licences that expire soon and payments that are due
+        await this.licenses.runAlerts(orgId).catch((e) => this.log.error(`licence alerts failed: ${e?.message ?? e}`));
 
         // audit checkpoint
         const needCheckpoint = await this.db.tx({ orgId }, async (q) => {

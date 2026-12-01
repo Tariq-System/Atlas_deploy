@@ -39,7 +39,7 @@ export interface WorkflowDefinition {
 }
 
 const ARCH_ADMIN: Role[] = ['administrator', 'architect'];
-const ANY_EDITOR: Role[] = ['administrator', 'architect', 'contributor'];
+const ANY_EDITOR: Role[] = ['administrator', 'architect', 'contributor', 'department_manager'];
 
 const draft: WorkflowState = { key: 'draft', en: 'Draft', ar: 'مسودة' };
 const approved: WorkflowState = { key: 'approved', en: 'Approved', ar: 'معتمد' };

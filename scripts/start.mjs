@@ -11,6 +11,15 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Optional local settings (for example the language model key) from private/ai.env. The folder is not published.
+const localEnv = path.join(root, 'private', 'ai.env');
+if (fs.existsSync(localEnv)) {
+  for (const line of fs.readFileSync(localEnv, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
+  }
+}
 const dev = process.argv.includes('--dev');
 const apiPort = process.env.API_PORT ?? '4000';
 const webPort = process.env.PORT ?? process.env.WEB_PORT ?? '3000';

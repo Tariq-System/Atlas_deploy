@@ -1,10 +1,11 @@
-export const ROLES = ['administrator', 'architect', 'contributor', 'viewer', 'auditor'] as const;
+export const ROLES = ['administrator', 'architect', 'contributor', 'department_manager', 'viewer', 'auditor'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_NAMES: Record<Role, { en: string; ar: string }> = {
   administrator: { en: 'Administrator', ar: 'مسؤول النظام' },
   architect: { en: 'Architect', ar: 'مهندس البنية المؤسسية' },
   contributor: { en: 'Contributor', ar: 'مساهم' },
+  department_manager: { en: 'Department manager', ar: 'مدير إدارة' },
   viewer: { en: 'Viewer (read only)', ar: 'قارئ' },
   auditor: { en: 'Auditor', ar: 'مدقق' },
 };
@@ -27,6 +28,9 @@ export const PERMISSIONS = [
   'backups.manage',
   'sso.manage',
   'isolation.view',
+  'dept.manage',
+  'dept.request',
+  'dept.advise',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -51,6 +55,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'backups.manage',
     'sso.manage',
     'isolation.view',
+    'dept.manage',
   ],
   architect: [
     ...READ_ALL,
@@ -63,8 +68,11 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'task.assign',
     'questionnaire.manage',
     'questionnaire.respond',
+    'dept.advise',
   ],
-  contributor: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'task.write', 'questionnaire.respond'],
+  contributor: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'task.write', 'questionnaire.respond', 'dept.request'],
+  // a department manager works like a contributor and files the project requests of the department he or she manages
+  department_manager: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'task.write', 'questionnaire.respond', 'dept.request'],
   viewer: [...READ_ALL],
   auditor: [...READ_ALL, 'audit.read', 'isolation.view'],
 };

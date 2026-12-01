@@ -28,7 +28,7 @@ describe('migrations and on-disk database', () => {
     let first = await createApp({ logger: false, config });
     await first.listen(0, '127.0.0.1');
     let url = (await first.getUrl()).replace('[::1]', '127.0.0.1');
-    const login = await makeClient(url, null).post('/auth/login', { username: 'theeb.alqahtani', password: 'AlNoor-Demo#2026' });
+    const login = await makeClient(url, null).post('/auth/login', { username: 'theeb.alqahtani', password: 'Tariq-Demo#2026' });
     expect(login.status).toBe(200);
     const objects = (await makeClient(url, login.body.token).get('/repository/stats')).body.objects;
     expect(objects).toBeGreaterThan(30);
@@ -37,7 +37,7 @@ describe('migrations and on-disk database', () => {
     const second = await createApp({ logger: false, config });
     await second.listen(0, '127.0.0.1');
     url = (await second.getUrl()).replace('[::1]', '127.0.0.1');
-    const again = await makeClient(url, null).post('/auth/login', { username: 'theeb.alqahtani', password: 'AlNoor-Demo#2026' });
+    const again = await makeClient(url, null).post('/auth/login', { username: 'theeb.alqahtani', password: 'Tariq-Demo#2026' });
     expect(again.status).toBe(200);
     expect((await makeClient(url, again.body.token).get('/repository/stats')).body.objects).toBe(objects);
     const users = await second.get(DbService).owner(async (q) => Number((await q.query('select count(*)::int as n from users')).rows[0].n));

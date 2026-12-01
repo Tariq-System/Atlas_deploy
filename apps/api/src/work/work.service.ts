@@ -137,7 +137,7 @@ export class WorkService {
       if (!type) throw badRequest('unknown_object_type');
       const defs: AttributeDef[] = type.attributes;
       if (keys.some((k) => !defs.some((d) => d.key === k))) throw badRequest('unknown_attribute');
-      if (!(await q.query("select 1 from users where id = $1 and status = 'active' and role in ('administrator','architect','contributor')", [assigneeId])).rows.length) throw badRequest('invalid_assignee');
+      if (!(await q.query("select 1 from users where id = $1 and status = 'active' and role in ('administrator','architect','contributor','department_manager')", [assigneeId])).rows.length) throw badRequest('invalid_assignee');
       let objects = (await q.query('select id, attributes from objects where type_key = $1 order by name limit 300', [type.key])).rows;
       if (input.onlyIncomplete !== false) objects = objects.filter((o) => keys.some((k) => !hasValue(o.attributes?.[k])));
       if (!objects.length) throw badRequest('nothing_to_review');
