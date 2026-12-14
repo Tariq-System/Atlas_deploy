@@ -14,7 +14,7 @@ import { currentFiscalYear, splitAmount, yearBudgetSql, yearCommittedSql, yearSp
 export const SEE_ALL = ['administrator', 'auditor', 'viewer'];
 
 /** Columns of a department. Budget, committed, spent and remaining are those of the fiscal year (the current one by default). */
-const deptCols = (y = currentFiscalYear()) => `d.id, d.parent_id as "parentId", d.name_ar as "nameAr", d.name_en as "nameEn",
+const deptCols = (y = currentFiscalYear()) => `d.id, d.parent_id as "parentId", d.unit_kind as "unitKind", d.org_object_id as "orgObjectId", d.name_ar as "nameAr", d.name_en as "nameEn",
   d.manager_id as "managerId", m.name as "managerName", d.advisor_id as "advisorId", a.name as "advisorName", d.secondary_advisor_id as "secondaryAdvisorId", sa.name as "secondaryAdvisorName",
   (${yearBudgetSql(y)})::float8 as budget, (${yearCommittedSql(y)})::float8 as committed, (${yearSpentSql(y)})::float8 as spent,
   ((${yearBudgetSql(y)}) - (${yearCommittedSql(y)}))::float8 as remaining, d.budget::float8 as "annualBudget", ${y}::int as "fiscalYear",
@@ -119,7 +119,7 @@ export class DepartmentsService {
   async list(ctx: AuthCtx) {
     return this.db.tx(ctx, async (q) => {
       const ids = await this.visibleIds(q, ctx);
-      const rows = (await q.query(`select ${deptCols()} ${DEPT_FROM} order by d.name_en`)).rows;
+      const rows = (await q.query(`select ${deptCols()} ${DEPT_FROM} order by d.sort_order, d.name_en`)).rows;
       const mine = new Set((await q.query('select department_id from department_delegates where user_id = $1', [ctx.userId])).rows.map((r: any) => r.department_id));
       const withFlag = rows.map((r: any) => ({ ...r, canRequest: r.managerId === ctx.userId || mine.has(r.id) }));
       return { aiEnabled: this.ai.enabled, rows: ids ? withFlag.filter((r: any) => ids.has(r.id)) : withFlag };

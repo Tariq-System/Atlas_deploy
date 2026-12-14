@@ -9,6 +9,9 @@ import { readUsersFile, SeedUser } from '../seed/seed.service';
 import { DbService } from '../db/db.service';
 import { Pool } from 'pg';
 
+// the corporation's organization structure is loaded on every start; tests that do not need it keep their small fixtures
+process.env.BUNYAN_ORG_STRUCTURE ??= 'off';
+
 export const PASSWORD_FILE = path.resolve(__dirname, './fixtures/users.xlsx');
 
 export interface Harness {

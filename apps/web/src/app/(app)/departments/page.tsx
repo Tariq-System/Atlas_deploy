@@ -18,6 +18,18 @@ export default function DepartmentsPage() {
     const [editing, setEditing] = useState(null);
     const manage = can('dept.manage');
     const users = useFetch(editing ? '/directory/users' : null);
+    // the top level starts open and everything below starts closed; this set holds the departments the user toggled
+    const [toggled, setToggled] = useState(new Set());
+    const [all, setAll] = useState(null);
+    const flip = (id)=>{
+        setAll(null);
+        setToggled((cur)=>{
+            const next = new Set(cur);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
     // flatten the hierarchy: every department followed by its sub-departments
     const flat = useMemo(()=>{
         var _list_data;
@@ -34,20 +46,27 @@ export default function DepartmentsPage() {
             ]);
         }
         const out = [];
+        const isOpen = (d, depth)=>all === 'open' ? true : all === 'closed' ? false : depth === 0 ? !toggled.has(d.id) : toggled.has(d.id);
         const walk = (key, depth)=>{
             var _kids_get;
             for (const d of (_kids_get = kids.get(key)) !== null && _kids_get !== void 0 ? _kids_get : []){
+                const count = (kids.get(d.id) || []).length;
+                const open = count > 0 && isOpen(d, depth);
                 out.push({
                     d,
-                    depth
+                    depth,
+                    count,
+                    open
                 });
-                walk(d.id, depth + 1);
+                if (open) walk(d.id, depth + 1);
             }
         };
         walk(null, 0);
         return out;
     }, [
-        list.data
+        list.data,
+        toggled,
+        all
     ]);
     async function save(e) {
         e.preventDefault();
@@ -137,6 +156,25 @@ export default function DepartmentsPage() {
                     list.data && flat.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
                         children: t('dept.empty')
                     }) : null,
+                    flat.length > 0 ? /*#__PURE__*/ _jsxs("div", {
+                        className: "tree-actions",
+                        children: [
+                            /*#__PURE__*/ _jsx(Button, {
+                                onClick: ()=>{
+                                    setToggled(new Set());
+                                    setAll('open');
+                                },
+                                children: t('dept.expandAll')
+                            }),
+                            /*#__PURE__*/ _jsx(Button, {
+                                onClick: ()=>{
+                                    setToggled(new Set());
+                                    setAll('closed');
+                                },
+                                children: t('dept.collapseAll')
+                            })
+                        ]
+                    }) : null,
                     flat.length > 0 ? /*#__PURE__*/ _jsx("div", {
                         className: "table-scroll",
                         children: /*#__PURE__*/ _jsxs("table", {
@@ -185,7 +223,7 @@ export default function DepartmentsPage() {
                                 }),
                                 /*#__PURE__*/ _jsx("tbody", {
                                     children: flat.map((param)=>{
-                                        let { d, depth } = param;
+                                        let { d, depth, count, open } = param;
                                         return /*#__PURE__*/ _jsxs("tr", {
                                             children: [
                                                 /*#__PURE__*/ _jsxs("td", {
@@ -193,6 +231,17 @@ export default function DepartmentsPage() {
                                                         paddingInlineStart: 12 + depth * 24
                                                     },
                                                     children: [
+                                                        count > 0 ? /*#__PURE__*/ _jsx("button", {
+                                                            type: "button",
+                                                            className: "tree-toggle",
+                                                            "aria-expanded": open,
+                                                            "aria-label": (open ? t('dept.collapse') : t('dept.expand')) + ': ' + loc(d.nameEn, d.nameAr),
+                                                            onClick: ()=>flip(d.id),
+                                                            children: open ? '\u25BE' : '\u25B8'
+                                                        }) : /*#__PURE__*/ _jsx("span", {
+                                                            className: "tree-toggle tree-leaf",
+                                                            "aria-hidden": true
+                                                        }),
                                                         /*#__PURE__*/ _jsx(Link, {
                                                             href: "/departments/".concat(d.id),
                                                             children: loc(d.nameEn, d.nameAr)

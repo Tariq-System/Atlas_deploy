@@ -1191,5 +1191,9 @@
   "quality.stale.hint": "Check whether they are still accurate. Editing or confirming one refreshes its date.",
   "quality.count": "{n} elements ({rate}% of active)",
   "quality.allGood": "No findings in this check.",
-  "quality.more": "And {n} more not shown."
+  "quality.more": "And {n} more not shown.",
+  "dept.expand": "Expand",
+  "dept.collapse": "Collapse",
+  "dept.expandAll": "Expand all",
+  "dept.collapseAll": "Collapse all"
 }

@@ -729,6 +729,14 @@ create policy tenant_isolation on department_delegates using (org_id = app_org()
 grant select, insert, update, delete on department_delegates to bunyan_app;
 `;
 
+const departmentOrgLink = `
+alter table departments add column org_key text;
+alter table departments add column sort_order int not null default 0;
+alter table departments add column unit_kind text;
+alter table departments add column org_object_id uuid references objects(id) on delete set null;
+create unique index departments_org_key_uq on departments(org_id, org_key) where org_key is not null;
+`;
+
 const renameItDepartment = `
   update departments set name_ar = 'الإدارة العامة لتقنية المعلومات', name_en = 'General Department of Information Technology'
   where name_ar = 'وكالة التقنية' and name_en = 'Technology Agency';
@@ -747,4 +755,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 10, name: 'budgets_spending_licenses', sql: financeAndLicenses + financeRlsSql() },
   { version: 11, name: 'department_delegates', sql: departmentDelegates },
   { version: 12, name: 'rename_it_department', sql: renameItDepartment },
+  { version: 13, name: 'department_org_link', sql: departmentOrgLink },
 ];

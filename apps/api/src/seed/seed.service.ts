@@ -13,6 +13,7 @@ import { MetamodelService } from '../metamodel/metamodel.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Operation, RepositoryOps } from '../repository/repository-ops';
 import { CryptoService } from '../security/crypto.service';
+import { ORG_STRUCTURE } from './org-structure';
 
 export interface SeedUser {
   username: string;
@@ -222,6 +223,7 @@ export class SeedService {
     });
     if (created && this.cfg.seedDemoData && users.length) await this.demoData(orgId!);
     if (this.cfg.seedDemoData && orgId && users.length) await this.demoDepartments(orgId);
+    if (orgId && process.env.BUNYAN_ORG_STRUCTURE !== 'off') await this.loadOrgStructure(orgId);
   }
 
   /** Example department hierarchy for the departments module. Only added when the organization has no departments yet. */
@@ -254,6 +256,58 @@ export class SeedService {
         'مشاريع الأجهزة والشبكات والاستضافة فقط. لا تشمل تطوير التطبيقات.',
       );
       this.log.log('demo departments added');
+    });
+  }
+
+  /**
+   * Loads the organization structure (departments, deputies, offices and centers) as the department hierarchy and as
+   * organization units in the repository. Safe to run on every start: units are matched by their key, and a demo
+   * department with the same name is adopted instead of duplicated.
+   */
+  private async loadOrgStructure(orgId: string): Promise<void> {
+    const legacy: Record<string, string[]> = { 'tvtc-415': ['إدارة التطبيقات'] };
+    await this.db.tx({ orgId }, async (q) => {
+      const rows = (await q.query('select id, name_ar, org_key, org_object_id from departments where org_id = $1', [orgId])).rows;
+      const byKey = new Map<string, any>(rows.filter((r) => r.org_key).map((r) => [r.org_key, r]));
+      const byName = new Map<string, any>(rows.filter((r) => !r.org_key).map((r) => [r.name_ar, r]));
+      const id = new Map<string, string>();
+      const fresh = new Set<string>();
+      let order = 0;
+      for (const u of ORG_STRUCTURE) {
+        order += 1;
+        let row = byKey.get(u.key) ?? byName.get(u.ar) ?? (legacy[u.key] ?? []).map((n) => byName.get(n)).find(Boolean);
+        if (row) {
+          await q.query('update departments set org_key = $2, unit_kind = $3, name_ar = $4, name_en = $5, sort_order = $6 where id = $1', [row.id, u.key, u.kind, u.ar, u.en, order]);
+          id.set(u.key, row.id);
+        } else {
+          const ins = await q.query('insert into departments(org_id, name_ar, name_en, org_key, unit_kind, sort_order) values ($1,$2,$3,$4,$5,$6) returning id', [orgId, u.ar, u.en, u.key, u.kind, order]);
+          id.set(u.key, ins.rows[0].id);
+        }
+        if (row?.org_object_id) fresh.delete(u.key);
+        else fresh.add(u.key);
+      }
+      for (const u of ORG_STRUCTURE) await q.query('update departments set parent_id = $2 where id = $1', [id.get(u.key), u.parent ? id.get(u.parent) : null]);
+      // the account of each unit is its manager, unless someone was already assigned
+      for (const u of ORG_STRUCTURE) {
+        if (!u.user) continue;
+        await q.query('update departments set manager_id = (select id from users where lower(username) = lower($2) and org_id = $3) where id = $1 and manager_id is null', [id.get(u.key), u.user, orgId]);
+      }
+      // repository: one organization unit per department, composed under its parent unit
+      const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      if (!admin) return;
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+      const objectOf = new Map<string, string>(rows.filter((r) => r.org_key && r.org_object_id).map((r) => [r.org_key, r.org_object_id]));
+      const nameOf = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
+      for (const u of ORG_STRUCTURE) {
+        if (objectOf.has(u.key) || !fresh.has(u.key)) continue;
+        const parentName = u.parent ? nameOf.get(u.parent) : null;
+        const o = await make({ op: 'create_object', payload: { typeKey: 'organization_unit', name: u.en, nameAr: u.ar, description: parentName ? `وحدة تنظيمية تتبع: ${parentName}.` : 'الوحدة التنظيمية الأعلى في الهيكل.', attributes: { owner: parentName ?? u.ar } } });
+        objectOf.set(u.key, o.id);
+        await q.query('update departments set org_object_id = $2 where id = $1', [id.get(u.key), o.id]);
+        if (u.parent && objectOf.get(u.parent)) await make({ op: 'create_relationship', payload: { relation: 'composition', sourceId: objectOf.get(u.parent)!, targetId: o.id } });
+      }
+      this.log.log(`organization structure loaded: ${ORG_STRUCTURE.length} units`);
     });
   }
 

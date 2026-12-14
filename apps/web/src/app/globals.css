@@ -1925,3 +1925,10 @@ main > * { animation: page-in var(--motion-base) var(--motion-ease) both; }
 .quality-score[data-tone='good'] { border-inline-start-color: #1c8a54; }
 .quality-score[data-tone='warn'] { border-inline-start-color: #b8872f; }
 .quality-score[data-tone='bad'] { border-inline-start-color: #c0392b; }
+
+/* organization tree */
+.tree-actions { display: flex; gap: 8px; padding: 10px 12px 0; }
+.tree-toggle { display: inline-flex; align-items: center; justify-content: center; inline-size: 26px; block-size: 26px; margin-inline-end: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-soft, inherit); cursor: pointer; font-size: 14px; }
+.tree-toggle:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.tree-toggle:focus-visible { outline: 2px solid var(--focus, #3b82f6); outline-offset: 1px; }
+.tree-leaf { cursor: default; }
