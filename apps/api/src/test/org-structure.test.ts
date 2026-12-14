@@ -84,4 +84,24 @@ describe('organization structure', () => {
     expect(list.some((d: any) => d.name === 'مشهد تكامل رايات')).toBe(true);
     expect(list.some((d: any) => d.name === 'الهيكل التنظيمي للمؤسسة')).toBe(true);
   });
+
+  it('keeps only the units and the Rayat, HR, finance, cybersecurity and data office elements', async () => {
+    const find = async (q: string) => (await admin.get(`/repository/objects?q=${encodeURIComponent(q)}&limit=20`)).body.total as number;
+    expect(await find('Billing core system')).toBe(0);
+    expect(await find('Fraud engine')).toBe(0);
+    expect(await find('HR system')).toBeGreaterThanOrEqual(1);
+    expect(await find('Financial system')).toBeGreaterThanOrEqual(1);
+    expect(await find('Identity and access management')).toBeGreaterThanOrEqual(1);
+    expect(await find('Data catalogue')).toBeGreaterThanOrEqual(1);
+    const list = (await admin.get('/diagrams')).body;
+    const names = (list.rows ?? list).map((d: any) => d.name);
+    expect(names).toContain('الأمن السيبراني وإدارة البيانات');
+    expect(names).not.toContain('Billing landscape');
+  });
+
+  it('leaves no element without a link', async () => {
+    const quality = (await admin.get('/repository/quality')).body;
+    expect(quality.total).toBeGreaterThan(0);
+    expect(quality.checks.isolated.count).toBe(0);
+  });
 });

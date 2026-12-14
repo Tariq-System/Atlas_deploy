@@ -16,7 +16,8 @@ import { CryptoService } from '../security/crypto.service';
 import { ORG_STRUCTURE } from './org-structure';
 import { ORG_PROFILES } from './org-profiles';
 import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
-import { RAYAT_DIAGRAMS, RAYAT_OBJECTS, RAYAT_RELS } from './org-rayat';
+import { RAYAT_DIAGRAMS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
+import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
 import { currentFiscalYear, splitAmount } from '../departments/fiscal';
 
 export interface SeedUser {
@@ -170,6 +171,10 @@ const DIAGRAMS: { name: string; description: string; viewpoint: string; refs: Re
   },
 ];
 
+const DEMO_CHANGE_SETS = ['Add fraud engine to the billing landscape', 'Retire the legacy document registry interface', 'Update Beneficiary portal ownership and cost'];
+const DEMO_TASKS = ['Confirm the owner of the Fraud engine', 'Review hosting of web-billing-01'];
+const DEMO_QUESTIONNAIRE = 'Application ownership check';
+
 @Injectable()
 export class SeedService {
   private readonly log = new Logger('Seed');
@@ -226,12 +231,16 @@ export class SeedService {
         this.log.log(`user added: ${u.username} (${u.role})`);
       }
     });
-    if (created && this.cfg.seedDemoData && users.length) await this.demoData(orgId!);
+    const orgMode = process.env.BUNYAN_ORG_STRUCTURE !== 'off';
+    // with the organization structure loaded, the invented billing scenario is not created; databases that have it are cleaned
+    if (created && this.cfg.seedDemoData && users.length && !orgMode) await this.demoData(orgId!);
     if (this.cfg.seedDemoData && orgId && users.length) await this.demoDepartments(orgId);
-    if (orgId && process.env.BUNYAN_ORG_STRUCTURE !== 'off') {
+    if (orgId && orgMode) {
       await this.loadOrgStructure(orgId);
       await this.loadItProjects(orgId);
-      await this.loadRayatSample(orgId);
+      await this.cleanDemoRepository(orgId);
+      await this.loadSample(orgId, 'Rayat', RAYAT_OBJECTS, RAYAT_RELS, RAYAT_DIAGRAMS, 'Rayat example', []);
+      await this.loadSample(orgId, 'Identity and access management', GOV_OBJECTS, GOV_RELS, GOV_DIAGRAMS, 'Cybersecurity and data management example', RAYAT_OBJECTS);
     }
   }
 
@@ -404,10 +413,52 @@ export class SeedService {
     });
   }
 
-  /** The Rayat example: applications, processes, data and the organization units that own them, with three diagrams. */
-  private async loadRayatSample(orgId: string): Promise<void> {
+  /**
+   * Remove the invented billing scenario of the first demonstration (objects, links, diagrams, change sets, tasks and the
+   * questionnaire). Elements are matched by type and both names, so anything a user created is left alone.
+   */
+  private async cleanDemoRepository(orgId: string): Promise<void> {
     await this.db.tx({ orgId }, async (q) => {
-      if ((await q.query("select 1 from objects where type_key = 'application_component' and name = 'Rayat'")).rows.length) return;
+      const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      if (!admin) return;
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+      let objects = 0;
+      for (const d of OBJECTS) {
+        const rows = (await q.query('select id from objects where type_key = $1 and name = $2 and name_ar = $3', [d.type, d.en, d.ar])).rows;
+        for (const r of rows) {
+          await make({ op: 'delete_object', targetId: r.id } as Operation);
+          objects += 1;
+        }
+      }
+      // sample elements dropped from the examples because the metamodel has no link for them
+      for (const [type, en] of [['capability', 'Cybersecurity operations'], ['capability', 'Data governance']]) {
+        const rows = (await q.query("select id from objects where type_key = $1 and name = $2 and description like '%استنتاج%'", [type, en])).rows;
+        for (const r of rows) await make({ op: 'delete_object', targetId: r.id } as Operation);
+      }
+      const diagrams = (await q.query('delete from diagrams where org_id = $1 and name = any($2::text[]) returning id', [orgId, DIAGRAMS.map((d) => d.name)])).rowCount ?? 0;
+      const sets = (await q.query('delete from change_sets where org_id = $1 and title = any($2::text[]) returning id', [orgId, DEMO_CHANGE_SETS])).rowCount ?? 0;
+      await q.query('delete from questionnaires where org_id = $1 and title = $2', [orgId, DEMO_QUESTIONNAIRE]);
+      await q.query('delete from tasks where org_id = $1 and (title = any($2::text[]) or title = $3)', [orgId, DEMO_TASKS, DEMO_QUESTIONNAIRE]);
+      if (objects || diagrams || sets) this.log.log(`demo repository content removed: ${objects} elements, ${diagrams} diagrams, ${sets} change sets`);
+    });
+  }
+
+  /**
+   * Load a sample: elements with their owner units, the links between them and diagrams. `known` lists elements of an earlier
+   * sample that the links may refer to. Runs once: it is skipped when the guard element already exists.
+   */
+  private async loadSample(
+    orgId: string,
+    guard: string,
+    objects: RObj[],
+    rels: [string, string, string][],
+    diagrams: { name: string; viewpoint: string; description: string; refs: string[] }[],
+    label: string,
+    known: RObj[],
+  ): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      if ((await q.query('select 1 from objects where name = $1', [guard])).rows.length) return;
       const units = new Map<string, string>((await q.query('select org_key, org_object_id from departments where org_key is not null and org_object_id is not null')).rows.map((r: any) => [r.org_key, r.org_object_id]));
       if (!units.size) return;
       const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
@@ -416,14 +467,18 @@ export class SeedService {
       const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
       const ar = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
       const ids = new Map<string, string>();
-      for (const o of RAYAT_OBJECTS) {
+      for (const k of known) {
+        const found = (await q.query('select id from objects where type_key = $1 and name = $2 limit 1', [k.type, k.en])).rows[0];
+        if (found) ids.set(k.ref, found.id);
+      }
+      for (const o of objects) {
         const attributes: Record<string, unknown> = { ...(o.unit ? { owner: ar.get(o.unit) } : {}), ...(o.attrs ?? {}) };
         const r = await make({ op: 'create_object', payload: { typeKey: o.type, name: o.en, nameAr: o.ar, description: o.description, attributes } });
         ids.set(o.ref, r.id);
       }
       const resolve = (ref: string) => (ref.startsWith('unit:') ? units.get(ref.slice(5)) : ids.get(ref));
       let skipped = 0;
-      for (const [relation, from, to] of RAYAT_RELS) {
+      for (const [relation, from, to] of rels) {
         const s = resolve(from);
         const t = resolve(to);
         if (!s || !t || s === t) {
@@ -441,16 +496,16 @@ export class SeedService {
         }
       }
       const { autoLayout } = await import('@bunyan/metamodel');
-      for (const d of RAYAT_DIAGRAMS) {
+      for (const d of diagrams) {
         if ((await q.query('select 1 from diagrams where org_id = $1 and name = $2', [orgId, d.name])).rows.length) continue;
         const objectIds = d.refs.flatMap((r) => (r === 'unit:*' ? [...units.values()] : [resolve(r)])).filter(Boolean) as string[];
-        const rels = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [objectIds])).rows;
-        const pos = autoLayout(objectIds.map((x) => ({ id: x, width: 190, height: 58 })), rels.map((r: any) => ({ source: r.sourceId, target: r.targetId })));
-        const content = { nodes: objectIds.map((x) => ({ objectId: x, x: Math.round(pos[x].x), y: Math.round(pos[x].y) })), edges: rels };
+        const found = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [objectIds])).rows;
+        const pos = autoLayout(objectIds.map((x) => ({ id: x, width: 190, height: 58 })), found.map((r: any) => ({ source: r.sourceId, target: r.targetId })));
+        const content = { nodes: objectIds.map((x) => ({ objectId: x, x: Math.round(pos[x].x), y: Math.round(pos[x].y) })), edges: found };
         const row = (await q.query('insert into diagrams(org_id, name, viewpoint_key, description, content, created_by, updated_by) values ($1,$2,$3,$4,$5::jsonb,$6,$6) returning id', [orgId, d.name, d.viewpoint, d.description, json(content), admin.id])).rows[0];
         await q.query("insert into diagram_versions(org_id, diagram_id, version, name, content, note, saved_by) values ($1,$2,1,$3,$4::jsonb,'created',$5)", [orgId, row.id, d.name, json(content), admin.id]);
       }
-      this.log.log(`Rayat example loaded: ${RAYAT_OBJECTS.length} elements${skipped ? `, ${skipped} links skipped` : ''}`);
+      this.log.log(`${label} loaded: ${objects.length} elements${skipped ? `, ${skipped} links skipped` : ''}`);
     });
   }
 
