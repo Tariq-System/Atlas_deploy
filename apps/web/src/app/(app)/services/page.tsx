@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Icon, PageHead } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { BENCHMARK, DOMAINS, ROADMAP, SERVICES, type Coverage, type DomainKey } from '@/lib/services';
+import { Collapsible } from '@/components/Collapsible';
 
 const TONE: Record<Coverage, string> = { complete: 'success', partial: 'warning', planned: 'accent' };
 
@@ -93,8 +94,7 @@ export default function ServicesPage() {
         })}
       </div>
 
-      <section className="section" aria-labelledby="h-bench">
-        <h2 id="h-bench">{t('svc.benchTitle')}</h2>
+      <Collapsible id="h-bench" title={t('svc.benchTitle')}>
         <p className="lede">{t('svc.benchLede')}</p>
         <div className="bunyan-surface">
           <div className="table-scroll">
@@ -131,10 +131,9 @@ export default function ServicesPage() {
             </table>
           </div>
         </div>
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="h-road">
-        <h2 id="h-road">{t('svc.roadTitle')}</h2>
+      <Collapsible id="h-road" title={t('svc.roadTitle')}>
         <p className="lede">{t('svc.roadLede')}</p>
         <ol className="road">
           {ROADMAP.map((p) => (
@@ -152,7 +151,7 @@ export default function ServicesPage() {
             </li>
           ))}
         </ol>
-      </section>
+      </Collapsible>
     </>
   );
 }

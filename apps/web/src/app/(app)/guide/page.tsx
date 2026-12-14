@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { PageHead } from '@/components/ui';
 import { useI18n } from '@/i18n';
+import { Collapsible } from '@/components/Collapsible';
 
 type Bi = { ar: string; en: string };
 
@@ -68,14 +69,12 @@ export default function GuidePage() {
     <>
       <PageHead eyebrow={t('guide.eyebrow')} title={t('guide.title')} lede={t('guide.lede')} />
 
-      <section className="section" aria-labelledby="g1">
-        <h2 id="g1">{t('guide.what')}</h2>
+      <Collapsible id="g1" title={t('guide.what')}>
         <p>{t('guide.whatBody')}</p>
         <p>{t('guide.whatBody2')}</p>
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="g2">
-        <h2 id="g2">{t('guide.chain')}</h2>
+      <Collapsible id="g2" title={t('guide.chain')}>
         <p>{t('guide.chainBody')}</p>
         <ol className="chain">
           {CHAIN.map((c, i) => (
@@ -86,10 +85,9 @@ export default function GuidePage() {
           ))}
         </ol>
         <p className="small muted">{t('guide.chainNote')}</p>
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="g3">
-        <h2 id="g3">{t('guide.terms')}</h2>
+      <Collapsible id="g3" title={t('guide.terms')}>
         <div className="bunyan-surface">
           <div className="table-scroll">
             <table className="data-table">
@@ -113,10 +111,9 @@ export default function GuidePage() {
             </table>
           </div>
         </div>
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="g4">
-        <h2 id="g4">{t('guide.layers')}</h2>
+      <Collapsible id="g4" title={t('guide.layers')}>
         <div className="layer-grid">
           {LAYERS.map((l) => (
             <div key={l.key} className="layer-card" data-layer={l.key}>
@@ -125,10 +122,9 @@ export default function GuidePage() {
             </div>
           ))}
         </div>
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="g5">
-        <h2 id="g5">{t('guide.add')}</h2>
+      <Collapsible id="g5" title={t('guide.add')}>
         <ol className="svc-steps">
           {ADD_STEPS.map((s, i) => (
             <li key={i}>{bi(s)}</li>
@@ -139,10 +135,9 @@ export default function GuidePage() {
             {t('guide.openRepo')}
           </Link>
         </p>
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="g6">
-        <h2 id="g6">{t('guide.flow')}</h2>
+      <Collapsible id="g6" title={t('guide.flow')}>
         <p>{t('guide.flowBody')}</p>
         <ol className="flow-steps">
           {FLOW.map((f, i) => (
@@ -153,16 +148,15 @@ export default function GuidePage() {
           ))}
         </ol>
         <p className="small muted">{t('guide.flowNote')}</p>
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="g7">
-        <h2 id="g7">{t('guide.rules')}</h2>
+      <Collapsible id="g7" title={t('guide.rules')}>
         <ul className="svc-steps">
           {RULES.map((r, i) => (
             <li key={i}>{bi(r)}</li>
           ))}
         </ul>
-      </section>
+      </Collapsible>
     </>
   );
 }

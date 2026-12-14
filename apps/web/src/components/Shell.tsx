@@ -28,12 +28,12 @@ const NAV = [
             {
                 href: '/services',
                 label: 'nav.services',
-                icon: 'list'
+                icon: 'grid'
             },
             {
                 href: '/guide',
                 label: 'nav.guide',
-                icon: 'help'
+                icon: 'compass'
             }
         ]
     },
@@ -84,7 +84,7 @@ const NAV = [
             {
                 href: '/governance/workflows',
                 label: 'nav.workflows',
-                icon: 'list'
+                icon: 'route'
             },
             {
                 href: '/governance/policy',
@@ -99,17 +99,17 @@ const NAV = [
             {
                 href: '/departments',
                 label: 'nav.departments',
-                icon: 'users'
+                icon: 'building'
             },
             {
                 href: '/requests',
                 label: 'nav.requests',
-                icon: 'clipboard'
+                icon: 'inbox'
             },
             {
                 href: '/budget',
                 label: 'nav.budget',
-                icon: 'database'
+                icon: 'wallet'
             },
             {
                 href: '/licenses',
@@ -136,13 +136,13 @@ const NAV = [
             {
                 href: '/admin/identity',
                 label: 'nav.identity',
-                icon: 'key',
+                icon: 'user',
                 permission: 'sso.manage'
             },
             {
                 href: '/admin/backups',
                 label: 'nav.backups',
-                icon: 'database',
+                icon: 'save',
                 permission: 'backups.manage'
             },
             {
