@@ -35,6 +35,18 @@ export class RepositoryController {
   }
 
   @RequirePermission('repo.read')
+  @Get('quality')
+  quality(@Auth() ctx: AuthCtx) {
+    return this.repo.quality(ctx);
+  }
+
+  @RequirePermission('repo.read')
+  @Get('objects/:id/impact')
+  impact(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('depth') depth?: string) {
+    return this.repo.impact(ctx, id, depth ? Number(depth) : undefined);
+  }
+
+  @RequirePermission('repo.read')
   @Get('objects/:id')
   get(@Auth() ctx: AuthCtx, @Param('id') id: string) {
     return this.repo.get(ctx, id);

@@ -70,8 +70,8 @@ export const SERVICES: Service[] = [
     bench: ['S1', 'S3'],
     status: 'partial',
     steps: {
-      ar: ['افتح «المستودع» وابحث أو صفِّ حسب النوع.', 'اضغط «عنصر جديد» واختر النوع ثم املأ الاسم والمالك ودورة الحياة.', 'افتح العنصر وأضف «علاقة» بعنصر آخر (النظام يرفض العلاقة غير المسموحة).', 'إن كان النوع محكوماً فسيتحول التعديل إلى «مجموعة تغييرات» للاعتماد.'],
-      en: ['Open the repository and search or filter by type.', 'Press New object, choose the type, then fill name, owner and lifecycle.', 'Open the object and add a relationship to another object (invalid ones are refused).', 'If the type is governed, the edit becomes a change set for approval.'],
+      ar: ['افتح «المستودع» وابحث أو صفِّ حسب النوع.', 'اضغط «عنصر جديد» واختر النوع ثم املأ الاسم والمالك ودورة الحياة.', 'افتح العنصر وأضف «علاقة» بعنصر آخر (النظام يرفض العلاقة غير المسموحة).', 'إن كان النوع محكوماً فسيتحول التعديل إلى «مجموعة تغييرات» للاعتماد.', 'افتح «جودة المستودع» لترى العناصر المعزولة أو بلا مالك أو بلا وصف أو القديمة.'],
+      en: ['Open the repository and search or filter by type.', 'Press New object, choose the type, then fill name, owner and lifecycle.', 'Open the object and add a relationship to another object (invalid ones are refused).', 'If the type is governed, the edit becomes a change set for approval.', 'Open Repository quality to see isolated elements and those with no owner, no description, or out of date.'],
     },
     gap: {
       ar: 'ينقصه: الاستيراد الجماعي من Excel/CMDB، وموعد مراجعة دورية لكل عنصر، والتصدير بصيغة ArchiMate، وربط «المالك» بالوحدات التنظيمية بدل النص الحر.',
@@ -120,16 +120,16 @@ export const SERVICES: Service[] = [
     id: 'impact',
     domain: 'architecture',
     icon: 'link',
-    href: null,
+    href: '/repository',
     name: { ar: 'تحليل الأثر', en: 'Impact analysis' },
     summary: {
       ar: 'قبل إيقاف تطبيق أو تغييره: كل ما يتأثر به من عمليات وخدمات وأصحابها.',
       en: 'Before retiring or changing an application: everything it affects, with owners.',
     },
     bench: ['S8-أ'],
-    status: 'planned',
-    steps: { ar: ['اختر عنصراً.', 'اضغط «تحليل الأثر» لتظهر العناصر المتأثرة عبر العلاقات بمستوياتها.', 'يُرفق التقرير بمجموعة التغييرات تلقائياً.'], en: ['Pick an object.', 'Press impact analysis to see affected objects through relationships, level by level.', 'The report is attached to the change set automatically.'] },
-    gap: { ar: 'غير مبني. البيانات جاهزة له (العلاقات)، وتنفيذه استعلام اجتياز رسم بياني فوق جدول العلاقات.', en: 'Not built. The data is ready (relationships); it needs a graph traversal over the relationships table.' },
+    status: 'partial',
+    steps: { ar: ['افتح أي عنصر من «المستودع».', 'انزل إلى قسم «تحليل الأثر» وحدّد العمق (1 إلى 4).', 'اقرأ العناصر المتأثرة مجمّعة بالقرب منهم، ثم افتح أيّاً منها.'], en: ['Open any object from the repository.', 'Go to the Impact analysis section and set the depth (1 to 4).', 'Read the affected objects grouped by distance, and open any of them.'] },
+    gap: { ar: 'تحليل الأثر التقني (S8-أ) يعمل. ينقص: إرفاق التقرير تلقائياً بمجموعات التغييرات عالية الخطورة، والحمولة البشرية على الفرق (S8-ب).', en: 'Technical impact analysis (S8-a) works. Missing: attaching the report to high-risk change sets automatically, and the human change load on teams (S8-b).' },
   },
   {
     id: 'change-sets',
@@ -361,7 +361,7 @@ export const BENCHMARK: BenchRow[] = [
   { id: 'S5', name: { ar: 'إدارة محفظة المبادرات', en: 'Initiative portfolio' }, status: 'partial', phase: 3, covered: { ar: 'طلبات المشاريع من الإدارات مع رأي المستشار', en: 'Department project requests with advisor opinion' }, next: { ar: 'أولوية وسعة وتبعيات وصحة وربط بالمستودع', en: 'Priority, capacity, dependencies, health, repository links' } },
   { id: 'S6', name: { ar: 'الحوكمة والبوابات', en: 'Governance and gates' }, status: 'partial', phase: 3, covered: { ar: 'مجموعات التغييرات وسير العمل والفصل بين المهام', en: 'Change sets, workflows, separation of duties' }, next: { ar: 'بوابات الاستثمار بقوائم جاهزية وشروط متابَعة', en: 'Investment gates with checklists and tracked conditions' } },
   { id: 'S7', name: { ar: 'قياس المنافع', en: 'Benefits tracking' }, status: 'partial', phase: 5, covered: { ar: 'الميزانية والمصروفات', en: 'Budget and spending' }, next: { ar: 'بزنس كيس وخط أساس ومنفعة متوقعة مقابل معترف بها', en: 'Business case, baseline, expected versus recognised benefit' } },
-  { id: 'S8', name: { ar: 'تحليل الأثر (تقني وبشري)', en: 'Impact analysis (technical and human)' }, status: 'planned', phase: 4, covered: { ar: 'لا شيء بعد (العلاقات جاهزة)', en: 'Nothing yet (relationships are ready)' }, next: { ar: 'اجتياز العلاقات لتقرير أثر، ثم حمولة التغيير على الفرق', en: 'Relationship traversal for an impact report, then change load per team' } },
+  { id: 'S8', name: { ar: 'تحليل الأثر (تقني وبشري)', en: 'Impact analysis (technical and human)' }, status: 'partial', phase: 4, covered: { ar: 'اجتياز العلاقات حتى خمس درجات مع التجميع بالمسافة', en: 'Relationship traversal up to five hops, grouped by distance' }, next: { ar: 'إرفاق التقرير بمجموعات التغييرات عالية الخطورة، ثم حمولة التغيير على الفرق', en: 'Attach the report to high-risk change sets, then change load per team' } },
   { id: 'S9', name: { ar: 'التبني الرقمي', en: 'Digital adoption' }, status: 'planned', phase: 6, covered: { ar: 'لا شيء (مساعد ذكي فقط)', en: 'Nothing (assistant only)' }, next: { ar: 'مؤجل: أدوات خارجية أنسب', en: 'Deferred: external tools fit better' } },
   { id: 'S10', name: { ar: 'التكاملات واللوحات والتنبيهات', en: 'Integrations, dashboards and alerts' }, status: 'partial', phase: 5, covered: { ar: 'مركز القيادة ورموز API والإشعارات', en: 'Command centre, API tokens, notifications' }, next: { ar: 'موصلات واستيراد ولوحة تنفيذية وتنبيهات بعتبات', en: 'Connectors, import, executive board, threshold alerts' } },
 ];

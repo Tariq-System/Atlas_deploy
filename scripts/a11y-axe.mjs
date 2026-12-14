@@ -83,7 +83,7 @@ for (const locale of ['en', 'ar']) {
     '/metamodel?tab=types', '/metamodel?tab=relationships', '/metamodel?tab=viewpoints', '/metamodel?tab=definition', '/metamodel?tab=templates',
     '/governance/change-sets', `/governance/change-sets/${cs}`, '/governance/policy', '/governance/workflows', '/approvals', '/tasks',
     '/questionnaires', `/questionnaires/${qn}`, '/notifications', '/security',
-    '/services', '/guide', '/departments', '/requests', '/admin/audit', '/admin/users', '/admin/identity', '/admin/backups', '/admin/isolation',
+    '/services', '/guide', '/departments', '/requests', '/repository/quality', '/admin/audit', '/admin/users', '/admin/identity', '/admin/backups', '/admin/isolation',
   ];
   for (const r of routes) {
     await page.goto(`${base}${r}`);

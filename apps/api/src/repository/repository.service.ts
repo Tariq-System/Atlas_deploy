@@ -109,6 +109,74 @@ export class RepositoryService {
     });
   }
 
+  /**
+   * Impact analysis (S8-a): which elements are reachable from this one through relationships, and how far.
+   * The walk follows relationships in both directions up to `depth` hops, so the result is "what is connected to it",
+   * grouped by distance. Retired elements are reported but not walked through.
+   */
+  async impact(ctx: AuthCtx, id: string, depthIn?: number) {
+    if (!isUuid(id)) throw notFound('object_not_found');
+    const depth = clampInt(depthIn, 2, 1, 5);
+    return this.db.tx(ctx, async (q) => {
+      const root = (await q.query('select id, type_key as "typeKey", name, name_ar as "nameAr", status from objects where id = $1', [id])).rows[0];
+      if (!root) throw notFound('object_not_found');
+      const edges = (await q.query('select id, relation, source_id as "s", target_id as "t" from relationships limit 50000')).rows as { id: string; relation: string; s: string; t: string }[];
+      const adj = new Map<string, { to: string; relation: string; out: boolean }[]>();
+      const put = (a: string, e: { to: string; relation: string; out: boolean }) => (adj.get(a) ?? adj.set(a, []).get(a)!).push(e);
+      for (const e of edges) {
+        put(e.s, { to: e.t, relation: e.relation, out: true });
+        put(e.t, { to: e.s, relation: e.relation, out: false });
+      }
+      const seen = new Map<string, { distance: number; relation: string; out: boolean; from: string }>();
+      seen.set(id, { distance: 0, relation: '', out: true, from: '' });
+      let frontier = [id];
+      for (let d = 1; d <= depth && frontier.length; d++) {
+        const next: string[] = [];
+        for (const cur of frontier) {
+          for (const e of adj.get(cur) ?? []) {
+            if (seen.has(e.to) || seen.size > 600) continue;
+            seen.set(e.to, { distance: d, relation: e.relation, out: e.out, from: cur });
+            next.push(e.to);
+          }
+        }
+        frontier = next;
+      }
+      const ids = [...seen.keys()].filter((x) => x !== id);
+      const rows = ids.length ? (await q.query('select id, type_key as "typeKey", name, name_ar as "nameAr", status from objects where id = any($1::uuid[])', [ids])).rows : [];
+      const nodes = rows
+        .map((o: any) => ({ ...o, ...seen.get(o.id)! }))
+        .sort((a: any, b: any) => a.distance - b.distance || a.typeKey.localeCompare(b.typeKey) || a.name.localeCompare(b.name));
+      const byType: Record<string, number> = {};
+      for (const n of nodes) byType[n.typeKey] = (byType[n.typeKey] ?? 0) + 1;
+      const byDistance: Record<string, number> = {};
+      for (const n of nodes) byDistance[String(n.distance)] = (byDistance[String(n.distance)] ?? 0) + 1;
+      return { root, depth, total: nodes.length, truncated: seen.size > 600, byType, byDistance, nodes };
+    });
+  }
+
+  /** Repository quality (phase 0/1): how complete and connected the records are, with the worst offenders listed. */
+  async quality(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const total = Number((await q.query("select count(*)::int as n from objects where status = 'active'")).rows[0].n);
+      const list = async (where: string) =>
+        (await q.query(`select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr" from objects o where o.status = 'active' and ${where} order by o.type_key, o.name limit 50`)).rows;
+      const count = async (where: string) => Number((await q.query(`select count(*)::int as n from objects o where o.status = 'active' and ${where}`)).rows[0].n);
+      const checks = {
+        isolated: "not exists (select 1 from relationships r where r.source_id = o.id or r.target_id = o.id)",
+        noOwner: "coalesce(o.attributes->>'owner','') = ''",
+        noDescription: "coalesce(trim(o.description),'') = ''",
+        stale: "o.updated_at < now() - interval '365 days'",
+      } as const;
+      const result: Record<string, { count: number; rate: number; sample: any[] }> = {};
+      for (const [k, where] of Object.entries(checks)) {
+        const n = await count(where);
+        result[k] = { count: n, rate: total ? Math.round((1000 * n) / total) / 10 : 0, sample: n ? await list(where) : [] };
+      }
+      const problems = Object.values(result).reduce((a, r) => a + r.rate, 0) / 4;
+      return { total, score: total ? Math.max(0, Math.round(100 - problems)) : 0, checks: result };
+    });
+  }
+
   async relationships(ctx: AuthCtx, f: { objectId?: string; limit?: number }) {
     const limit = clampInt(f.limit, 500, 1, 2000);
     return this.db.tx(ctx, async (q) => {

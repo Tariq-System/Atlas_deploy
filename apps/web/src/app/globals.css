@@ -1913,3 +1913,15 @@ main > * { animation: page-in var(--motion-base) var(--motion-ease) both; }
   .fold-body, .fold-chev, .svc-card, .layer-card, .quick-grid > *, .bunyan-nav svg { transition: none; }
   .svc-card:hover, .layer-card:hover, .quick-grid > a:hover, .bunyan-nav:hover svg { transform: none; }
 }
+
+/* impact analysis and repository quality */
+.impact-bar { display: flex; align-items: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+.impact-group { margin-top: 12px; }
+.impact-cap { text-align: start; padding: 10px 14px; font-weight: 650; }
+.check-ok { color: var(--ok-text, #0b6b3a); font-weight: 600; }
+.quality-score { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 18px 22px; border-radius: 14px; background: var(--surface-1); border: var(--hairline) solid var(--border); border-inline-start: 6px solid var(--accent-fill); }
+.quality-score strong { font-size: 44px; line-height: 1; }
+.quality-score p { flex-basis: 100%; margin: 4px 0 0; color: var(--text-muted); }
+.quality-score[data-tone='good'] { border-inline-start-color: #1c8a54; }
+.quality-score[data-tone='warn'] { border-inline-start-color: #b8872f; }
+.quality-score[data-tone='bad'] { border-inline-start-color: #c0392b; }

@@ -46,6 +46,11 @@ const NAV = [
                 icon: 'layers'
             },
             {
+                href: '/repository/quality',
+                label: 'nav.quality',
+                icon: 'check'
+            },
+            {
                 href: '/diagrams',
                 label: 'nav.diagrams',
                 icon: 'diagram'
@@ -201,7 +206,10 @@ export function Shell(param) {
     var _inbox_data_awaitingMe_length;
     const approvals = (_inbox_data_awaitingMe_length = (_inbox_data = inbox.data) === null || _inbox_data === void 0 ? void 0 : _inbox_data.awaitingMe.length) !== null && _inbox_data_awaitingMe_length !== void 0 ? _inbox_data_awaitingMe_length : 0;
     const bleed = BLEED.test(pathname);
-    const active = (item)=>item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/');
+    const matches = (item)=>item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/');
+    // when two items match (for example /repository and /repository/quality), the most specific one is the active page
+    const best = NAV.flatMap((s)=>s.items).filter(matches).sort((a, b)=>b.href.length - a.href.length)[0];
+    const active = (item)=>item === best;
     const visible = NAV.map((s)=>({
             ...s,
             items: s.items.filter((i)=>!i.permission || user.permissions.includes(i.permission))

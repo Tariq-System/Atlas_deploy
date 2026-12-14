@@ -8,6 +8,7 @@ import { Badge, Button, Dialog, ErrorBox, Icon, Loading, PageHead, useErrorToast
 import { Person, RelationLabel, TypeBadge } from '@/components/common';
 import { ObjectFormDialog, formatAttribute } from '@/components/ObjectForm';
 import { RelationshipDialog } from '@/components/RelationshipDialog';
+import { ImpactPanel } from '@/components/ImpactPanel';
 import { api, useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useMe } from '@/lib/me';
@@ -272,6 +273,9 @@ export default function ObjectPage() {
                         ]
                     })
                 ]
+            }),
+            /*#__PURE__*/ _jsx(ImpactPanel, {
+                id: id
             }),
             /*#__PURE__*/ _jsxs("section", {
                 className: "section",
