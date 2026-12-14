@@ -73,7 +73,7 @@ function LoginForm() {
                 "aria-hidden": "true",
                 children: [
                     /*#__PURE__*/ _jsx(Logo, {
-                        size: 48
+                        size: 68
                     }),
                     /*#__PURE__*/ _jsx("p", {
                         className: "auth-hero-name",

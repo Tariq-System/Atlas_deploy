@@ -256,7 +256,7 @@ export function Shell(param) {
                                     className: "brand",
                                     children: [
                                         /*#__PURE__*/ _jsx(Logo, {
-                                            size: 36
+                                            size: 42
                                         }),
                                         /*#__PURE__*/ _jsxs("span", {
                                             children: [
