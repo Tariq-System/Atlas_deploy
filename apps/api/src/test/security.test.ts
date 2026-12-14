@@ -49,7 +49,7 @@ describe('row-level security (isolation enforced by the database)', () => {
   });
 
   it('the application role is not a superuser and cannot bypass RLS', async () => {
-    const r = await h.db.owner(async (q) => (await q.query("select rolsuper, rolbypassrls from pg_roles where rolname = 'atlas_app'")).rows[0]);
+    const r = await h.db.owner(async (q) => (await q.query("select rolsuper, rolbypassrls from pg_roles where rolname = 'bunyan_app'")).rows[0]);
     expect(r.rolsuper).toBe(false);
     expect(r.rolbypassrls).toBe(false);
   });

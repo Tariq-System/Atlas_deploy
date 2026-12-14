@@ -19,6 +19,6 @@ export default defineConfig({
     hookTimeout: 120_000,
     // one database engine per file; files run one after another to keep memory low
     fileParallelism: false,
-    env: { ATLAS_BCRYPT_COST: '4' },
+    env: { BUNYAN_BCRYPT_COST: '4' },
   },
 });

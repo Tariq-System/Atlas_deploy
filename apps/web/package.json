@@ -1,5 +1,5 @@
 {
-  "name": "@atlas/web",
+  "name": "@bunyan/web",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@atlas/metamodel": "*",
+    "@bunyan/metamodel": "*",
     "@xyflow/react": "^12.3.5",
     "next": "^15.1.0",
     "qrcode": "^1.5.4",

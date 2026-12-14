@@ -15,7 +15,7 @@ const csp = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ['@atlas/metamodel'],
+  transpilePackages: ['@bunyan/metamodel'],
   eslint: { ignoreDuringBuilds: true },
   async headers() {
     const isDev = process.env.NODE_ENV !== 'production';

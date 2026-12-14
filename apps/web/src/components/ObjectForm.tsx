@@ -175,7 +175,7 @@ export function ObjectFormDialog(param) {
         actions: /*#__PURE__*/ _jsx("button", {
             type: "submit",
             form: "object-form",
-            className: "atlas-btn",
+            className: "bunyan-btn",
             "data-variant": "primary",
             disabled: busy || !name.trim(),
             children: mode === 'create' ? t('common.create') : t('common.save')

@@ -1,10 +1,10 @@
-# نشر ATLAS على Hostwares — العنوان: https://dte661.hostwares.app
+# نشر Bunyan على Hostwares — العنوان: https://dte661.hostwares.app
 
-هذه النسخة (`Atlas_deploy`) مهيّأة للنشر؛ النسخة `Atlas` تبقى للتشغيل المحلي (localhost).
+هذه النسخة (`Atlas_deploy`) مهيّأة للنشر؛ النسخة `Bunyan` تبقى للتشغيل المحلي (localhost).
 
 ## ما تغيّر في هذه النسخة عن الأصل
-- `.env.example`: `WEB_ORIGIN=https://dte661.hostwares.app`، وقاعدة البيانات الخارجية `DATABASE_URL` مطلوبة، ومتغيرات `ATLAS_USERS_B64` و`ATLAS_AUDIT_SIGNING_KEY_B64` للاستضافة بلا ملفات مركّبة.
-- في الإنتاج (`NODE_ENV=production`) يرفض التطبيق الإقلاع دون `ATLAS_MASTER_KEY` (كي لا يُولَّد مفتاح على قرص مؤقت يضيع عند إعادة النشر).
+- `.env.example`: `WEB_ORIGIN=https://dte661.hostwares.app`، وقاعدة البيانات الخارجية `DATABASE_URL` مطلوبة، ومتغيرات `BUNYAN_USERS_B64` و`BUNYAN_AUDIT_SIGNING_KEY_B64` للاستضافة بلا ملفات مركّبة.
+- في الإنتاج (`NODE_ENV=production`) يرفض التطبيق الإقلاع دون `BUNYAN_MASTER_KEY` (كي لا يُولَّد مفتاح على قرص مؤقت يضيع عند إعادة النشر).
 - `scripts/start.mjs`: متغير `PORT` الذي تحدده المنصة له الأولوية.
 - `Dockerfile`: فحص الصحة يتبع `PORT`.
 - `Caddyfile`: النطاق `dte661.hostwares.app` (للخادم الخاص فقط؛ على Hostwares الـ HTTPS تتولاه المنصة).
@@ -20,7 +20,7 @@
    ```
    احفظ المفتاحين في مدير كلمات مرور خارج الخادم.
 4. **المشروع في Hostwares**: اختر المستودع، والنوع Docker (يستخدم `Dockerfile`)، أو Node بأمر البناء `npm ci && npm run build` وأمر التشغيل `node scripts/start.mjs`. المنفذ يُقرأ من `PORT`.
-5. **متغيرات البيئة** (Environment): `NODE_ENV=production`، `WEB_ORIGIN=https://dte661.hostwares.app`، `DATABASE_URL`، `ATLAS_MASTER_KEY`، `ATLAS_BACKUP_KEY`، `ATLAS_USERS_B64`، `ATLAS_DEFAULT_ORG=DTE661`، و`ATLAS_SEED_DEMO=true` للعرض (أو `false` لمستودع فارغ).
+5. **متغيرات البيئة** (Environment): `NODE_ENV=production`، `WEB_ORIGIN=https://dte661.hostwares.app`، `DATABASE_URL`، `BUNYAN_MASTER_KEY`، `BUNYAN_BACKUP_KEY`، `BUNYAN_USERS_B64`، `BUNYAN_DEFAULT_ORG=DTE661`، و`BUNYAN_SEED_DEMO=true` للعرض (أو `false` لمستودع فارغ).
 6. **النطاق**: اربط `dte661.hostwares.app` بالمشروع (الشهادة تلقائية).
 7. **القرص الدائم** (Volume) على `/data` للنسخ الاحتياطية والمفاتيح إن كان متاحاً؛ بدونه تضيع النسخ عند إعادة النشر (قاعدة البيانات نفسها آمنة لأنها خارجية).
 

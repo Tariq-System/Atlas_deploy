@@ -1,8 +1,8 @@
 {
-  "name": "atlas",
+  "name": "bunyan",
   "version": "1.0.0",
   "private": true,
-  "description": "ATLAS - enterprise architecture platform (capstone replica: metamodel, governance, security, architecture/quality)",
+  "description": "Bunyan - enterprise architecture platform (capstone replica: metamodel, governance, security, architecture/quality)",
   "workspaces": [
     "libs/*",
     "apps/*"
@@ -11,14 +11,14 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build -w @atlas/metamodel && npm run build -w @atlas/api && npm run build -w @atlas/web",
+    "build": "npm run build -w @bunyan/metamodel && npm run build -w @bunyan/api && npm run build -w @bunyan/web",
     "start": "node scripts/start.mjs",
     "dev": "node scripts/start.mjs --dev",
-    "seed": "npm run seed -w @atlas/api",
-    "test": "npm run test -w @atlas/metamodel && npm run test -w @atlas/api && npm run test:i18n",
+    "seed": "npm run seed -w @bunyan/api",
+    "test": "npm run test -w @bunyan/metamodel && npm run test -w @bunyan/api && npm run test:i18n",
     "test:i18n": "node scripts/i18n-quality.mjs",
     "test:e2e": "node scripts/e2e-smoke.mjs",
-    "typecheck": "npm run typecheck -w @atlas/metamodel && npm run typecheck -w @atlas/api && npm run typecheck -w @atlas/web",
+    "typecheck": "npm run typecheck -w @bunyan/metamodel && npm run typecheck -w @bunyan/api && npm run typecheck -w @bunyan/web",
     "test:ui": "node scripts/e2e-ui.mjs",
     "test:a11y": "node scripts/a11y-axe.mjs",
     "test:all": "npm run test && npm run test:e2e && npm run test:ui && npm run test:a11y"

@@ -153,7 +153,7 @@ function LoginForm() {
                                             }),
                                             /*#__PURE__*/ _jsx("button", {
                                                 type: "button",
-                                                className: "atlas-btn",
+                                                className: "bunyan-btn",
                                                 "aria-pressed": show,
                                                 onClick: ()=>setShow(!show),
                                                 children: show ? t('login.hide') : t('login.show')
@@ -190,7 +190,7 @@ function LoginForm() {
                             }) : null,
                             /*#__PURE__*/ _jsx("button", {
                                 type: "submit",
-                                className: "atlas-btn",
+                                className: "bunyan-btn",
                                 "data-variant": "primary",
                                 disabled: busy,
                                 children: step === 'password' ? t('login.submit') : t('login.verify')
@@ -205,7 +205,7 @@ function LoginForm() {
                                 children: t('login.or')
                             }),
                             providers.map((p)=>/*#__PURE__*/ _jsx("a", {
-                                    className: "atlas-btn",
+                                    className: "bunyan-btn",
                                     href: "/sso/start?kind=".concat(p.kind),
                                     children: p.kind === 'oidc' ? t('login.ssoOidc') : t('login.ssoSaml')
                                 }, p.kind))

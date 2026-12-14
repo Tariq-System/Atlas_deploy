@@ -251,7 +251,7 @@ export default function LicensesPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     marginBottom: 24
                 },
@@ -433,7 +433,7 @@ export default function LicensesPage() {
                 },
                 children: [
                     /*#__PURE__*/ _jsxs("a", {
-                        className: "atlas-btn",
+                        className: "bunyan-btn",
                         href: "/api/proxy/licenses/report?type=list",
                         children: [
                             /*#__PURE__*/ _jsx(Icon, {
@@ -444,7 +444,7 @@ export default function LicensesPage() {
                         ]
                     }),
                     /*#__PURE__*/ _jsxs("a", {
-                        className: "atlas-btn",
+                        className: "bunyan-btn",
                         href: "/api/proxy/licenses/report?type=forecast&".concat(rq),
                         children: [
                             /*#__PURE__*/ _jsx(Icon, {
@@ -456,7 +456,7 @@ export default function LicensesPage() {
                     }),
                     /*#__PURE__*/ _jsx("button", {
                         type: "button",
-                        className: "atlas-btn",
+                        className: "bunyan-btn",
                         onClick: ()=>window.print(),
                         children: t('budget.print')
                     })
@@ -474,7 +474,7 @@ export default function LicensesPage() {
                 children: t('lic.perYear')
             }),
             /*#__PURE__*/ _jsx("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     marginBottom: 16
                 },
@@ -566,7 +566,7 @@ export default function LicensesPage() {
                 })
             }),
             /*#__PURE__*/ _jsx("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: detailData ? /*#__PURE__*/ _jsx("div", {
                     className: "table-scroll",
                     children: /*#__PURE__*/ _jsxs("table", {
@@ -640,7 +640,7 @@ export default function LicensesPage() {
                         /*#__PURE__*/ _jsx("button", {
                             type: "submit",
                             form: "license-form",
-                            className: "atlas-btn",
+                            className: "bunyan-btn",
                             "data-variant": "primary",
                             disabled: !form.name.trim(),
                             children: t('common.save')

@@ -21,7 +21,7 @@ export default function SecurityPage() {
                 lede: t('sec.lede')
             }),
             /*#__PURE__*/ _jsxs("section", {
-                className: "atlas-surface section",
+                className: "bunyan-surface section",
                 "data-pad": "true",
                 "aria-labelledby": "h-profile",
                 children: [
@@ -128,7 +128,7 @@ export default function SecurityPage() {
         }
     }
     return /*#__PURE__*/ _jsxs("section", {
-        className: "atlas-surface section",
+        className: "bunyan-surface section",
         "data-pad": "true",
         "aria-labelledby": "h-mfa",
         children: [
@@ -287,7 +287,7 @@ function DisableMfa(param) {
         actions: /*#__PURE__*/ _jsx("button", {
             type: "submit",
             form: "mfa-off",
-            className: "atlas-btn",
+            className: "bunyan-btn",
             "data-variant": "danger",
             disabled: !password || code.length < 6,
             children: t('sec.mfaDisable')
@@ -362,7 +362,7 @@ function DisableMfa(param) {
     }
     var _list_data_length, _list_data1;
     return /*#__PURE__*/ _jsxs("section", {
-        className: "atlas-surface section",
+        className: "bunyan-surface section",
         "data-pad": "true",
         "aria-labelledby": "h-sessions",
         children: [
@@ -516,7 +516,7 @@ function DisableMfa(param) {
     }
     var _list_data;
     return /*#__PURE__*/ _jsxs("section", {
-        className: "atlas-surface section",
+        className: "bunyan-surface section",
         "data-pad": "true",
         "aria-labelledby": "h-tokens",
         children: [
@@ -662,7 +662,7 @@ function DisableMfa(param) {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "token-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: !name.trim(),
                     children: t('common.create')
@@ -745,7 +745,7 @@ function DisableMfa(param) {
         }
     }
     return /*#__PURE__*/ _jsxs("section", {
-        className: "atlas-surface section",
+        className: "bunyan-surface section",
         "data-pad": "true",
         "aria-labelledby": "h-pw",
         children: [

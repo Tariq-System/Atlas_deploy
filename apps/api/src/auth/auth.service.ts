@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'node:crypto';
-import { ROLE_PERMISSIONS, Role } from '@atlas/metamodel';
+import { ROLE_PERMISSIONS, Role } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { Actor, AuthCtx } from '../common/auth-context';
 import { AppConfig, CONFIG } from '../config';
@@ -10,7 +10,7 @@ import { AppError, badRequest, forbidden, notFound, unauthorized } from '../erro
 import { CryptoService } from '../security/crypto.service';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../security/totp';
 
-export const BCRYPT_COST = Number(process.env.ATLAS_BCRYPT_COST ?? 12);
+export const BCRYPT_COST = Number(process.env.BUNYAN_BCRYPT_COST ?? 12);
 const MIN_PASSWORD_LENGTH = 12;
 const PENDING_MFA_MINUTES = 5;
 
@@ -35,7 +35,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 @Injectable()
 export class AuthService {
   /** Hash compared when the username is unknown, so response time does not reveal valid usernames. */
-  private readonly dummyHash = bcrypt.hashSync('atlas-dummy-password', BCRYPT_COST);
+  private readonly dummyHash = bcrypt.hashSync('bunyan-dummy-password', BCRYPT_COST);
 
   constructor(
     private readonly db: DbService,
@@ -251,7 +251,7 @@ export class AuthService {
       if (u.mfa_enabled) throw badRequest('mfa_already_enabled');
       const secret = generateTotpSecret();
       await q.query('update users set mfa_pending_secret = $2 where id = $1', [u.id, this.crypto.encryptSecret(secret)]);
-      return { secret, otpauthUri: otpauthUri(u.username, secret, 'ATLAS') };
+      return { secret, otpauthUri: otpauthUri(u.username, secret, 'Bunyan') };
     });
   }
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { can } from '@atlas/metamodel';
+import { can } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';
@@ -155,7 +155,7 @@ export class BudgetService {
       csv = toCsv(['Department', 'Department (Arabic)', 'Year', 'Budget', 'Committed', 'Spent', 'Remaining', 'Committed %'], out);
     }
     await this.audit.logStandalone(this.auth.actor(ctx), { action: 'budget.exported', entityType: 'report', details: { type: type === 'projects' ? 'projects' : 'budget', from, to } });
-    return { csv, filename: `atlas-${type === 'projects' ? 'projects' : 'budget'}-${from}-${to}.csv` };
+    return { csv, filename: `bunyan-${type === 'projects' ? 'projects' : 'budget'}-${from}-${to}.csv` };
   }
 
   // ------------------------------------------------------------ overview

@@ -72,7 +72,7 @@ const expect = (cond, msg) => {
 
 async function session(username, locale = 'en') {
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale: locale === 'ar' ? 'ar-SA' : 'en-GB' });
-  await context.addCookies([{ name: 'atlas_locale', value: locale, url: base }]);
+  await context.addCookies([{ name: 'bunyan_locale', value: locale, url: base }]);
   const page = await context.newPage();
   await page.goto(`${base}/login`);
   await page.fill('#username', username);

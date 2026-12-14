@@ -8,7 +8,7 @@ import {
   can,
   checkTransition,
   availableTransitions,
-} from '@atlas/metamodel';
+} from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { Actor, AuthCtx } from '../common/auth-context';

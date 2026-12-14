@@ -48,7 +48,7 @@ export const BACKUP_TABLES = [
 ] as const;
 
 interface Envelope {
-  format: 'atlas-backup-v1';
+  format: 'bunyan-backup-v1';
   alg: 'aes-256-gcm';
   keyId: string;
   orgId: string;
@@ -82,7 +82,7 @@ export class BackupService {
   }
 
   private signedMessage(orgId: string, createdAt: string, sha: string): string {
-    return `atlas-backup|${orgId}|${createdAt}|${sha}`;
+    return `bunyan-backup|${orgId}|${createdAt}|${sha}`;
   }
 
   async list(ctx: AuthCtx) {
@@ -120,7 +120,7 @@ export class BackupService {
     const ciphertext = this.crypto.encryptBytes(zlib.gzipSync(payload), this.crypto.backupKey());
     const sha = this.crypto.sha256(ciphertext);
     const env: Envelope = {
-      format: 'atlas-backup-v1',
+      format: 'bunyan-backup-v1',
       alg: 'aes-256-gcm',
       keyId: this.crypto.keyId,
       orgId: ctx.orgId,
@@ -130,7 +130,7 @@ export class BackupService {
       ciphertext: ciphertext.toString('base64'),
     };
     const file = Buffer.from(JSON.stringify(env));
-    const filename = `atlas-backup-${createdAt.replace(/[:.]/g, '-')}.atlasbak`;
+    const filename = `bunyan-backup-${createdAt.replace(/[:.]/g, '-')}.bunyanbak`;
     fs.writeFileSync(path.join(this.dir(), filename), file);
     return this.db.tx(ctx, async (q) => {
       const r = await q.query(

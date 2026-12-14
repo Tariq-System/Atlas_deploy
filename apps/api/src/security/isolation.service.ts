@@ -25,17 +25,17 @@ export class IsolationService {
            order by c.relname`,
         )
       ).rows;
-      const role = (await q.query("select rolsuper, rolbypassrls from pg_roles where rolname = 'atlas_app'")).rows[0];
+      const role = (await q.query("select rolsuper, rolbypassrls from pg_roles where rolname = 'bunyan_app'")).rows[0];
       const audit = (
         await q.query(
-          `select has_table_privilege('atlas_app','audit_log','UPDATE') as upd, has_table_privilege('atlas_app','audit_log','DELETE') as del,
-                  has_table_privilege('atlas_app','audit_log','TRUNCATE') as trunc, has_table_privilege('atlas_app','audit_log','INSERT') as ins`,
+          `select has_table_privilege('bunyan_app','audit_log','UPDATE') as upd, has_table_privilege('bunyan_app','audit_log','DELETE') as del,
+                  has_table_privilege('bunyan_app','audit_log','TRUNCATE') as trunc, has_table_privilege('bunyan_app','audit_log','INSERT') as ins`,
         )
       ).rows[0];
       return {
         tables: tables.map((t) => ({ table: t.table, rls: !!t.rls, policies: Number(t.policies) })),
         allProtected: tables.length > 0 && tables.every((t) => t.rls && Number(t.policies) > 0),
-        applicationRole: { name: 'atlas_app', superuser: !!role?.rolsuper, bypassRls: !!role?.rolbypassrls },
+        applicationRole: { name: 'bunyan_app', superuser: !!role?.rolsuper, bypassRls: !!role?.rolbypassrls },
         auditLog: { insert: !!audit.ins, update: !!audit.upd, delete: !!audit.del, truncate: !!audit.trunc },
       };
     });

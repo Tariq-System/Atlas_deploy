@@ -8,7 +8,7 @@ function findRoot(): string {
     const pkg = path.join(dir, 'package.json');
     if (fs.existsSync(pkg)) {
       try {
-        if (JSON.parse(fs.readFileSync(pkg, 'utf8')).name === 'atlas') return dir;
+        if (JSON.parse(fs.readFileSync(pkg, 'utf8')).name === 'bunyan') return dir;
       } catch {
         /* ignore */
       }
@@ -35,6 +35,8 @@ export interface AppConfig {
   /** Requests per minute allowed from one client address. */
   rateLimitPerMinute: number;
   loginRateLimitPerMinute: number;
+  /** Requests per minute and address for the sensitive routes (project submission and similar). */
+  sensitiveRateLimitPerMinute: number;
   seedDemoData: boolean;
   /** Scheduled maintenance (checkpoints, backups, clean-up). */
   schedulerEnabled: boolean;
@@ -56,29 +58,30 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) ? Number(v) : d);
   return {
     root,
-    dataDir: process.env.ATLAS_DATA_DIR ?? path.join(root, 'data'),
+    dataDir: process.env.BUNYAN_DATA_DIR ?? path.join(root, 'data'),
     databaseUrl: process.env.DATABASE_URL || undefined,
     port: num(process.env.API_PORT, 4000),
     webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
-    defaultOrgSlug: process.env.ATLAS_DEFAULT_ORG ?? 'DTE661',
-    usersFile: process.env.ATLAS_USERS_FILE ?? path.join(root, 'private', 'users.xlsx'),
-    bodyLimit: num(process.env.ATLAS_BODY_LIMIT, 1024 * 1024),
-    sessionHours: num(process.env.ATLAS_SESSION_HOURS, 12),
-    lockoutThreshold: num(process.env.ATLAS_LOCKOUT_THRESHOLD, 5),
-    lockoutMinutes: num(process.env.ATLAS_LOCKOUT_MINUTES, 15),
-    rateLimitPerMinute: num(process.env.ATLAS_RATE_LIMIT, 600),
-    loginRateLimitPerMinute: num(process.env.ATLAS_LOGIN_RATE_LIMIT, 10),
-    seedDemoData: process.env.ATLAS_SEED_DEMO !== 'false',
-    schedulerEnabled: process.env.ATLAS_SCHEDULER !== 'off',
-    schedulerMinutes: num(process.env.ATLAS_SCHEDULER_MINUTES, 15),
-    checkpointHours: num(process.env.ATLAS_CHECKPOINT_HOURS, 24),
-    backupHours: num(process.env.ATLAS_BACKUP_HOURS, 24),
-    backupKeep: num(process.env.ATLAS_BACKUP_KEEP, 7),
-    aiEnabled: Boolean(process.env.ATLAS_AI_KEY || process.env.ATLAS_AI_URL),
-    aiUrl: (process.env.ATLAS_AI_URL ?? 'https://ollama.com').replace(/\/+$/, ''),
-    aiModel: process.env.ATLAS_AI_MODEL ?? 'gemma4:31b',
-    aiKey: process.env.ATLAS_AI_KEY || undefined,
-    aiTimeoutMs: num(process.env.ATLAS_AI_TIMEOUT_MS, 45000),
+    defaultOrgSlug: process.env.BUNYAN_DEFAULT_ORG ?? 'DTE661',
+    usersFile: process.env.BUNYAN_USERS_FILE ?? path.join(root, 'private', 'users.xlsx'),
+    bodyLimit: num(process.env.BUNYAN_BODY_LIMIT, 1024 * 1024),
+    sessionHours: num(process.env.BUNYAN_SESSION_HOURS, 12),
+    lockoutThreshold: num(process.env.BUNYAN_LOCKOUT_THRESHOLD, 5),
+    lockoutMinutes: num(process.env.BUNYAN_LOCKOUT_MINUTES, 15),
+    rateLimitPerMinute: num(process.env.BUNYAN_RATE_LIMIT, 600),
+    loginRateLimitPerMinute: num(process.env.BUNYAN_LOGIN_RATE_LIMIT, 10),
+    sensitiveRateLimitPerMinute: num(process.env.BUNYAN_SENSITIVE_RATE_LIMIT, 30),
+    seedDemoData: process.env.BUNYAN_SEED_DEMO !== 'false',
+    schedulerEnabled: process.env.BUNYAN_SCHEDULER !== 'off',
+    schedulerMinutes: num(process.env.BUNYAN_SCHEDULER_MINUTES, 15),
+    checkpointHours: num(process.env.BUNYAN_CHECKPOINT_HOURS, 24),
+    backupHours: num(process.env.BUNYAN_BACKUP_HOURS, 24),
+    backupKeep: num(process.env.BUNYAN_BACKUP_KEEP, 7),
+    aiEnabled: Boolean(process.env.BUNYAN_AI_KEY || process.env.BUNYAN_AI_URL),
+    aiUrl: (process.env.BUNYAN_AI_URL ?? 'https://ollama.com').replace(/\/+$/, ''),
+    aiModel: process.env.BUNYAN_AI_MODEL ?? 'gemma4:31b',
+    aiKey: process.env.BUNYAN_AI_KEY || undefined,
+    aiTimeoutMs: num(process.env.BUNYAN_AI_TIMEOUT_MS, 45000),
     ...overrides,
   };
 }

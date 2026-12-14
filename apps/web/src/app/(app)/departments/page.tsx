@@ -131,7 +131,7 @@ export default function DepartmentsPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     list.data && flat.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
@@ -289,7 +289,7 @@ export default function DepartmentsPage() {
                         /*#__PURE__*/ _jsx("button", {
                             type: "submit",
                             form: "dept-form",
-                            className: "atlas-btn",
+                            className: "bunyan-btn",
                             "data-variant": "primary",
                             disabled: !((_editing_nameAr = editing.nameAr) === null || _editing_nameAr === void 0 ? void 0 : _editing_nameAr.trim()) || !((_editing_nameEn = editing.nameEn) === null || _editing_nameEn === void 0 ? void 0 : _editing_nameEn.trim()) || !((_editing_scope = editing.scope) === null || _editing_scope === void 0 ? void 0 : _editing_scope.trim()) || !((_editing_directions = editing.directions) === null || _editing_directions === void 0 ? void 0 : _editing_directions.trim()) || !((_editing_characteristics = editing.characteristics) === null || _editing_characteristics === void 0 ? void 0 : _editing_characteristics.trim()),
                             children: t('common.save')

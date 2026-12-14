@@ -161,7 +161,7 @@ export default function QuestionnairePage() {
                         children: t('qn.yourAnswers')
                     }),
                     mine.map((a)=>/*#__PURE__*/ _jsxs("fieldset", {
-                            className: "plain atlas-surface",
+                            className: "plain bunyan-surface",
                             style: {
                                 padding: 16
                             },
@@ -210,7 +210,7 @@ export default function QuestionnairePage() {
                         children: t('qn.allAssignments')
                     }),
                     /*#__PURE__*/ _jsx("div", {
-                        className: "atlas-surface table-scroll",
+                        className: "bunyan-surface table-scroll",
                         children: /*#__PURE__*/ _jsxs("table", {
                             className: "data-table",
                             children: [

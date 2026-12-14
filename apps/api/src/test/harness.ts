@@ -63,13 +63,13 @@ export function makeClient(url: string, token: string | null, user: any = null):
 }
 
 /**
- * With ATLAS_TEST_DATABASE_URL set, the tests run against a real PostgreSQL server instead of the embedded
+ * With BUNYAN_TEST_DATABASE_URL set, the tests run against a real PostgreSQL server instead of the embedded
  * database: each harness gets its own temporary database, which is dropped again on close.
  */
 async function prepareDatabase(): Promise<{ url?: string; drop: () => Promise<void> }> {
-  const admin = process.env.ATLAS_TEST_DATABASE_URL;
+  const admin = process.env.BUNYAN_TEST_DATABASE_URL;
   if (!admin) return { drop: async () => undefined };
-  const name = `atlas_test_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  const name = `bunyan_test_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const pool = new Pool({ connectionString: admin });
   await pool.query(`create database ${name}`);
   await pool.end();
@@ -86,13 +86,13 @@ async function prepareDatabase(): Promise<{ url?: string; drop: () => Promise<vo
 }
 
 export async function startHarness(config: Partial<AppConfig> = {}): Promise<Harness> {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-test-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bunyan-test-'));
   const users = await readUsersFile(PASSWORD_FILE);
   const database = await prepareDatabase();
   const app = await createApp({
     memory: !database.url,
     logger: false,
-    config: { dataDir, usersFile: PASSWORD_FILE, rateLimitPerMinute: 100000, loginRateLimitPerMinute: 100000, schedulerEnabled: false, databaseUrl: database.url, ...config },
+    config: { dataDir, usersFile: PASSWORD_FILE, rateLimitPerMinute: 100000, loginRateLimitPerMinute: 100000, sensitiveRateLimitPerMinute: 100000, schedulerEnabled: false, databaseUrl: database.url, ...config },
   });
   await app.listen(0, '127.0.0.1');
   const url = (await app.getUrl()).replace('[::1]', '127.0.0.1');

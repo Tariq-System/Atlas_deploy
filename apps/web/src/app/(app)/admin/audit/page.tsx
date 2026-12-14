@@ -72,7 +72,7 @@ export default function AuditPage() {
     async function downloadCheckpoints() {
         try {
             const data = await api('/admin/audit/checkpoints');
-            download('atlas-audit-checkpoints.json', JSON.stringify(data, null, 2));
+            download('bunyan-audit-checkpoints.json', JSON.stringify(data, null, 2));
         } catch (e) {
             onError(e);
         }
@@ -80,7 +80,7 @@ export default function AuditPage() {
     async function downloadKey() {
         try {
             const data = await api('/admin/audit/checkpoints');
-            download('atlas-audit-public-key.pem', data.publicKeyPem, 'application/x-pem-file');
+            download('bunyan-audit-public-key.pem', data.publicKeyPem, 'application/x-pem-file');
         } catch (e) {
             onError(e);
         }
@@ -96,7 +96,7 @@ export default function AuditPage() {
                 lede: t('audit.lede')
             }),
             /*#__PURE__*/ _jsxs("section", {
-                className: "atlas-surface section",
+                className: "bunyan-surface section",
                 "data-pad": "true",
                 "aria-labelledby": "h-chain",
                 children: [
@@ -326,7 +326,7 @@ export default function AuditPage() {
                                         children: t('audit.clear')
                                     }),
                                     /*#__PURE__*/ _jsxs("a", {
-                                        className: "atlas-btn",
+                                        className: "bunyan-btn",
                                         href: "/api/proxy/admin/audit/export?".concat(csvParams),
                                         download: true,
                                         children: [
@@ -351,7 +351,7 @@ export default function AuditPage() {
                 onRetry: log.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     log.loading && !log.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     log.data && log.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {

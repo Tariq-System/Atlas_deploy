@@ -2,11 +2,12 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, LimitNote, Icon, Loading, Metric, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { Person } from '@/components/common';
 import { RequestStatus } from '@/components/RequestBits';
+import { DelegatesCard } from '@/components/DelegatesCard';
 import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
@@ -35,6 +36,13 @@ export default function DepartmentPage() {
     const [description, setDescription] = useState('');
     const [amount, setAmount] = useState('');
     const d = dept.data;
+    const search = useSearchParams();
+    useEffect(()=>{
+        // the New request button of the requests page opens this department with the form ready
+        if (d && search.get('new') && d.canRequest && d.hasProfile) setCreating(true);
+    }, [
+        d
+    ]);
     useEffect(()=>{
         if (!d) return;
         var _d_scope;
@@ -162,6 +170,13 @@ export default function DepartmentPage() {
                     ]
                 }) : null
             }),
+            /*#__PURE__*/ _jsx(DelegatesCard, {
+                departmentId: id,
+                delegates: d.delegates || [],
+                canSet: !!d.canSetDelegates,
+                managerId: d.managerId,
+                onChanged: dept.reload
+            }),
             /*#__PURE__*/ _jsxs("div", {
                 className: "grid-3",
                 style: {
@@ -181,7 +196,7 @@ export default function DepartmentPage() {
                         tone: d.remaining <= 0 ? 'danger' : undefined
                     }),
                     /*#__PURE__*/ _jsx("div", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         style: {
                             padding: 16
                         },
@@ -218,7 +233,7 @@ export default function DepartmentPage() {
                 ]
             }),
             /*#__PURE__*/ _jsxs("section", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     padding: 16,
                     marginBottom: 16
@@ -339,7 +354,7 @@ export default function DepartmentPage() {
                             /*#__PURE__*/ _jsx("div", {
                                 children: /*#__PURE__*/ _jsx("button", {
                                     type: "submit",
-                                    className: "atlas-btn",
+                                    className: "bunyan-btn",
                                     "data-variant": "primary",
                                     disabled: !scope.trim() || !directions.trim() || !characteristics.trim(),
                                     children: t('dept.saveProfile')
@@ -381,7 +396,7 @@ export default function DepartmentPage() {
                 ]
             }),
             /*#__PURE__*/ _jsxs("section", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     padding: 16,
                     marginBottom: 16
@@ -397,7 +412,7 @@ export default function DepartmentPage() {
                             }),
                             /*#__PURE__*/ _jsx(Link, {
                                 href: "/budget",
-                                className: "atlas-btn",
+                                className: "bunyan-btn",
                                 children: t('budget.open')
                             })
                         ]
@@ -516,7 +531,7 @@ export default function DepartmentPage() {
                 children: t('dept.requests')
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     reqs.data && reqs.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
                         children: t('req.empty')
@@ -586,7 +601,7 @@ export default function DepartmentPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "year-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: yearEdit.amount === '',
                     children: t('common.save')
@@ -619,7 +634,7 @@ export default function DepartmentPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "req-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: busy || !title.trim() || description.trim().length < 10 || amount === '',
                     children: busy ? t('req.submitting') : t('req.submit')

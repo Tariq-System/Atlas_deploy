@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import { Permission, Role } from '@atlas/metamodel';
+import { Permission, Role } from '@bunyan/metamodel';
 
 export interface AuthCtx {
   orgId: string;
@@ -23,9 +23,9 @@ export interface Actor {
   ip?: string | null;
 }
 
-export const IS_PUBLIC = 'atlas:public';
-export const PERMISSION_KEY = 'atlas:permission';
-export const RATE_LIMIT_KEY = 'atlas:ratelimit';
+export const IS_PUBLIC = 'bunyan:public';
+export const PERMISSION_KEY = 'bunyan:permission';
+export const RATE_LIMIT_KEY = 'bunyan:ratelimit';
 
 /** Route that does not need a session (login, SSO callbacks, health). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);

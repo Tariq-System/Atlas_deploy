@@ -58,8 +58,12 @@ afterAll(async () => {
   await new Promise((r) => ai?.close(r));
 });
 
-const submit = (c: Client, dept: string, over: Record<string, unknown> = {}) =>
-  c.post(`/departments/${dept}/requests`, { title: 'Citizen app', description: 'Build a mobile application for citizens.', amount: 1000, ...over });
+let seq = 0;
+/** Every default request is different (a repeat is refused as a duplicate); a test that wants a duplicate passes the same title. */
+const submit = (c: Client, dept: string, over: Record<string, unknown> = {}) => {
+  const n = ++seq;
+  return c.post(`/departments/${dept}/requests`, { title: `Citizen app ${n}`, description: `Build a mobile application for citizens, part ${n}.`, amount: 1000, ...over });
+};
 
 describe('department hierarchy and permissions', () => {
   it('seeds a three-level example: agency, then two departments with manager, advisor and budget', async () => {
@@ -188,7 +192,7 @@ describe('project requests and the automatic decision', () => {
     expect((await submit(manager, apps.id, { amount: 'abc' })).body.code).toBe('invalid_amount');
     expect((await submit(manager, apps.id, { title: '' })).body.code).toBe('title_required');
     // the seeded agency has no profile yet: a request cannot be judged against nothing
-    const root = (await admin.get('/departments')).body.rows.find((d: any) => d.nameEn === 'Technology Agency');
+    const root = (await admin.get('/departments')).body.rows.find((d: any) => d.nameEn === 'General Department of Information Technology');
     await admin.put(`/departments/${root.id}`, { managerId: manager.user.id });
     expect((await submit(manager, root.id)).body.code).toBe('profile_required');
   });
@@ -345,7 +349,7 @@ describe('managers are chosen from all users, and users are created by the admin
     const r = await submit(fresh, d, { amount: 100 });
     expect(r.status).toBe(201);
     expect(r.body.status).toBe('approved');
-    expect((await fresh.post('/assistant/ask', { question: 'What is ATLAS?' })).status).toBe(200);
+    expect((await fresh.post('/assistant/ask', { question: 'What is Bunyan?' })).status).toBe(200);
   });
 });
 
@@ -389,5 +393,91 @@ describe('primary and secondary advisor', () => {
     const d = (await admin.get(`/departments/${dept}`)).body;
     expect(d.advisorName).toMatch(/Noura/);
     expect(d.secondaryAdvisorName).toMatch(/Sara/);
+  });
+});
+
+describe('adding projects: duplicates, authorised people and the message after an automatic rejection', () => {
+  let d: string;
+  let backup: Client; // noura: the backup advisor
+  beforeAll(async () => {
+    backup = await h.login('noura.alshammari');
+    d = (await admin.post('/departments', { nameAr: 'إدارة التجارب', nameEn: 'Duplicate Test Department', managerId: manager.user.id, advisorId: advisor.user.id, secondaryAdvisorId: backup.user.id, budget: 5_000_000, ...PROFILE })).body.id;
+  });
+
+  it('refuses a duplicate: the same title while the request is alive, or the same content', async () => {
+    const first = await submit(manager, d, { title: 'Digital Archive Portal', description: 'A portal to search the archive.', amount: 500 });
+    expect(first.status).toBeLessThan(300);
+    // same title, different text and amount: still the same project
+    const sameTitle = await submit(manager, d, { title: '  digital   ARCHIVE portal ', description: 'Something else entirely, written differently.', amount: 900 });
+    expect(sameTitle.status).toBe(409);
+    expect(sameTitle.body.code).toBe('duplicate_request');
+    // a different title is fine
+    expect((await submit(manager, d, { title: 'Records Search Engine', description: 'A search engine for records.', amount: 300 })).status).toBeLessThan(300);
+  });
+
+  it('two identical submissions sent together create one request', async () => {
+    const send = () => submit(manager, d, { title: 'Parallel Project', description: 'Sent twice by a double click.', amount: 100 });
+    const both = await Promise.all([send(), send()]);
+    expect(both.filter((r) => r.status < 300)).toHaveLength(1);
+    expect(both.filter((r) => r.status === 409)).toHaveLength(1);
+    const count = (await manager.get(`/requests?scope=all&department=${d}`)).body.rows.filter((r: any) => r.title === 'Parallel Project').length;
+    expect(count).toBe(1);
+  });
+
+  it('a rejected request can be sent again only as a follow-up of that request', async () => {
+    const rejected = await submit(manager, d, { title: 'Hardware REJECTME again', description: 'Buy servers for the data hall.', amount: 200 });
+    expect(rejected.body.status).toBe('rejected');
+    const again = await submit(manager, d, { title: 'Hardware REJECTME again', description: 'Buy servers for the data hall.', amount: 200 });
+    expect(again.status).toBe(409);
+    const followUp = await submit(manager, d, { title: 'Hardware REJECTME again', description: 'Buy servers for the data hall.', amount: 200, previousRequestId: rejected.body.id });
+    expect(followUp.status).toBeLessThan(300);
+  });
+
+  it('tells the manager, in a notification and a banner, that the system rejected the request, and both advisors when advice is asked', async () => {
+    const before = (await manager.get('/notifications?limit=100')).body.rows.filter((n: any) => n.kind === 'request_auto_rejected').length;
+    const r = await submit(manager, d, { title: 'Stadium catering REJECTME', description: 'Catering for a stadium.', amount: 50 });
+    expect(r.body.status).toBe('rejected');
+    expect(r.body.decidedBy).toBe('ai');
+    const notes = (await manager.get('/notifications?limit=100')).body.rows.filter((n: any) => n.kind === 'request_auto_rejected');
+    expect(notes.length).toBe(before + 1);
+    expect(notes[0].link).toBe(`/requests/${r.body.id}`);
+    const detail = (await manager.get(`/requests/${r.body.id}`)).body;
+    expect(detail.autoDecided).toBe(true);
+    expect(detail.canConsult).toBe(true);
+    expect((await manager.get('/requests/attention')).body.autoRejected.count).toBeGreaterThan(0);
+
+    expect((await manager.post(`/requests/${r.body.id}/consult`, { note: 'We disagree.' })).status).toBe(200);
+    for (const who of [advisor, backup]) {
+      expect((await who.get('/notifications?unread=true&limit=100')).body.rows.some((n: any) => n.kind === 'consult_requested' && n.link === `/requests/${r.body.id}`)).toBe(true);
+      const a = (await who.get('/requests/attention')).body;
+      expect(a.awaitingAdvice.count).toBeGreaterThan(0);
+    }
+  });
+
+  it('an administrator authorises another person, who can then file and follow requests; nobody else changes the list', async () => {
+    expect((await other.get(`/departments/${d}`)).status).toBe(404);
+    expect((await submit(other, d, { title: 'Delegated Project', description: 'Filed by an authorised person.' })).status).toBe(403);
+    expect((await manager.put(`/departments/${d}/delegates`, { userIds: [other.user.id] })).status).toBe(403);
+    expect((await admin.put(`/departments/${d}/delegates`, { userIds: ['nope'] })).body.code).toBe('invalid_delegates');
+    expect((await admin.put(`/departments/${d}/delegates`, { userIds: [other.user.id] })).status).toBe(200);
+
+    const dept = (await other.get(`/departments/${d}`)).body;
+    expect(dept.canRequest).toBe(true);
+    expect(dept.delegates.map((x: any) => x.id)).toEqual([other.user.id]);
+    expect((await other.get('/departments')).body.rows.find((x: any) => x.id === d).canRequest).toBe(true);
+    expect((await other.get('/notifications?limit=100')).body.rows.some((n: any) => n.kind === 'request_delegate_added')).toBe(true);
+
+    const made = await submit(other, d, { title: 'Delegated Project', description: 'Filed by an authorised person.', amount: 120 });
+    expect(made.status).toBeLessThan(300);
+    // the manager is told about the decision of a request filed by the authorised person
+    expect((await manager.get('/notifications?limit=100')).body.rows.some((n: any) => n.kind === 'request_auto_approved' && n.link === `/requests/${made.body.id}`)).toBe(true);
+
+    const rej = await submit(other, d, { title: 'Delegated REJECTME', description: 'Does not fit the department.', amount: 10 });
+    expect(rej.body.status).toBe('rejected');
+    expect((await other.post(`/requests/${rej.body.id}/consult`, {})).status).toBe(200);
+
+    // removing the authorisation removes the access
+    expect((await admin.put(`/departments/${d}/delegates`, { userIds: [] })).status).toBe(200);
+    expect((await submit(other, d, { title: 'After removal', description: 'No longer authorised.' })).status).toBe(403);
   });
 });

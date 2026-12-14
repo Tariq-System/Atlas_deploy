@@ -92,7 +92,7 @@ export default function PolicyPage() {
                 noValidate: true,
                 children: [
                     /*#__PURE__*/ _jsxs("section", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         "data-pad": "true",
                         "aria-labelledby": "h-sod",
                         children: [
@@ -163,7 +163,7 @@ export default function PolicyPage() {
                         ]
                     }),
                     /*#__PURE__*/ _jsxs("section", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         "data-pad": "true",
                         "aria-labelledby": "h-gov",
                         children: [

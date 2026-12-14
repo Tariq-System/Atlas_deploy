@@ -88,7 +88,7 @@ const SUGGESTIONS = [
                             }),
                             /*#__PURE__*/ _jsx("button", {
                                 type: "button",
-                                className: "atlas-btn",
+                                className: "bunyan-btn",
                                 "data-variant": "ghost",
                                 "data-size": "sm",
                                 onClick: ()=>setOpen(false),
@@ -113,7 +113,7 @@ const SUGGESTIONS = [
                                         className: "assistant-chips",
                                         children: SUGGESTIONS.map((k)=>/*#__PURE__*/ _jsx("button", {
                                                 type: "button",
-                                                className: "atlas-btn",
+                                                className: "bunyan-btn",
                                                 "data-size": "sm",
                                                 onClick: ()=>ask(t(k)),
                                                 children: t(k)
@@ -162,7 +162,7 @@ const SUGGESTIONS = [
                             }),
                             /*#__PURE__*/ _jsx("button", {
                                 type: "submit",
-                                className: "atlas-btn",
+                                className: "bunyan-btn",
                                 "data-variant": "primary",
                                 disabled: busy || !question.trim(),
                                 children: t('assist.send')

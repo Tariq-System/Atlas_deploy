@@ -20,7 +20,12 @@ const iso = (days: number) => {
   d.setDate(d.getDate() + days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const submit = (c: Client, dept: string, over: Record<string, unknown> = {}) => c.post(`/departments/${dept}/requests`, { title: 'Citizen app', description: 'Build a mobile application for citizens.', amount: 1000, ...over });
+let seq = 0;
+/** Each default request is different, because a repeat of a live request is refused as a duplicate. */
+const submit = (c: Client, dept: string, over: Record<string, unknown> = {}) => {
+  const n = ++seq;
+  return c.post(`/departments/${dept}/requests`, { title: `Citizen app ${n}`, description: `Build a mobile application for citizens, part ${n}.`, amount: 1000, ...over });
+};
 const newDept = async (budget: number, name = 'Unit') => (await admin.post('/departments', { nameAr: 'إدارة', nameEn: `${name} ${Math.random().toString(36).slice(2, 7)}`, managerId: manager.user.id, advisorId: advisor.user.id, budget, ...PROFILE })).body.id as string;
 
 beforeAll(async () => {
@@ -290,7 +295,7 @@ describe('periods of years and reports', () => {
     const r = await raw(admin, `/budget/report?type=budget&from=${Y}&to=${Y + 1}`);
     expect(r.status).toBe(200);
     expect(r.type).toContain('text/csv');
-    expect(r.disposition).toContain(`atlas-budget-${Y}-${Y + 1}.csv`);
+    expect(r.disposition).toContain(`bunyan-budget-${Y}-${Y + 1}.csv`);
     expect(r.bom).toBe(true); // UTF-8 byte order mark, so Excel reads the Arabic names
     const lines = r.text.trim().split('\r\n');
     expect(lines[0]).toBe('Department,Department (Arabic),Year,Budget,Committed,Spent,Remaining,Committed %');

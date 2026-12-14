@@ -6,7 +6,7 @@ import { Background, ConnectionMode, Controls, Handle, MarkerType, MiniMap, Posi
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { autoLayout as layoutNodes } from '@atlas/metamodel';
+import { autoLayout as layoutNodes } from '@bunyan/metamodel';
 import { api } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useMe } from '@/lib/me';
@@ -19,7 +19,7 @@ function ObjectNode(param) {
     const { typeName, typeLayer } = useCatalog();
     const o = data.object;
     return /*#__PURE__*/ _jsxs("div", {
-        className: "atlas-node",
+        className: "bunyan-node",
         "data-layer": typeLayer(o.typeKey),
         style: selected ? {
             outline: '3px solid var(--accent-fill)',
@@ -56,12 +56,12 @@ function ObjectNode(param) {
     });
 }
 const nodeTypes = {
-    atlas: ObjectNode
+    bunyan: ObjectNode
 };
 function toNode(n) {
     return {
         id: n.objectId,
-        type: 'atlas',
+        type: 'bunyan',
         position: {
             x: n.x,
             y: n.y
@@ -218,7 +218,7 @@ function Editor(param) {
                 ...n,
                 {
                     id: o.id,
-                    type: 'atlas',
+                    type: 'bunyan',
                     position: {
                         x: center.x + jitter,
                         y: center.y + jitter
@@ -341,7 +341,7 @@ function Editor(param) {
                         children: [
                             /*#__PURE__*/ _jsx(Link, {
                                 href: "/diagrams",
-                                className: "atlas-btn",
+                                className: "bunyan-btn",
                                 "data-variant": "ghost",
                                 children: t('nav.diagrams')
                             }),
@@ -429,7 +429,7 @@ function Editor(param) {
                                 ]
                             }),
                             /*#__PURE__*/ _jsxs("a", {
-                                className: "atlas-btn",
+                                className: "bunyan-btn",
                                 href: "/api/proxy/diagrams/".concat(id, "/export?format=svg&lang=").concat(locale),
                                 download: true,
                                 children: [
@@ -440,7 +440,7 @@ function Editor(param) {
                                 ]
                             }),
                             /*#__PURE__*/ _jsxs("a", {
-                                className: "atlas-btn",
+                                className: "bunyan-btn",
                                 href: "/api/proxy/diagrams/".concat(id, "/export?format=json"),
                                 download: true,
                                 children: [
@@ -691,7 +691,7 @@ function Editor(param) {
         actions: /*#__PURE__*/ _jsx("button", {
             type: "submit",
             form: "connect-form",
-            className: "atlas-btn",
+            className: "bunyan-btn",
             "data-variant": "primary",
             disabled: !relation || busy,
             children: t('common.create')

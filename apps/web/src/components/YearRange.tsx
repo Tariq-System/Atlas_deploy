@@ -54,7 +54,7 @@ const LAST_YEAR = 2090;
             }),
             /*#__PURE__*/ _jsx("button", {
                 type: "button",
-                className: "atlas-btn",
+                className: "bunyan-btn",
                 "data-size": "sm",
                 onClick: ()=>onChange(defaultRange().from, defaultRange().to),
                 children: t('range.reset')

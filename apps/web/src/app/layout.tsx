@@ -6,7 +6,7 @@ import './globals.css';
 
 async function readLocale(): Promise<Locale> {
   const jar = await cookies();
-  return jar.get('atlas_locale')?.value === 'ar' ? 'ar' : 'en';
+  return jar.get('bunyan_locale')?.value === 'ar' ? 'ar' : 'en';
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,7 +23,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await readLocale();
   const jar = await cookies();
-  const mode = jar.get('atlas_mode')?.value;
+  const mode = jar.get('bunyan_mode')?.value;
   return (
     <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-mode={mode === 'light' || mode === 'dark' ? mode : undefined}>
       <body>

@@ -2,8 +2,8 @@ import en from './en.json';
 import ar from './ar.json';
 
 export type Locale = 'en' | 'ar';
-export const LOCALE_COOKIE = 'atlas_locale';
-export const MODE_COOKIE = 'atlas_mode';
+export const LOCALE_COOKIE = 'bunyan_locale';
+export const MODE_COOKIE = 'bunyan_mode';
 
 type Dict = Record<string, string>;
 export const dicts: Record<Locale, Dict> = { en: en as Dict, ar: ar as Dict };

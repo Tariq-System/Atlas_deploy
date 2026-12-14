@@ -1,2244 +1,1168 @@
 {
-
-  "app.name": "أطلس",
-
-  "app.nameAr": "أطلس",
-
-  "app.subtitle": "البنية المؤسسية",
-
-  "app.tagline": "بنية مؤسسية مدعومة بالذكاء الاصطناعي وتدعم اتخاذ القرار",
-
-
-
+  "app.name": "بُنيان",
+  "app.nameAr": "بُنيان",
+  "app.subtitle": "مكتب البنية المؤسسية",
+  "app.tagline": "أساس التحول الرقمي: بنية مؤسسية متماسكة وتغيير محكوم وقرارات رشيدة.",
   "common.skip": "انتقل إلى المحتوى الرئيسي",
-
   "common.loading": "جارٍ التحميل",
-
   "common.retry": "أعد المحاولة",
-
   "common.cancel": "إلغاء",
-
   "common.close": "إغلاق",
-
   "common.save": "احفظ",
-
   "common.create": "أنشئ",
-
   "common.add": "أضف",
-
   "common.edit": "عدّل",
-
   "common.delete": "احذف",
-
   "common.confirm": "أكّد",
-
   "common.change": "غيّر",
-
   "common.open": "افتح",
-
   "common.search": "بحث",
-
   "common.all": "الكل",
-
   "common.yes": "نعم",
-
   "common.no": "لا",
-
   "common.on": "مفعّلة",
-
   "common.off": "غير مفعّلة",
-
   "common.date": "التاريخ",
-
   "common.actions": "الإجراءات",
-
   "common.next": "التالي",
-
   "common.previous": "السابق",
-
   "common.showing": "عرض {from}–{to} من {total}",
-
   "common.noResults": "لا توجد نتائج تطابق عوامل التصفية.",
-
   "common.viewAll": "اعرض الكل",
-
   "common.copy": "انسخ",
-
   "common.copied": "تم النسخ إلى الحافظة.",
-
   "common.download": "نزّل",
-
   "common.breadcrumb": "مسار التنقل",
-
   "common.signOut": "تسجيل الخروج",
-
   "common.switchLanguageTo": "غيّر اللغة إلى {name}",
-
   "common.toggleTheme": "بدّل بين المظهر الفاتح والداكن",
-
-
-
   "nav.main": "التنقل الرئيسي",
-
   "nav.menu": "افتح القائمة",
-
   "nav.sec.architecture": "البنية المؤسسية",
-
   "nav.sec.governance": "الحوكمة",
-
   "nav.sec.admin": "الإدارة",
-
   "nav.home": "مركز القيادة",
-
   "nav.repository": "المستودع",
-
   "nav.diagrams": "المخططات",
-
   "nav.metamodel": "النموذج الوصفي",
-
   "nav.changeSets": "مجموعات التغييرات",
-
   "nav.approvals": "اعتماداتي",
-
   "nav.tasks": "المهام",
-
   "nav.questionnaires": "الاستبيانات",
-
   "nav.workflows": "سير العمل",
-
   "nav.policy": "سياسة الحوكمة",
-
   "nav.audit": "سجل التدقيق",
-
   "nav.users": "المستخدمون",
-
   "nav.identity": "الهوية وتسجيل الدخول",
-
   "nav.backups": "النسخ الاحتياطي",
-
   "nav.isolation": "عزل البيانات",
-
   "nav.mySecurity": "أمان حسابي",
-
-
-
   "login.welcome": "مرحبًا بعودتك",
-
   "login.title": "تسجيل الدخول",
-
   "login.username": "اسم المستخدم",
-
   "login.password": "كلمة المرور",
-
   "login.show": "أظهر",
-
   "login.hide": "أخفِ",
-
   "login.submit": "سجّل الدخول",
-
   "login.point1": "مستودع واحد للبنية المؤسسية كلها",
-
-  "login.point2": "تقارير مبنية على أدلة نورا الوطنية",
-
+  "login.point2": "حوكمة واعتمادات بسجل تدقيق كامل",
   "login.point3": "الذكاء الاصطناعي يقترح والناس يقررون",
-
   "login.mfaTitle": "التحقق بخطوتين",
-
   "login.mfaHelp": "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو أحد رموز الاسترداد.",
-
   "login.mfaCode": "رمز التحقق",
-
   "login.verify": "تحقّق",
-
   "login.or": "أو سجّل الدخول عبر",
-
   "login.ssoOidc": "الدخول عبر OpenID Connect",
-
   "login.ssoSaml": "الدخول عبر SAML",
-
-
-
   "role.administrator": "مسؤول النظام",
-
   "role.architect": "مهندس البنية المؤسسية",
-
   "role.contributor": "مساهم",
-
   "role.viewer": "قارئ (للقراءة فقط)",
-
   "role.auditor": "مدقق",
-
-
-
   "layer.motivation": "الدوافع",
-
   "layer.strategy": "الاستراتيجية",
-
   "layer.business": "بنية الأعمال",
-
   "layer.application": "بنية التطبيقات",
-
   "layer.technology": "البنية التقنية",
-
   "layer.physical": "البنية المادية",
-
   "layer.implementation": "التنفيذ والانتقال",
-
   "layer.other": "العناصر المركّبة والتنظيمية",
-
   "layer.cross": "عبر الطبقات",
-
-
-
   "rel.composition": "تركيب",
-
   "rel.aggregation": "تجميع",
-
   "rel.assignment": "إسناد",
-
   "rel.realization": "تحقيق",
-
   "rel.serving": "خدمة",
-
   "rel.access": "وصول",
-
   "rel.influence": "تأثير",
-
   "rel.association": "ارتباط",
-
   "rel.triggering": "إطلاق",
-
   "rel.flow": "تدفق",
-
   "rel.specialization": "تخصيص",
-
-
-
   "attrtype.text": "نص",
-
   "attrtype.longtext": "نص طويل",
-
   "attrtype.number": "رقم",
-
   "attrtype.date": "تاريخ",
-
   "attrtype.boolean": "نعم / لا",
-
   "attrtype.enum": "قائمة خيارات",
-
   "attr.owner": "المالك",
-
   "attr.lifecycle": "دورة الحياة",
-
-
-
   "origin.archimate": "ArchiMate",
-
   "origin.togaf": "TOGAF",
-
   "origin.nora": "نورا",
-
-
-
   "status.active": "نشط",
-
   "status.retired": "متقاعد",
-
   "action.create": "أُنشئ",
-
   "action.update": "عُدّل",
-
   "action.delete": "حُذف",
-
-
-
   "state.draft": "مسودة",
-
   "state.in_review": "قيد المراجعة",
-
   "state.review_1": "المراجعة الأولى",
-
   "state.review_2": "المراجعة النهائية",
-
   "state.impact_assessment": "تقييم الأثر",
-
   "state.approved": "معتمد",
-
   "state.applied": "مطبّق",
-
   "state.rejected": "مرفوض",
-
   "state.withdrawn": "مسحوب",
-
-
-
   "source.user": "مستخدم",
-
   "source.import": "استيراد",
-
   "source.ai": "ذكاء اصطناعي",
-
   "source.questionnaire": "استبيان",
-
-
-
   "reason.role_not_allowed": "دورك لا يسمح بهذا الإجراء في هذه الخطوة.",
-
   "reason.author_only": "هذا الإجراء لكاتب مجموعة التغييرات وحده.",
-
   "reason.segregation_of_duties": "الفصل بين المهام: لا يجوز لكاتب التغيير ولا لمن اعتمد خطوة سابقة أن يعتمد هذه الخطوة.",
-
   "reason.wrong_state": "غير ممكن في الحالة الحالية.",
-
   "reason.comment_required": "التعليق مطلوب.",
-
   "reason.unknown_transition": "خطوة غير معروفة.",
-
-
-
   "dash.eyebrow": "نظرة عامة",
-
   "dash.title": "مركز القيادة",
-
   "dash.lede": "يضم المستودع {count} كائنًا. فيما يلي: ما جرت نمذجته، وما ينتظر قرارك، وحالة الأمان.",
-
   "dash.repository": "المستودع",
-
   "dash.objects": "الكائنات",
-
   "dash.objectsHint": "كائنات البنية المؤسسية في المستودع",
-
   "dash.relationships": "العلاقات",
-
   "dash.relationshipsHint": "روابط مُتحقَّق منها بين الكائنات",
-
   "dash.diagrams": "المخططات",
-
   "dash.diagramsHint": "مخططات عمل بسجل إصدارات",
-
   "dash.withoutOwner": "كائنات بلا مالك",
-
   "dash.withoutOwnerHint": "استخدم استبيانًا لسدّ هذه الفجوة",
-
   "dash.metamodel": "النموذج الوصفي",
-
   "dash.governance": "الحوكمة وسير العمل",
-
   "dash.awaitingMe": "تنتظر قراري",
-
   "dash.awaitingMeHint": "مجموعات تغييرات يمكنك اعتمادها أو تطبيقها",
-
   "dash.inReview": "قيد المراجعة",
-
   "dash.inReviewHint": "مجموعات تغييرات في مسار الاعتماد",
-
   "dash.applied": "مجموعات تغييرات مطبّقة",
-
   "dash.appliedHint": "اعتُمدت وكُتبت في المستودع",
-
   "dash.openTasks": "مهامي المفتوحة",
-
   "dash.openTasksHint": "مهام أُسندت إليك أو أنشأتها",
-
   "dash.waiting": "تنتظر قراري",
-
   "dash.nothingWaiting": "لا شيء ينتظرك.",
-
   "dash.myTasks": "مهامي",
-
   "dash.noTasks": "لا توجد مهام مفتوحة.",
-
   "dash.security": "الأمان",
-
   "dash.auditChain": "سلسلة سجل التدقيق",
-
   "dash.auditChainHint": "جرى التحقق من {n} مدخلًا",
-
   "dash.isolation": "عزل البيانات",
-
   "dash.isolationHint": "{n} جدولًا محميًا في قاعدة البيانات",
-
   "dash.mfa": "التحقق بخطوتين",
-
   "dash.mfaHint": "يحمي حسابك",
-
-
-
   "repo.title": "المستودع",
-
   "repo.lede": "كل كائنات البنية المؤسسية للجهة مع بحث وعوامل تصفية. تُرسَل تعديلات الأنواع المحكومة إلى الاعتماد.",
-
   "repo.newObject": "كائن جديد",
-
   "repo.editObject": "تعديل الكائن",
-
   "repo.searchPlaceholder": "الاسم أو الوصف",
-
   "repo.type": "النوع",
-
   "repo.status": "الحالة",
-
   "repo.name": "الاسم",
-
   "repo.nameAr": "الاسم بالعربية",
-
   "repo.description": "الوصف",
-
   "repo.attributes": "السمات",
-
   "repo.version": "الإصدار",
-
   "repo.updated": "آخر تحديث",
-
   "repo.empty": "لا توجد كائنات.",
-
   "repo.governedNotice": "هذا النوع محكوم. لن يُكتب تعديلك مباشرة، بل يُرسَل للمراجعة والاعتماد في مجموعة تغييرات.",
-
   "repo.addToChangeSet": "أضف إلى مجموعة تغييرات مسودة",
-
   "repo.addToChangeSetHint": "اختياري. اجمع عدة تغييرات واعتمدها معًا.",
-
   "repo.autoChangeSet": "أنشئ مجموعة تغييرات تلقائيًا",
-
   "repo.directChange": "طبّق مباشرة",
-
   "repo.created": "أُنشئ الكائن.",
-
   "repo.saved": "حُفظ الكائن.",
-
   "repo.deleted": "تم الحذف.",
-
   "repo.sentForApproval": "أُرسل للاعتماد في مجموعة التغييرات رقم {number}.",
-
   "repo.relationshipAdded": "أُضيفت العلاقة.",
-
   "repo.addRelationship": "أضف علاقة",
-
   "repo.relationshipHelp": "لا يمكن إنشاء إلا العلاقات التي يسمح بها النموذج الوصفي بين نوعي الكائنين.",
-
   "repo.direction": "الاتجاه",
-
   "repo.dirOut": "هذا الكائن هو المصدر",
-
   "repo.dirIn": "هذا الكائن هو الهدف",
-
   "repo.findObject": "ابحث عن الكائن الآخر",
-
   "repo.relation": "العلاقة",
-
   "repo.noRelationAllowed": "لا يسمح النموذج الوصفي بأي علاقة بين هذين النوعين.",
-
   "repo.outgoing": "العلاقات الصادرة",
-
   "repo.incoming": "العلاقات الواردة",
-
   "repo.noRelationships": "لا توجد علاقات.",
-
   "repo.thisObject": "هذا الكائن",
-
   "repo.removeRelationship": "أزل العلاقة",
-
   "repo.removeRelationshipBody": "ستُزال العلاقة من المستودع.",
-
   "repo.pendingNotice": "مجموعات تغييرات معلّقة تمس هذا الكائن:",
-
   "repo.history": "سجل الإصدارات",
-
   "repo.action": "الإجراء",
-
   "repo.changedBy": "بواسطة",
-
   "repo.deleteTitle": "حذف الكائن",
-
   "repo.deleteBody": "هل تحذف {name}؟ ستُزال علاقاته أيضًا وعددها {count}.",
-
-
-
   "mm.title": "النموذج الوصفي",
-
   "mm.lede": "ما تنمذجه المنصة وكيف تبقى سليمة: أنواع الكائنات وأنواع العلاقات والمناظير والنموذج التعريفي، وتُخزَّن لكل جهة.",
-
   "mm.standards": "متوافق مع ArchiMate وTOGAF. الأنواع والسمات تخص جهتك ويمكن توسيعها بقوالب جاهزة. يُتحقق من كل علاقة وفق هذا النموذج الوصفي قبل حفظها، بما في ذلك على لوحة المخطط.",
-
   "mm.objectTypes": "أنواع الكائنات",
-
   "mm.objectTypesHint": "الأنواع القياسية مع توسعاتك",
-
   "mm.relationshipTypes": "أنواع العلاقات",
-
   "mm.relationshipTypesHint": "المصدر والعلاقة والهدف المسموح بها",
-
   "mm.viewpoints": "المناظير",
-
   "mm.viewpointsHint": "في الفهرس",
-
   "mm.components": "مكوّنات النموذج التعريفي",
-
   "mm.componentsHint": "مجموعات من أنواع الكائنات",
-
   "mm.tabTypes": "أنواع الكائنات",
-
   "mm.tabRelationships": "أنواع العلاقات",
-
   "mm.tabViewpoints": "فهرس المناظير",
-
   "mm.tabDefinition": "النموذج التعريفي",
-
   "mm.tabTemplates": "القوالب",
-
   "mm.layer": "الطبقة",
-
   "mm.attributes": "السمات",
-
   "mm.objects": "الكائنات",
-
   "mm.origin": "المصدر",
-
   "mm.standard": "قياسي",
-
   "mm.custom": "مخصص",
-
   "mm.extension": "قالب",
-
   "mm.newType": "نوع كائن جديد",
-
   "mm.typeCreated": "أُنشئ نوع الكائن.",
-
   "mm.key": "المفتاح",
-
   "mm.keyHint": "أحرف إنجليزية صغيرة وأرقام وشرطات سفلية.",
-
   "mm.nameEn": "الاسم بالإنجليزية",
-
   "mm.nameAr": "الاسم بالعربية",
-
   "mm.addAttribute": "أضف سمة",
-
   "mm.attributeAdded": "أُضيفت السمة.",
-
   "mm.attrType": "نوع السمة",
-
   "mm.options": "الخيارات",
-
   "mm.optionsHint": "افصل بين الخيارات بفواصل.",
-
   "mm.relation": "العلاقة",
-
   "mm.relationshipType": "نوع العلاقة",
-
   "mm.source": "نوع المصدر",
-
   "mm.target": "نوع الهدف",
-
   "mm.involvesType": "يتضمن النوع",
-
   "mm.newRelationshipType": "نوع علاقة جديد",
-
   "mm.relationshipTypeCreated": "أُنشئ نوع العلاقة.",
-
   "mm.countShown": "عدد أنواع العلاقات المعروضة: {n}",
-
   "mm.viewpoint": "المنظور",
-
   "mm.vpCatalogue": "المناظير في الفهرس",
-
   "mm.vpFullyCovered": "مغطاة بالكامل",
-
   "mm.vpFullyCoveredHint": "لكل نوع في المنظور كائنات",
-
   "mm.vpGaps": "فيها فجوات",
-
   "mm.vpGapsHint": "بعض الأنواع لم تُنمذج بعد",
-
   "mm.vpOrigin": "المصدر",
-
   "mm.vpTypes": "الأنواع",
-
   "mm.vpCoverage": "التغطية",
-
   "mm.vpCovered": "مغطّى",
-
   "mm.vpMissing": "{n} أنواع بلا كائنات",
-
   "mm.populated": "مكوّنات مأهولة",
-
   "mm.populatedHint": "مكوّنات لها كائنات بالفعل",
-
   "mm.notModelled": "لم تُنمذج بعد",
-
   "mm.notModelledHint": "مكوّنات بلا أي كائن",
-
   "mm.componentCount": "{n} مكوّنًا",
-
   "mm.templatesLede": "تضيف القوالب أنواع كائنات وسمات وأنواع علاقات لهذه الجهة وحدها.",
-
   "mm.applyTemplate": "طبّق القالب",
-
   "mm.applied": "طُبّق في {date}",
-
   "mm.templateApplied": "طُبّق القالب.",
-
   "mm.templateStats": "{rels} نوع علاقة و{attrs} سمة إضافية",
-
-
-
   "diag.title": "المخططات",
-
   "diag.lede": "مخططات عمل على لوحة رسم تتحقق من صحة كل علاقة قبل إنشائها. ترتيب تلقائي وتصدير وسجل إصدارات لكل مخطط.",
-
   "diag.new": "مخطط جديد",
-
   "diag.name": "اسم المخطط",
-
   "diag.empty": "لا توجد مخططات بعد.",
-
   "diag.nodes": "الكائنات",
-
   "diag.edges": "الروابط",
-
   "diag.viewpointHint": "اختياري: المنظور الذي يتبعه المخطط.",
-
   "diag.canvas": "لوحة المخطط",
-
   "diag.palette": "إضافة كائنات إلى المخطط",
-
   "diag.addObjects": "أضف كائنات",
-
   "diag.tip": "ابحث عن كائن وأضفه. اسحب من نقطة كائن إلى آخر لإنشاء علاقة.",
-
   "diag.readOnly": "يمكنك عرض هذا المخطط دون تعديله.",
-
   "diag.pendingLegend": "الخط البرتقالي المتقطع علاقة تنتظر الاعتماد في مجموعة تغييرات.",
-
   "diag.selected": "المحدد: {n}",
-
   "diag.undrawn": "توجد {n} علاقات قائمة بين هذه الكائنات غير مرسومة.",
-
   "diag.alreadyOnCanvas": "هذا الكائن موجود في المخطط.",
-
   "diag.autoLayout": "ترتيب تلقائي",
-
   "diag.layoutDirection": "اتجاه الترتيب",
-
   "diag.topDown": "من الأعلى إلى الأسفل",
-
   "diag.leftRight": "من اليسار إلى اليمين",
-
   "diag.fit": "ملاءمة الشاشة",
-
   "diag.history": "سجل الإصدارات",
-
   "diag.version": "الإصدار {v}",
-
   "diag.unsaved": "تغييرات غير محفوظة",
-
   "diag.saved": "حُفظ المخطط بوصفه الإصدار {v}.",
-
   "diag.delete": "احذف المخطط",
-
   "diag.deleteBody": "هل تحذف المخطط {name}؟ سيُحذف سجل إصداراته أيضًا. تبقى الكائنات في المستودع.",
-
   "diag.deleted": "حُذف المخطط.",
-
   "diag.newConnection": "رابط جديد",
-
   "diag.notAllowed": "لا يسمح النموذج الوصفي بعلاقة بين هذين الكائنين، لذلك لم يُنشأ الرابط.",
-
   "diag.note": "ملاحظة",
-
   "diag.restore": "استعد",
-
   "diag.restored": "استُعيد الإصدار {v} بوصفه إصدارًا جديدًا.",
-
-
-
   "cs.title": "مجموعات التغييرات",
-
   "cs.lede": "تُعتمد التغييرات وحدة واحدة، وتسجّل كل مجموعة تغييرات مصدرها.",
-
   "cs.new": "مجموعة تغييرات جديدة",
-
   "cs.newHelp": "تجمع مجموعة التغييرات المسودة عدة تغييرات. أرسلها عندما تصبح جاهزة للمراجعة.",
-
   "cs.name": "العنوان",
-
   "cs.status": "الحالة",
-
   "cs.source": "المصدر",
-
   "cs.author": "الكاتب",
-
   "cs.items": "التغييرات",
-
   "cs.onlyMine": "مجموعاتي فقط",
-
   "cs.empty": "لا توجد مجموعات تغييرات.",
-
   "cs.workflow": "سير العمل",
-
   "cs.appliedAt": "طُبّقت في",
-
   "cs.progress": "التقدم",
-
   "cs.noItems": "لا توجد تغييرات في مجموعة التغييرات هذه بعد.",
-
   "cs.change": "التغيير",
-
   "cs.removeItem": "أزل هذا التغيير",
-
   "cs.addCreate": "كائن جديد",
-
   "cs.addUpdate": "تعديل كائن",
-
   "cs.addDelete": "حذف كائن",
-
   "cs.addRelationship": "علاقة جديدة",
-
   "cs.itemAdded": "أُضيف التغيير إلى مجموعة التغييرات.",
-
   "cs.item.create_object": "إنشاء",
-
   "cs.item.update_object": "تعديل",
-
   "cs.item.delete_object": "حذف",
-
   "cs.item.create_relationship": "إنشاء علاقة",
-
   "cs.item.delete_relationship": "حذف علاقة",
-
   "cs.itemRef": "كائن جديد (التغيير {n})",
-
   "cs.newObject": "كائن",
-
   "cs.newInThisSet": "التغيير {n}: {name} (جديد)",
-
   "cs.endKind": "استخدم",
-
   "cs.existingObject": "كائنًا قائمًا",
-
   "cs.actions": "القرار",
-
   "cs.comment": "التعليق",
-
   "cs.commentHint": "يلزم تعليق عند رفض مجموعة التغييرات أو إعادتها. تُحفظ التعليقات في السجل.",
-
   "cs.moved": "حالة مجموعة التغييرات الآن: {state}.",
-
   "cs.history": "السجل",
-
   "cs.noEvents": "لم تُسجَّل خطوات بعد.",
-
-
-
   "approvals.title": "اعتماداتي",
-
   "approvals.lede": "مجموعات التغييرات التي تنتظر قرارك، ومجموعاتك الجارية، وقراراتك الأخيرة.",
-
   "approvals.awaiting": "تنتظرني ({n})",
-
   "approvals.mine": "مجموعاتي ({n})",
-
   "approvals.recent": "الأخيرة ({n})",
-
   "approvals.emptyAwaiting": "لا شيء ينتظر قرارك.",
-
   "approvals.empty": "لا شيء للعرض.",
-
   "approvals.by": "بواسطة",
-
   "approvals.itemsCount": "{n} تغييرات",
-
   "approvals.open": "افتح",
-
   "approvals.done": "تم.",
-
-
-
   "policy.title": "سياسة الحوكمة",
-
   "policy.lede": "تحدد السياسة من يملك صلاحية الاعتماد ومتى. وتُوجَّه التعديلات المحكومة إلى مسار الاعتماد.",
-
   "policy.readOnly": "يغيّر السياسة مسؤول النظام وحده. يمكنك قراءتها هنا.",
-
   "policy.sod": "الفصل بين المهام",
-
   "policy.sodHelp": "لا يجوز أن يعتمد التغيير من اقترحه، ويحتاج الاعتماد على مرحلتين إلى شخصين مختلفين.",
-
   "policy.noSelfApproval": "لا يجوز للكاتب اعتماد مجموعات تغييراته",
-
   "policy.approverRoles": "الأدوار التي تملك صلاحية الاعتماد",
-
   "policy.workflow": "سير العمل لمجموعات التغييرات الجديدة",
-
   "policy.workflowHelp": "تحتفظ مجموعات التغييرات الجارية بسير العمل الذي بدأت به.",
-
   "policy.governedTypes": "الأنواع المحكومة",
-
   "policy.governedHelp": "لا تُكتب تعديلات هذه الأنواع مباشرة، بل تمر عبر مجموعة تغييرات وسير العمل.",
-
   "policy.allTypes": "احكم جميع الأنواع",
-
   "policy.everything": "جميع الأنواع محكومة",
-
   "policy.count": "{n} نوعًا محكومًا",
-
   "policy.updated": "حُدّثت في {date}",
-
   "policy.saved": "حُفظت السياسة.",
-
-
-
   "wf.title": "سير العمل",
-
   "wf.lede": "آلة حالات قابلة للتدقيق لمجموعات التغييرات، مع قوالب جاهزة مستمدة من دليل الحوكمة. تُسجَّل كل خطوة مع من نفّذها ومتى.",
-
   "wf.default": "الافتراضي",
-
   "wf.disabled": "معطّل",
-
   "wf.enable": "فعّل",
-
   "wf.disable": "عطّل",
-
   "wf.saved": "حُدّث سير العمل.",
-
   "wf.states": "الحالات",
-
   "wf.transitions": "الخطوات",
-
   "wf.transition": "الخطوة",
-
   "wf.from": "من",
-
   "wf.to": "إلى",
-
   "wf.roles": "الأدوار",
-
   "wf.rules": "القواعد",
-
   "wf.authorOnly": "للكاتب فقط",
-
   "wf.distinct": "مراجع مستقل",
-
   "wf.needsComment": "التعليق مطلوب",
-
   "wf.autoApply": "تطبّق التغييرات",
-
-
-
   "task.title": "المهام",
-
   "task.lede": "مهام أُسندت إليك أو أنشأتها، ومنها استبيانات جودة البيانات.",
-
   "task.new": "مهمة جديدة",
-
   "task.open": "مفتوحة",
-
   "task.done": "منجزة",
-
   "task.showAll": "اعرض مهام الجميع",
-
   "task.emptyOpen": "لا توجد مهام مفتوحة.",
-
   "task.emptyDone": "لا توجد مهام منجزة.",
-
   "task.name": "المهمة",
-
   "task.assignee": "مُسندة إلى",
-
   "task.assignedBy": "أنشأها",
-
   "task.due": "الموعد",
-
   "task.overdue": "متأخرة",
-
   "task.me": "أنا",
-
   "task.markDone": "علّم بأنها منجزة",
-
   "task.reopen": "أعد الفتح",
-
   "task.created": "أُنشئت المهمة.",
-
   "task.updated": "حُدّثت المهمة.",
-
   "task.completed": "أُنجزت المهمة.",
-
-
-
   "qn.title": "الاستبيانات",
-
   "qn.lede": "تفحص الاستبيانات جودة البيانات: يؤكد المعنيون القيم الناقصة أو يملؤونها، وتمر الإجابات بالمراجعة في مجموعة تغييرات.",
-
   "qn.new": "استبيان جديد",
-
   "qn.newHelp": "يسأل الاستبيان من يُسنَد إليه عن السمات المختارة لكل كائن من النوع المختار.",
-
   "qn.name": "العنوان",
-
   "qn.empty": "لا توجد استبيانات بعد.",
-
   "qn.progress": "التقدم",
-
   "qn.progressHint": "الكائنات التي أُجيب عنها",
-
   "qn.createdBy": "أنشأه",
-
   "qn.status.active": "نشط",
-
   "qn.status.closed": "مغلق",
-
   "qn.assignTo": "أسنده إلى",
-
   "qn.attributesToCheck": "السمات المطلوب فحصها",
-
   "qn.onlyIncomplete": "الكائنات ذات القيم الناقصة فقط",
-
   "qn.created": "أُنشئ الاستبيان وأُسندت المهمة.",
-
   "qn.quality": "اكتمال البيانات",
-
   "qn.qualityHint": "تمت تعبئة {filled} من {total} قيمة",
-
   "qn.mine": "تنتظرني",
-
   "qn.mineHint": "كائنات ما زال عليك الإجابة عنها",
-
   "qn.reviewNotice": "لا تُكتب الإجابات في المستودع مباشرة، بل تُرسَل في مجموعة تغييرات للمراجعة.",
-
   "qn.yourAnswers": "إجاباتك",
-
   "qn.missing": "قيمة ناقصة",
-
   "qn.submit": "أرسل الإجابات",
-
   "qn.answered": "أُرسلت الإجابات.",
-
   "qn.submittedSet": "أُرسل {n} تغييرات للمراجعة.",
-
   "qn.allAssignments": "جميع الكائنات",
-
   "qn.statusAnswered": "أُجيب عنه",
-
   "qn.statusPending": "معلّق",
-
-
-
   "notif.title": "الإشعارات",
-
   "notif.lede": "طلبات الاعتماد والقرارات والمهام والاستبيانات التي تخصك.",
-
   "notif.bell": "الإشعارات",
-
   "notif.bellUnread": "الإشعارات، {n} غير مقروءة",
-
   "notif.empty": "لا توجد إشعارات.",
-
   "notif.markAll": "علّم الكل بأنه مقروء",
-
   "notif.markRead": "علّم بأنه مقروء",
-
   "notif.unreadOnly": "غير المقروءة فقط",
-
   "notif.viewAll": "اعرض كل الإشعارات",
-
   "notif.new": "جديد",
-
   "notif.approval_requested.title": "طلب اعتماد",
-
   "notif.approval_requested.body": "مجموعة التغييرات رقم {number} «{title}» تنتظر مراجعتك.",
-
   "notif.change_set_approved.title": "اعتُمدت مجموعة التغييرات",
-
   "notif.change_set_approved.body": "اعتمد {actor} مجموعة التغييرات رقم {number} «{title}».",
-
   "notif.change_set_stage_approved.title": "اعتُمدت خطوة مراجعة",
-
   "notif.change_set_stage_approved.body": "اجتازت مجموعة التغييرات رقم {number} «{title}» خطوة مراجعة ({actor}).",
-
   "notif.change_set_rejected.title": "رُفضت مجموعة التغييرات",
-
   "notif.change_set_rejected.body": "رفض {actor} مجموعة التغييرات رقم {number} «{title}».",
-
   "notif.change_set_returned.title": "مطلوب تعديلات",
-
   "notif.change_set_returned.body": "أعاد {actor} إليك مجموعة التغييرات رقم {number} «{title}».",
-
   "notif.change_set_applied.title": "طُبّقت مجموعة التغييرات",
-
   "notif.change_set_applied.body": "طُبّقت مجموعة التغييرات رقم {number} «{title}» على المستودع.",
-
   "notif.task_assigned.title": "مهمة جديدة",
-
   "notif.task_assigned.body": "أسند إليك {actor} المهمة «{title}».",
-
   "notif.questionnaire_assigned.title": "استبيان جديد",
-
   "notif.questionnaire_assigned.body": "يطلب منك {actor} مراجعة {count} كائنًا: «{title}».",
-
   "notif.questionnaire_answered.title": "أُجيب عن الاستبيان",
-
   "notif.questionnaire_answered.body": "أجاب {actor} عن «{title}».",
-
-
-
   "sec.title": "أمان حسابي",
-
   "sec.lede": "طرق تسجيل دخولك وجلساتك ورموز الوصول الخاصة بك.",
-
   "sec.profile": "الملف الشخصي",
-
   "sec.name": "الاسم",
-
   "sec.jobTitle": "المسمى الوظيفي",
-
   "sec.role": "الدور",
-
   "sec.mfa": "التحقق بخطوتين",
-
   "sec.mfaHelp": "يضيف رمزًا لمرة واحدة من تطبيق مصادقة (TOTP) إلى كلمة المرور.",
-
   "sec.mfaSetup": "إعداد التحقق بخطوتين",
-
   "sec.mfaScan": "امسح هذا الرمز بتطبيق المصادقة، ثم أدخل الرمز المكوّن من 6 أرقام الذي يعرضه.",
-
   "sec.qrAlt": "رمز QR لتطبيق المصادقة",
-
   "sec.mfaManual": "أو أدخل هذا المفتاح يدويًا:",
-
   "sec.mfaCode": "رمز من 6 أرقام",
-
   "sec.mfaConfirm": "فعّل",
-
   "sec.mfaEnabled": "فُعّل التحقق بخطوتين.",
-
   "sec.mfaDisable": "أوقف التحقق بخطوتين",
-
   "sec.mfaDisabled": "أُوقف التحقق بخطوتين.",
-
   "sec.recoveryCodes": "رموز الاسترداد",
-
   "sec.recoveryHelp": "احفظ هذه الرموز في مكان آمن. يُستعمل كل رمز مرة واحدة إذا فقدت جهازك. تظهر الآن فقط.",
-
   "sec.sessions": "الجلسات النشطة",
-
   "sec.revokeOthers": "أنهِ الجلسات الأخرى",
-
   "sec.device": "المتصفح",
-
   "sec.address": "العنوان",
-
   "sec.started": "بدأت",
-
   "sec.lastSeen": "آخر نشاط",
-
   "sec.current": "هذه الجلسة",
-
   "sec.revoke": "أنهِ",
-
   "sec.sessionRevoked": "أُنهيت الجلسة.",
-
   "sec.kind.password": "كلمة المرور",
-
   "sec.kind.oidc": "OpenID Connect",
-
   "sec.kind.saml": "SAML",
-
   "sec.tokens": "رموز الواجهة البرمجية",
-
   "sec.tokensHelp": "تتيح الرموز للبرامج النصية استدعاء الواجهة البرمجية بصلاحياتك. يظهر الرمز مرة واحدة، ولا يُخزَّن منه إلا تجزئته.",
-
   "sec.newToken": "رمز جديد",
-
   "sec.tokenCreated": "انسخ الرمز الآن. لن يظهر مرة أخرى.",
-
   "sec.tokenRevoked": "أُلغي الرمز.",
-
   "sec.scope": "الوصول",
-
   "sec.scope.read": "قراءة فقط",
-
   "sec.scope.write": "قراءة وكتابة",
-
   "sec.lastUsed": "آخر استخدام",
-
   "sec.expires": "ينتهي",
-
   "sec.expiresInDays": "ينتهي بعد (أيام)",
-
   "sec.never": "لا ينتهي",
-
   "sec.revokedBadge": "ملغى",
-
   "sec.password": "كلمة المرور",
-
   "sec.currentPassword": "كلمة المرور الحالية",
-
   "sec.newPassword": "كلمة المرور الجديدة",
-
   "sec.passwordHint": "12 حرفًا على الأقل. تُنهى جلساتك الأخرى بعد التغيير.",
-
   "sec.changePassword": "غيّر كلمة المرور",
-
   "sec.passwordChanged": "تم تغيير كلمة المرور.",
-
-
-
   "users.title": "المستخدمون",
-
   "users.lede": "الحسابات والأدوار وحالة تسجيل الدخول. تحدد الأدوار ما يراه كل شخص وما يفعله.",
-
   "users.note": "أنشئ حساباً بالزر أعلاه، أو أضفه إلى قائمة مستخدمي الجهة.",
-
   "users.state": "الحالة",
-
   "users.active": "نشط",
-
   "users.disabled": "معطّل",
-
   "users.locked": "مقفل",
-
   "users.lastLogin": "آخر دخول",
-
   "users.unlock": "افتح القفل",
-
   "users.unlocked": "فُتح قفل الحساب.",
-
   "users.resetMfa": "أعد ضبط التحقق بخطوتين",
-
   "users.mfaReset": "أُعيد ضبط التحقق بخطوتين.",
-
   "users.revokeSessions": "أنهِ الجلسات",
-
   "users.disable": "عطّل",
-
   "users.enable": "فعّل",
-
   "users.updated": "حُدّث المستخدم.",
-
-
-
   "idp.title": "الهوية وتسجيل الدخول",
-
   "idp.lede": "اربط مزوّد هوية ليتمكن الناس من الدخول عبر OpenID Connect أو SAML.",
-
   "idp.noProvisioning": "لا ينشئ الدخول الموحّد حسابات أبدًا. يجب أن تطابق الهوية مستخدمًا موجودًا.",
-
   "idp.enable": "اسمح بتسجيل الدخول بهذه الطريقة",
-
   "idp.saved": "حُفظت الإعدادات.",
-
   "idp.redirectUri": "عنوان إعادة التوجيه الذي يُسجَّل لدى المزوّد",
-
   "idp.issuer": "عنوان المُصدِر",
-
   "idp.clientId": "معرّف العميل",
-
   "idp.clientSecret": "سر العميل",
-
   "idp.secretSet": "السر محفوظ. اترك الحقل فارغًا للإبقاء عليه.",
-
   "idp.scopes": "النطاقات",
-
   "idp.usernameClaim": "الادعاء الذي يحمل اسم المستخدم",
-
   "idp.usernameClaimHint": "يُطابَق مع اسم المستخدم في المنصة.",
-
   "idp.acsUrl": "عنوان خدمة استهلاك التأكيدات",
-
   "idp.metadata": "بيانات وصفية لمقدّم الخدمة",
-
   "idp.entryPoint": "عنوان الدخول الموحّد لدى المزوّد",
-
   "idp.spIssuer": "معرّف مقدّم الخدمة",
-
   "idp.spIssuerHint": "معرّف الكيان المسجَّل لدى المزوّد.",
-
   "idp.usernameAttribute": "السمة التي تحمل اسم المستخدم",
-
   "idp.usernameAttributeHint": "استخدم nameID لموضوع التأكيد.",
-
   "idp.certificate": "شهادة المزوّد أو مفتاحه العام (PEM)",
-
-
-
   "audit.title": "سجل التدقيق",
-
   "audit.lede": "يُسجَّل كل تغيير وتسجيل دخول وطلب مرفوض. لا يقرأ هذه الصفحة إلا مسؤولو النظام والمدققون، وتُسجَّل كل عملية تنزيل أيضًا.",
-
   "audit.chainStatus": "حالة السلسلة",
-
   "audit.chainOk": "السلسلة سليمة",
-
   "audit.chainBroken": "السلسلة مكسورة",
-
   "audit.verifiedUntil": "جرى التحقق حتى المدخل {seq} في {time}. يضم السجل {n} مدخلًا.",
-
   "audit.brokenAt": "عُثر على مشكلة عند المدخل {seq}: {reason}.",
-
   "audit.reason.content_modified": "عُدّل أحد المداخل",
-
   "audit.reason.chain_broken": "الارتباط بالمدخل السابق لا يطابق",
-
   "audit.reason.sequence_gap": "أحد المداخل مفقود",
-
   "audit.reason.checkpoint_mismatch": "لم تعد نقطة تحقق موقّعة تطابق السجل",
-
   "audit.lastCheckpoint": "آخر نقطة تحقق: المدخل {seq}، وُقّعت في {time}.",
-
   "audit.noCheckpoint": "لم تُوقَّع أي نقطة تحقق بعد.",
-
   "audit.checkpointHelp": "يحمل كل مدخل تجزئة المدخل الذي قبله. وتختم نقطة التحقق الموقّعة السلسلة حتى مدخل معين. احتفظ بنقاط التحقق خارج النظام: فهي تكشف المداخل المحذوفة أو المعدّلة حتى لو عبث أحدهم بقاعدة البيانات.",
-
   "audit.verifyNow": "تحقّق الآن",
-
   "audit.takeCheckpoint": "خذ نقطة تحقق",
-
   "audit.checkpointCreated": "وُقّعت نقطة تحقق عند المدخل {n}.",
-
   "audit.downloadCheckpoints": "نزّل نقاط التحقق",
-
   "audit.publicKey": "المفتاح العام",
-
   "audit.filters": "عوامل التصفية",
-
   "audit.from": "من",
-
   "audit.to": "إلى",
-
   "audit.actor": "الشخص",
-
   "audit.action": "الإجراء",
-
   "audit.result": "النتيجة",
-
   "audit.result.success": "تم",
-
   "audit.result.failure": "فشل",
-
   "audit.result.denied": "رُفض",
-
   "audit.searchHint": "يطابق الإجراء ونوع العنصر والملخص.",
-
   "audit.apply": "طبّق عوامل التصفية",
-
   "audit.clear": "امسح عوامل التصفية",
-
   "audit.csvHelp": "يضم ملف CSV كل مدخل يطابق عوامل التصفية بحد أقصى 100,000 مدخل. وتُسجَّل عملية التنزيل نفسها في السجل.",
-
   "audit.time": "الوقت",
-
   "audit.entity": "العنصر",
-
   "audit.details": "التفاصيل",
-
   "audit.entry": "المدخل",
-
   "audit.address": "العنوان",
-
   "audit.prevHash": "التجزئة السابقة",
-
   "audit.hash": "التجزئة",
-
-
-
   "backup.title": "النسخ الاحتياطي",
-
   "backup.lede": "النسخ الاحتياطية مشفّرة بمعيار AES-256 وموقّعة. ويثبت اختبار الاستعادة أن النسخة يمكن استعادتها فعلًا.",
-
   "backup.keyNotice": "احتفظ بمفتاح النسخ الاحتياطي ومفتاح التوقيع خارج هذا الخادم. لا تُقرأ النسخة دون المفتاح.",
-
   "backup.create": "أنشئ نسخة احتياطية",
-
   "backup.created": "أُنشئت النسخة الاحتياطية.",
-
   "backup.empty": "لا توجد نسخ احتياطية بعد.",
-
   "backup.file": "الملف",
-
   "backup.size": "الحجم",
-
   "backup.restoreTest": "اختبار الاستعادة",
-
   "backup.notTested": "لم تُختبر",
-
   "backup.runTest": "شغّل اختبار الاستعادة",
-
   "backup.testPassed": "نجح اختبار الاستعادة",
-
   "backup.testFailed": "فشل اختبار الاستعادة",
-
   "backup.report": "تقرير اختبار الاستعادة",
-
   "backup.ok": "نجحت",
-
   "backup.fail": "فشلت",
-
   "backup.step.file_checksum": "المجموع الاختباري للملف",
-
   "backup.step.ciphertext_checksum": "المجموع الاختباري للبيانات المشفّرة",
-
   "backup.step.signature": "التوقيع",
-
   "backup.step.decrypt": "فك التشفير",
-
   "backup.step.organization_matches": "مطابقة الجهة",
-
   "backup.step.table_checksums": "المجاميع الاختبارية للجداول",
-
   "backup.step.row_counts": "الاستعادة إلى قاعدة بيانات تجريبية",
-
   "backup.step.audit_chain": "سلسلة التدقيق بعد الاستعادة",
-
   "backup.step.parse_envelope": "صيغة الملف",
-
   "backup.step.load_into_scratch_database": "التحميل في قاعدة بيانات تجريبية",
-
   "backup.reportSummary": "استُعيد {rows} صفًا خلال {ms} مللي ثانية.",
-
-
-
   "iso.title": "عزل البيانات",
-
   "iso.lede": "تفصل سياسات أمان الصفوف في قاعدة البيانات بيانات كل جهة عن غيرها. وتسري على كل جدول، فلا يعتمد العزل على منطق التطبيق.",
-
   "iso.run": "شغّل فحص العزل",
-
   "iso.tables": "الجداول المحمية",
-
   "iso.tablesHint": "الجداول التي فيها عمود الجهة",
-
   "iso.rls": "أمان الصفوف",
-
   "iso.rlsHint": "مفعّل مع سياسة على كل جدول",
-
   "iso.enforced": "مفروض",
-
   "iso.notEnforced": "غير مفروض",
-
   "iso.role": "دور قاعدة البيانات للتطبيق",
-
   "iso.roleHint": "لا يستطيع تجاوز السياسات",
-
   "iso.restricted": "مقيّد",
-
   "iso.privileged": "ذو امتيازات",
-
   "iso.audit": "جدول التدقيق",
-
   "iso.auditHint": "لا يستطيع التطبيق إلا إضافة الصفوف",
-
   "iso.appendOnly": "للإضافة فقط",
-
   "iso.modifiable": "قابل للتعديل",
-
   "iso.checkResult": "نتيجة الفحص",
-
   "iso.allPassed": "نجحت كل الفحوص",
-
   "iso.failed": "فشل أحد الفحوص",
-
   "iso.check.foreign_context_reads_nothing": "بهوية جهة أخرى لا يظهر أي صف",
-
   "iso.check.own_context_reads_own_rows": "ترى الجهة بياناتها",
-
   "iso.check.cannot_write_rows_of_another_organization": "يُرفض كتابة صف لجهة أخرى",
-
   "iso.check.cannot_move_rows_to_another_organization": "يُرفض نقل صف إلى جهة أخرى",
-
   "iso.check.audit_log_cannot_be_updated": "لا يمكن تعديل مداخل التدقيق",
-
   "iso.check.audit_log_cannot_be_deleted": "لا يمكن حذف مداخل التدقيق",
-
   "iso.check.audit_log_cannot_be_truncated": "لا يمكن تفريغ جدول التدقيق",
-
   "iso.tableList": "الجداول والسياسات",
-
   "iso.table": "الجدول",
-
   "iso.rlsEnabled": "أمان الصفوف",
-
   "iso.policies": "السياسات",
-
-
-
   "err.unknown": "حدث خطأ ما. أعد المحاولة.",
-
   "err.network_error": "تعذّر الوصول إلى الخادم. تحقق من الاتصال وأعد المحاولة.",
-
   "err.api_unreachable": "الخدمة غير متاحة الآن.",
-
   "err.internal_error": "حدث خطأ غير متوقع.",
-
   "err.not_found": "غير موجود.",
-
   "err.http_error": "تعذّرت معالجة الطلب.",
-
   "err.invalid_json": "الطلب غير صالح.",
-
   "err.payload_too_large": "الطلب كبير جدًا.",
-
   "err.rate_limited": "طلبات كثيرة جدًا. انتظر قليلًا ثم أعد المحاولة.",
-
   "err.unauthenticated": "سجّل الدخول من فضلك.",
-
   "err.unauthorized": "سجّل الدخول من فضلك.",
-
   "err.invalid_session": "انتهت جلستك. سجّل الدخول مرة أخرى.",
-
   "err.mfa_required": "أكمل التحقق بخطوتين أولًا.",
-
   "err.invalid_credentials": "اسم المستخدم أو كلمة المرور غير صحيحة.",
-
   "err.invalid_credentials_format": "أدخل اسم المستخدم وكلمة المرور.",
-
   "err.account_locked": "قُفل الحساب بعد محاولات فاشلة متكررة. أعد المحاولة لاحقًا أو اطلب المساعدة من مسؤول النظام.",
-
   "err.account_disabled": "هذا الحساب معطّل.",
-
   "err.invalid_mfa_code": "رمز التحقق غير صحيح.",
-
   "err.mfa_already_enabled": "التحقق بخطوتين مفعّل بالفعل.",
-
   "err.mfa_not_enabled": "التحقق بخطوتين غير مفعّل.",
-
   "err.mfa_setup_required": "ابدأ الإعداد أولًا.",
-
   "err.wrong_password": "كلمة المرور غير صحيحة.",
-
   "err.password_too_short": "يجب ألا تقل كلمة المرور الجديدة عن {min} حرفًا.",
-
   "err.invalid_locale": "لغة غير معروفة.",
-
   "err.permission_denied": "ليست لديك صلاحية لهذا الإجراء.",
-
   "err.forbidden": "ليست لديك صلاحية لهذا الإجراء.",
-
   "err.token_read_only": "هذا الرمز للقراءة فقط.",
-
   "err.invalid_token_name": "أدخل اسمًا للرمز.",
-
   "err.invalid_token_expiry": "يجب أن تكون مدة الانتهاء بين يوم و365 يومًا.",
-
   "err.token_not_found": "الرمز غير موجود.",
-
   "err.session_not_found": "الجلسة غير موجودة.",
-
   "err.user_not_found": "المستخدم غير موجود.",
-
   "err.invalid_role": "دور غير معروف.",
-
   "err.invalid_status": "حالة غير صالحة.",
-
   "err.cannot_change_own_account": "لا يمكنك تغيير دورك أو تعطيل حسابك.",
-
   "err.idempotency_key_reused": "استُخدم مفتاح إعادة المحاولة هذا لطلب مختلف.",
-
   "err.invalid_idempotency_key": "مفتاح إعادة المحاولة غير صالح.",
-
   "err.request_in_progress": "ما زال الطلب نفسه قيد المعالجة.",
-
   "err.unknown_provider": "طريقة دخول غير معروفة.",
-
   "err.sso_not_enabled": "طريقة الدخول هذه غير مفعّلة.",
-
   "err.sso_user_not_found": "لا يوجد حساب يطابق هذه الهوية. الدخول الموحّد لا ينشئ حسابات.",
-
   "err.sso_invalid_assertion": "استجابة مزوّد الهوية غير صالحة.",
-
   "err.sso_invalid_id_token": "رمز الهوية غير صالح.",
-
   "err.sso_invalid_nonce": "استجابة الدخول لا تطابق الطلب.",
-
   "err.invalid_sso_state": "انتهت صلاحية طلب الدخول. ابدأ من جديد.",
-
   "err.sso_token_exchange_failed": "رفض مزوّد الهوية تسجيل الدخول.",
-
   "err.sso_missing_id_token": "لم يُرجع مزوّد الهوية هوية.",
-
   "err.sso_no_identity": "لم يُرجع مزوّد الهوية اسم مستخدم.",
-
   "err.sso_discovery_failed": "تعذّر الوصول إلى مزوّد الهوية.",
-
   "err.sso_issuer_mismatch": "أبلغ مزوّد الهوية عن مُصدِر مختلف.",
-
   "err.invalid_sso_response": "استجابة تسجيل الدخول غير صالحة.",
-
   "err.invalid_url": "العنوان غير صالح.",
-
   "err.url_must_be_https": "يجب أن يستخدم العنوان بروتوكول https.",
-
   "err.missing_field": "حقل مطلوب ناقص.",
-
   "err.organization_not_found": "الجهة غير موجودة.",
-
   "err.object_not_found": "الكائن غير موجود.",
-
   "err.relationship_not_found": "العلاقة غير موجودة.",
-
   "err.name_required": "أدخل اسمًا.",
-
   "err.title_required": "أدخل عنوانًا.",
-
   "err.missing_names": "أدخل الاسم بالإنجليزية والعربية.",
-
   "err.unknown_object_type": "نوع كائن غير معروف.",
-
   "err.unknown_attribute": "سمة غير معروفة.",
-
   "err.invalid_attributes": "بعض قيم السمات غير صالحة.",
-
   "err.invalid_status_value": "حالة غير صالحة.",
-
   "err.nothing_to_change": "لا يوجد ما يُغيَّر.",
-
   "err.version_conflict": "عدّل شخص آخر الكائن في الأثناء. أعد التحميل وحاول مرة أخرى.",
-
   "err.invalid_relationship_ends": "اختر كائني العلاقة كليهما.",
-
   "err.relationship_not_allowed": "لا يسمح النموذج الوصفي بهذه العلاقة بين هذين النوعين.",
-
   "err.relationship_self_relationship": "لا يمكن ربط الكائن بنفسه.",
-
   "err.relationship_duplicate": "هذه العلاقة موجودة بالفعل.",
-
   "err.relationship_unknown_relation": "علاقة غير معروفة.",
-
   "err.relationship_unknown_source_type": "نوع مصدر غير معروف.",
-
   "err.relationship_unknown_target_type": "نوع هدف غير معروف.",
-
   "err.unknown_relation": "علاقة غير معروفة.",
-
   "err.unknown_type": "نوع غير معروف.",
-
   "err.type_not_found": "النوع غير موجود.",
-
   "err.type_key_exists": "يوجد نوع بهذا المفتاح.",
-
   "err.attribute_exists": "توجد سمة بهذا المفتاح.",
-
   "err.invalid_key": "يجب أن يضم المفتاح أحرفًا إنجليزية صغيرة وأرقامًا وشرطات سفلية فقط، وأن يبدأ بحرف.",
-
   "err.invalid_layer": "طبقة غير معروفة.",
-
   "err.invalid_attribute_type": "نوع سمة غير معروف.",
-
   "err.enum_needs_options": "تحتاج قائمة الخيارات إلى خيار واحد على الأقل.",
-
   "err.relationship_type_exists": "نوع العلاقة هذا موجود بالفعل.",
-
   "err.template_not_found": "القالب غير موجود.",
-
   "err.template_already_applied": "طُبّق هذا القالب من قبل.",
-
   "err.change_set_not_found": "مجموعة التغييرات غير موجودة.",
-
   "err.change_set_not_draft": "لا تُعدَّل إلا مجموعة التغييرات المسودة.",
-
   "err.not_change_set_author": "لا يعدّل مجموعة التغييرات هذه إلا كاتبها.",
-
   "err.empty_change_set": "أضف تغييرًا واحدًا على الأقل قبل الإرسال.",
-
   "err.item_not_found": "التغيير غير موجود.",
-
   "err.item_has_dependents": "يشير إليه تغيير آخر في هذه المجموعة. أزل ذلك التغيير أولًا.",
-
   "err.invalid_item_reference": "الإشارة إلى تغيير آخر غير صالحة.",
-
   "err.too_many_items": "لا تضم مجموعة التغييرات أكثر من {max} تغييرًا.",
-
   "err.invalid_source": "مصدر غير معروف.",
-
   "err.unknown_operation": "نوع تغيير غير معروف.",
-
   "err.apply_failed": "تعذّر تطبيق التغيير {seq} ({reason}). لم يتغير شيء.",
-
   "err.invalid_governed_types": "الأنواع المحكومة غير صالحة.",
-
   "err.invalid_approver_roles": "اختر دورًا واحدًا على الأقل يملك صلاحية المراجعة.",
-
   "err.invalid_workflow": "سير العمل غير متاح.",
-
   "err.workflow_not_found": "سير العمل غير موجود.",
-
   "err.workflow_is_default": "لا يمكن تعطيل سير العمل الافتراضي.",
-
   "err.role_not_allowed": "دورك لا يسمح بهذا الإجراء في هذه الخطوة.",
-
   "err.author_only": "هذا الإجراء للكاتب وحده.",
-
   "err.segregation_of_duties": "الفصل بين المهام: لا يجوز لكاتب التغيير ولا لمن اعتمد خطوة سابقة أن يعتمد هذه الخطوة.",
-
   "err.wrong_state": "هذا غير ممكن في الحالة الحالية لمجموعة التغييرات.",
-
   "err.comment_required": "أدخل تعليقًا.",
-
   "err.unknown_transition": "خطوة غير معروفة.",
-
   "err.diagram_not_found": "المخطط غير موجود.",
-
   "err.diagram_too_large": "لا يضم المخطط أكثر من {max} عنصرًا.",
-
   "err.diagram_version_conflict": "حفظ شخص آخر المخطط في الأثناء. أعد تحميله أولًا.",
-
   "err.version_not_found": "الإصدار غير موجود.",
-
   "err.invalid_position": "موضع غير صالح على اللوحة.",
-
   "err.unknown_viewpoint": "منظور غير معروف.",
-
   "err.task_not_found": "المهمة غير موجودة.",
-
   "err.invalid_assignee": "اختر شخصًا صالحًا.",
-
   "err.invalid_due_date": "الموعد غير صالح.",
-
   "err.questionnaire_not_found": "الاستبيان غير موجود.",
-
   "err.questionnaire_closed": "هذا الاستبيان مغلق.",
-
   "err.attributes_required": "اختر سمة واحدة على الأقل.",
-
   "err.nothing_to_review": "لا يحتاج أي كائن إلى هذا الفحص.",
-
   "err.assignment_not_found": "السؤال غير موجود.",
-
   "err.invalid_assignment": "الإجابة لا تطابق سؤالًا.",
-
   "err.not_assignee": "لا يجيب إلا الشخص المُسنَد إليه.",
-
   "err.already_answered": "أُجيب عن هذا السؤال من قبل.",
-
   "err.no_answers": "لا توجد إجابات للإرسال.",
-
   "err.notification_not_found": "الإشعار غير موجود.",
-
   "err.backup_not_found": "النسخة الاحتياطية غير موجودة.",
-
   "err.backup_file_missing": "ملف النسخة الاحتياطية مفقود من الخادم.",
-
-
-
   "nav.sec.departments": "الإدارات والطلبات",
-
   "nav.departments": "الإدارات",
-
   "nav.requests": "طلبات المشاريع",
-
   "dept.title": "الإدارات",
-
   "dept.lede": "هيكل الجهة وميزانية كل إدارة وما تقدمه من طلبات مشاريع.",
-
   "dept.new": "إدارة جديدة",
-
   "dept.edit": "تعديل الإدارة",
-
   "dept.nameAr": "الاسم بالعربية",
-
   "dept.nameEn": "الاسم بالإنجليزية",
-
   "dept.parent": "الإدارة الأعلى",
-
   "dept.noParent": "لا يوجد (المستوى الأعلى)",
-
   "dept.manager": "مدير الإدارة",
-
   "dept.advisor": "المستشار الأساسي",
-
   "dept.none": "غير معيّن",
-
   "dept.budget": "الميزانية السنوية",
-
   "dept.remaining": "المتبقي",
-
   "dept.name": "الإدارة",
-
   "dept.profileMissing": "لا يوجد ملف بعد",
-
   "dept.profileReady": "الملف جاهز",
-
   "dept.openConsults": "استشارات مفتوحة",
-
   "dept.empty": "لا توجد إدارات للعرض.",
-
   "dept.created": "أُنشئت الإدارة.",
-
   "dept.saved": "حُفظت الإدارة.",
-
   "dept.deleted": "حُذفت الإدارة.",
-
   "dept.confirmDelete": "حذف هذه الإدارة؟ لا يمكن التراجع عن ذلك.",
-
   "dept.structure": "الهيكل",
-
   "dept.profile": "ملف الإدارة",
-
   "dept.profileLede": "صف الإدارة بأسلوبك، ويستخرج النموذج اللغوي الحقول أدناه لتراجعها وتحفظها.",
-
   "dept.profileText": "وصف الإدارة",
-
   "dept.analyze": "استخراج الحقول بالنموذج اللغوي",
-
   "dept.analyzing": "جارٍ التحليل…",
-
   "dept.scope": "مجال العمل والمهام المطلوبة",
-
   "dept.profileForAi": "الحقول الثلاثة إلزامية. يقرؤها النموذج اللغوي ليقرر في كل طلب مشروع للإدارة.",
-
   "dept.directions": "اتجاهات العمل",
-
   "dept.characteristics": "الخصائص والضوابط",
-
   "dept.saveProfile": "حفظ الملف",
-
   "dept.profileSaved": "حُفظ الملف.",
-
   "dept.profileDraft": "استُخرجت الحقول من نصك. راجعها ثم احفظ.",
-
   "dept.aiOff": "النموذج اللغوي غير مربوط. عبّئ الحقول يدوياً.",
-
   "dept.profileNeeded": "أضف ملف الإدارة أولاً، فالطلبات تُراجع بالمقارنة معه.",
-
   "dept.requests": "طلبات هذه الإدارة",
-
   "dept.newRequest": "طلب مشروع جديد",
-
   "req.title": "طلبات المشاريع",
-
   "req.lede": "يُفحص كل طلب بالمقارنة مع ميزانية إدارته وملفها، ويمكن إحالة الطلب المرفوض إلى المستشار.",
-
   "req.tab.mine": "طلباتي",
-
   "req.tab.consults": "الاستشارات",
-
   "req.tab.all": "كل الطلبات",
-
   "req.empty": "لا توجد طلبات.",
-
   "req.consultsEmpty": "لا توجد استشارات بانتظارك.",
-
   "req.number": "الطلب",
-
   "req.name": "عنوان المشروع",
-
   "req.description": "الوصف",
-
   "req.descHint": "اكتب ما هو المشروع ولماذا تحتاجه الإدارة. نص فقط.",
-
   "req.amount": "المبلغ",
-
   "req.submit": "تقديم الطلب",
-
   "req.submitting": "جارٍ الفحص…",
-
   "req.department": "الإدارة",
-
   "req.requester": "مقدّم الطلب",
-
   "req.status": "الحالة",
-
   "req.date": "التاريخ",
-
   "req.status.approved": "مقبول",
-
   "req.status.rejected": "مرفوض",
-
   "req.status.consult": "لدى المستشار",
-
   "req.status.clarification": "مطلوب توضيح",
-
   "req.status.final_rejected": "مرفوض نهائياً",
-
   "req.decidedBy.budget": "قرار فحص الميزانية",
-
   "req.decidedBy.ai": "قرار النموذج اللغوي",
-
   "req.decidedBy.advisor": "قرار المستشار",
-
   "req.reason": "السبب",
-
   "req.aiReason": "السبب الذي ذكره النموذج اللغوي",
-
   "req.reason.over_budget": "في سنة {year} يحتاج الطلب إلى {amount}، ولم يتبقَّ من ميزانية تلك السنة إلا {remaining}.",
-
   "req.reason.ai_unavailable": "الفحص الآلي لم يكن متاحاً. إن كان للإدارة مستشار فالطلب لديه، وإلا فقدّمه مرة أخرى لاحقاً.",
-
   "req.consult": "طلب استشارة من المستشار",
-
   "req.consultNote": "لماذا ينبغي أن يعيد المستشار النظر؟",
-
   "req.consultSent": "أُحيل الطلب إلى المستشار.",
-
   "req.advise": "قرار المستشار",
-
   "req.approve": "قبول",
-
   "req.clarify": "طلب توضيح",
-
   "req.rejectFinal": "رفض",
-
   "req.note": "ملاحظة",
-
   "req.advised": "حُفظ القرار.",
-
   "req.clarifyTitle": "الرد على المستشار",
-
   "req.clarifyNote": "توضيحك",
-
   "req.newAmount": "المبلغ (غيّره عند الحاجة فقط)",
-
   "req.send": "إرسال",
-
   "req.clarified": "أُرسل التوضيح إلى المستشار.",
-
   "req.finalNote": "هذا القرار نهائي. لإعادة المحاولة قدّم طلباً جديداً.",
-
   "req.previous": "يتبع الطلب",
-
   "req.timeline": "السجل",
-
   "req.approvedMsg": "قُبل الطلب.",
-
   "req.rejectedMsg": "رُفض الطلب. يمكنك طلب استشارة من المستشار.",
-
   "req.forwardedMsg": "الفحص الآلي غير متاح، فأُحيل الطلب إلى المستشار.",
-
   "req.event.submitted": "قُدّم الطلب",
-
   "req.event.auto_approved": "قُبل آلياً",
-
   "req.event.auto_rejected": "رُفض آلياً",
-
   "req.event.forwarded_to_advisor": "أُحيل إلى المستشار لأن الفحص الآلي غير متاح",
-
   "req.event.consult_requested": "طُلبت استشارة",
-
   "req.event.advisor_approve": "قبله المستشار",
-
   "req.event.advisor_clarify": "طلب المستشار توضيحاً",
-
   "req.event.advisor_reject": "رفضه المستشار",
-
   "req.event.clarified": "أُرسل التوضيح",
-
   "notif.consult_requested.title": "طلب استشارة",
-
   "notif.consult_requested.body": "أرسل {actor} الطلب \"{title}\" لتراجعه.",
-
   "notif.consult_approved.title": "قُبل الطلب",
-
   "notif.consult_approved.body": "قبل المستشار {actor} الطلب \"{title}\".",
-
   "notif.consult_returned.title": "مطلوب توضيح",
-
   "notif.consult_returned.body": "طلب المستشار {actor} توضيحاً بشأن \"{title}\".",
-
   "notif.consult_rejected.title": "رُفض الطلب",
-
   "notif.consult_rejected.body": "رفض المستشار {actor} الطلب \"{title}\". هذا القرار نهائي.",
-
   "err.department_not_found": "لم يُعثر على الإدارة.",
-
   "err.request_not_found": "لم يُعثر على الطلب.",
-
   "err.invalid_manager": "يجب أن يكون المدير مساهماً نشطاً.",
-
   "err.invalid_advisor": "يجب أن يكون المستشار مهندس بنية مؤسسية نشطاً.",
-
   "err.invalid_parent": "الإدارة الأعلى غير موجودة.",
-
   "err.department_cycle": "لا يمكن وضع الإدارة تحت نفسها أو تحت إحدى إداراتها الفرعية.",
-
   "err.department_in_use": "للإدارة إدارات فرعية أو طلبات، فلا يمكن حذفها.",
-
   "err.invalid_amount": "أدخل مبلغاً صحيحاً.",
-
   "err.description_required": "صف المشروع بعشرة أحرف على الأقل.",
-
   "err.invalid_previous_request": "لا يمكن ربط الطلب السابق.",
-
   "err.profile_required": "أضف ملف الإدارة قبل تقديم طلب.",
-
   "err.no_advisor": "ليس لهذه الإدارة مستشار.",
-
   "err.invalid_decision": "اختر القبول أو طلب التوضيح أو الرفض.",
-
   "err.note_required": "اكتب ملاحظة قصيرة.",
-
   "err.over_budget": "في سنة {year} المبلغ {amount} أعلى من الميزانية المتبقية ({remaining}).",
-
   "err.text_too_short": "اكتب وصفاً أطول (20 حرفاً على الأقل).",
-
   "err.ai_unavailable": "النموذج اللغوي غير مربوط.",
-
   "err.ai_failed": "لم يرد النموذج اللغوي. حاول مرة أخرى أو عبّئ الحقول يدوياً.",
-
   "err.scope_required": "اكتب مجال عمل الإدارة.",
-
-
-
   "assist.title": "المساعد",
-
   "assist.open": "اسأل عن المنصة",
-
-  "assist.empty": "اسألني عن أطلس: ما هو وكيف تستخدمه.",
-
+  "assist.empty": "اسألني عن بُنيان: ما هو وكيف تستخدمه.",
   "assist.s1": "ما هذا التطبيق؟",
-
   "assist.s2": "كيف أقدّم طلباً جديداً؟",
-
   "assist.s3": "ماذا يستطيع دوري أن يفعل؟",
-
   "assist.placeholder": "اكتب سؤالك",
-
   "assist.send": "إرسال",
-
   "assist.thinking": "جارٍ التفكير…",
-
   "assist.limit": "الإجابات محدودة بثمانين كلمة.",
-
   "err.question_required": "اكتب سؤالاً أولاً.",
-
-
-
   "role.department_manager": "مدير إدارة",
-
   "dept.fieldRequired": "إلزامي: يقرؤه النموذج اللغوي.",
-
   "users.new": "مستخدم جديد",
-
   "users.created": "أُنشئ المستخدم.",
-
   "users.fullName": "الاسم الكامل",
-
   "users.passwordHint": "اثنا عشر حرفاً على الأقل. سلّمها للشخص بشكل خاص، ويستطيع تغييرها من صفحة أمان حسابي.",
-
   "users.usernameHint": "أحرف إنجليزية صغيرة وأرقام ونقاط وشرطات (من 3 إلى 60 حرفاً).",
-
   "err.invalid_username": "يجب أن يكون اسم المستخدم من 3 إلى 60 حرفاً: أحرف إنجليزية صغيرة وأرقام ونقاط وشرطات.",
-
   "err.username_taken": "اسم المستخدم مستخدم من قبل.",
-
   "err.directions_required": "اكتب اتجاهات عمل الإدارة.",
-
   "err.characteristics_required": "اكتب خصائص الإدارة وضوابطها.",
-
-
-
   "dept.secondaryAdvisor": "المستشار الاحتياطي",
-
   "dept.advisorNote": "ملاحظة: عيّن مستشاراً احتياطياً أيضاً، حتى لا تتعطل الاستشارة إذا كان المستشار الأساسي في إجازة. ويستطيع أي منهما اتخاذ القرار.",
-
   "err.same_advisor": "يجب أن يكون المستشاران الأساسي والاحتياطي شخصين مختلفين.",
-
-
-
   "common.maxChars": "الحد الأقصى {n} حرف لكل خانة، وما زاد عليه لا يُقبل.",
-
-
-
   "nav.budget": "الميزانية والمصروفات",
-
   "nav.licenses": "التراخيص والمفاتيح",
-
   "budget.title": "الميزانية والمصروفات",
-
   "budget.lede": "السنة المالية من 1 يناير إلى 31 ديسمبر. تابع الميزانية والمبالغ التي حجزتها المشاريع المقبولة والصرف الفعلي.",
-
   "budget.year": "السنة المالية",
-
   "budget.committed": "المحجوز",
-
   "budget.committedHint": "محجوز للمشاريع المقبولة",
-
   "budget.spent": "المصروف",
-
   "budget.projects": "المشاريع",
-
   "budget.running": "قيد التنفيذ",
-
   "budget.utilization": "الاستهلاك",
-
   "budget.totals": "كل الإدارات",
-
   "budget.timeline": "المصروفات بحسب الشهر",
-
   "budget.month": "الشهر",
-
   "budget.payments": "الدفعات",
-
   "budget.cumulative": "المجموع التراكمي",
-
   "budget.empty": "لا مصروفات مسجلة في هذه السنة.",
-
   "budget.byYear": "الميزانية بحسب السنة",
-
   "budget.annualHint": "الميزانية السنوية تتكرر كل سنة. حدد مبلغاً مختلفاً لسنة بعينها عند الحاجة.",
-
   "budget.custom": "محددة لهذه السنة",
-
   "budget.setYear": "تحديد المبلغ",
-
   "budget.clearYear": "العودة إلى الميزانية السنوية",
-
   "budget.yearSaved": "حُفظت ميزانية السنة.",
-
   "budget.open": "الميزانية والمصروفات",
-
   "budget.fiscalYear": "السنة المالية {year}",
-
   "req.years": "مدة المشروع (بالسنوات)",
-
   "req.startYear": "سنة البدء",
-
   "req.yearsHint": "المبلغ هو التكلفة الإجمالية، ويُدفع على أقساط متساوية موزعة على السنوات المالية للمشروع.",
-
   "req.schedule.many": "{amount} في السنة، من {from} إلى {to}",
-
   "req.schedule.one": "{amount} في سنة {from}",
-
   "req.schedule": "جدول الدفعات",
-
   "req.planned": "المخطط",
-
   "req.left": "المتبقي",
-
   "req.execution": "التنفيذ",
-
   "req.exec.not_started": "لم يبدأ",
-
   "req.exec.in_progress": "قيد التنفيذ",
-
   "req.exec.completed": "مكتمل",
-
   "req.exec.cancelled": "ملغى",
-
   "req.exec.complete": "إنهاء المشروع",
-
   "req.exec.cancel": "إلغاء المشروع",
-
   "req.exec.help": "إنهاء المشروع أو إلغاؤه يحرر الجزء غير المصروف من الميزانية.",
-
   "req.exec.done": "حُدّثت حالة المشروع.",
-
   "req.expenses": "دفعات المشروع",
-
   "req.expense.new": "تسجيل دفعة",
-
   "req.expense.date": "تاريخ الدفعة",
-
   "req.expense.note": "ملاحظة (الفاتورة أو المورّد)",
-
   "req.expense.saved": "سُجّلت الدفعة.",
-
   "req.expense.removed": "حُذفت الدفعة.",
-
   "req.expense.empty": "لا توجد دفعات بعد.",
-
   "lic.title": "التراخيص والمفاتيح",
-
   "lic.lede": "تابع التراخيص والاشتراكات والمفاتيح التسلسلية للخوادم والتطبيقات وقواعد البيانات: متى تنتهي ومتى يحين الدفع ومتى تُجدَّد.",
-
   "lic.new": "ترخيص جديد",
-
   "lic.edit": "تعديل الترخيص",
-
   "lic.name": "الاسم",
-
   "lic.vendor": "المورّد",
-
   "lic.kind": "النوع",
-
   "lic.kind.license": "ترخيص",
-
   "lic.kind.subscription": "اشتراك",
-
   "lic.kind.support": "عقد دعم",
-
   "lic.kind.certificate": "شهادة",
-
   "lic.kind.domain": "نطاق",
-
   "lic.asset": "يخص",
-
   "lic.asset.server": "خادم",
-
   "lic.asset.application": "تطبيق",
-
   "lic.asset.database": "قاعدة بيانات",
-
   "lic.asset.other": "أخرى",
-
   "lic.department": "الإدارة المالكة",
-
   "lic.orgWide": "الجهة كاملة",
-
   "lic.key": "المفتاح التسلسلي",
-
   "lic.keyHint": "يُخزَّن مشفراً. لا يراه إلا من يدير هذا الترخيص، ويُسجَّل كل اطلاع عليه.",
-
   "lic.keyKeep": "اتركه فارغاً للإبقاء على المفتاح الحالي.",
-
   "lic.keyShow": "إظهار المفتاح",
-
   "lic.keyHide": "إخفاء المفتاح",
-
   "lic.keyNone": "بلا مفتاح",
-
   "lic.seats": "عدد المقاعد أو الوحدات",
-
   "lic.cost": "التكلفة لكل دفعة",
-
   "lic.cycle": "الدفع",
-
   "lic.cycle.one_time": "مرة واحدة",
-
   "lic.cycle.monthly": "شهري",
-
   "lic.cycle.quarterly": "كل 3 أشهر",
-
   "lic.cycle.yearly": "سنوي",
-
   "lic.start": "تاريخ البدء",
-
   "lic.expiry": "تاريخ الانتهاء",
-
   "lic.nextPayment": "الدفعة القادمة",
-
   "lic.autoRenew": "يتجدد تلقائياً",
-
   "lic.notes": "ملاحظات",
-
   "lic.status.ok": "ساري",
-
   "lic.status.warning": "خلال 90 يوماً",
-
   "lic.status.critical": "خلال 30 يوماً",
-
   "lic.status.expired": "منتهٍ",
-
   "lic.status.none": "بلا تاريخ انتهاء",
-
   "lic.daysLeft": "بعد {n} يوماً",
-
   "lic.daysAgo": "منذ {n} يوماً",
-
   "lic.today": "اليوم",
-
   "lic.sum.total": "التراخيص",
-
   "lic.sum.expired": "المنتهية",
-
   "lic.sum.within30": "تنتهي خلال 30 يوماً",
-
   "lic.sum.within90": "تنتهي خلال 90 يوماً",
-
   "lic.sum.payments": "دفعات خلال 30 يوماً",
-
   "lic.filter.all": "الكل",
-
   "lic.filter.attention": "تحتاج انتباهاً",
-
   "lic.empty": "لا توجد تراخيص للعرض.",
-
   "lic.saved": "حُفظ الترخيص.",
-
   "lic.deleted": "حُذف الترخيص.",
-
   "lic.confirmDelete": "حذف هذا الترخيص؟",
-
   "lic.forecast": "الدفعات المتوقعة",
-
   "lic.forecastTotal": "إجمالي السنة",
-
   "lic.forecastLede": "محسوبة من تاريخ الدفعة القادمة ودورة الدفع، حتى انتهاء الترخيص.",
-
   "lic.alertNote": "تصل الإشعارات إلى المدير والمستشارين والمسؤولين قبل 60 و30 و14 و7 أيام، وفي اليوم نفسه، وبعد الانتهاء.",
-
   "notif.license_expiring.title": "ترخيص يقترب من الانتهاء",
-
   "notif.license_expiring.body": "ينتهي ترخيص \"{name}\" بعد {days} يوماً.",
-
   "notif.license_expired.title": "انتهى ترخيص",
-
   "notif.license_expired.body": "انتهى ترخيص \"{name}\". جدّده.",
-
   "notif.license_payment_due.title": "دفعة مستحقة قريباً",
-
   "notif.license_payment_due.body": "تستحق دفعة \"{name}\" بعد {days} يوماً.",
-
   "notif.license_payment_overdue.title": "دفعة متأخرة",
-
   "notif.license_payment_overdue.body": "تأخرت دفعة \"{name}\".",
-
   "err.invalid_years": "يجب أن تكون المدة من سنة إلى 10 سنوات.",
-
   "err.invalid_start_year": "لا يمكن أن تكون سنة البدء في الماضي.",
-
   "err.invalid_year": "أدخل سنة صحيحة.",
-
   "err.invalid_date": "أدخل تاريخاً صحيحاً.",
-
   "err.date_outside_project": "يجب أن يقع التاريخ ضمن سنوات المشروع (من {from} إلى {to}).",
-
   "err.project_closed": "المشروع مكتمل أو ملغى.",
-
   "err.expense_not_found": "لم يُعثر على الدفعة.",
-
   "err.license_not_found": "لم يُعثر على الترخيص.",
-
   "err.license_key_missing": "ليس لهذا الترخيص مفتاح.",
-
   "err.invalid_license_kind": "نوع الترخيص غير معروف.",
-
   "err.invalid_asset_type": "نوع الأصل غير معروف.",
-
   "err.invalid_billing_cycle": "دورة الدفع غير معروفة.",
-
   "err.invalid_seats": "يجب أن يكون عدد المقاعد عدداً صحيحاً.",
-
   "err.invalid_department": "الإدارة غير موجودة.",
-
   "err.invalid_asset": "الأصل المرتبط غير موجود.",
-
   "err.expiry_before_start": "لا يمكن أن يسبق تاريخ الانتهاء تاريخ البدء.",
-
-
-
   "range.from": "من سنة",
-
   "range.to": "إلى سنة",
-
   "range.reset": "الفترة الافتراضية",
-
   "range.hint": "تظهر افتراضياً سنتان قبل السنة الحالية وسنتان بعدها. غيّر القائمتين لعرض أي فترة أخرى حتى سنة 2090 (بحد أقصى 31 سنة في المرة الواحدة).",
-
   "budget.perYear": "بحسب السنة",
-
   "budget.perDepartment": "بحسب الإدارة، على كامل الفترة",
-
   "budget.totalRange": "إجمالي",
-
   "budget.current": "الحالية",
-
   "budget.reportBudget": "تقرير الميزانية (CSV)",
-
   "budget.reportProjects": "تقرير المشاريع والدفعات (CSV)",
-
   "budget.print": "طباعة أو حفظ بصيغة PDF",
-
   "budget.reportHelp": "تتبع التقارير الفترة المختارة وما تملك صلاحية رؤيته، ويُسجَّل كل تصدير في سجل التدقيق.",
-
   "lic.reportList": "تقرير التراخيص (CSV)",
-
   "lic.reportForecast": "تقرير الدفعات المتوقعة (CSV)",
-
   "lic.perYear": "الدفعات المتوقعة بحسب السنة",
-
   "lic.monthDetail": "التفصيل الشهري للسنة",
-
-  "err.invalid_range": "الفترة غير صحيحة: يجب ألا تسبق «من» «إلى»، ويمكن عرض 31 سنة كحد أقصى في المرة الواحدة."
-
+  "err.invalid_range": "الفترة غير صحيحة: يجب ألا تسبق «من» «إلى»، ويمكن عرض 31 سنة كحد أقصى في المرة الواحدة.",
+  "nav.sec.start": "ابدأ من هنا",
+  "nav.services": "كتالوج الخدمات",
+  "nav.guide": "دليل المستودع",
+  "dash.hero.kicker": "مكتب البنية المؤسسية",
+  "dash.hero.title": "حقبة جديدة من التحول الرقمي على أساس متين",
+  "dash.hero.body": "انمذج المؤسسة، واحكم كل تغيير، وحوّل طلبات المشاريع إلى قرارات منسجمة مع الاستراتيجية.",
+  "dash.hero.services": "تصفح الخدمات",
+  "dash.hero.guide": "تعرّف على المستودع",
+  "dash.quick": "إلى أين تريد الذهاب؟",
+  "svc.eyebrow": "ابدأ من هنا",
+  "svc.title": "كتالوج الخدمات",
+  "svc.lede": "كل ما تقدمه المنصة مجمعاً حسب الغرض. تبين كل خدمة ما تفعله وكيف تستخدمها ومدى اكتمالها مقارنة بالمرجع المعياري.",
+  "svc.summary": "ملخص التغطية",
+  "svc.domains": "مجموعات الخدمات",
+  "svc.status.complete": "مكتملة",
+  "svc.status.partial": "جزئية",
+  "svc.status.planned": "مخطط لها",
+  "svc.howTo": "كيف أستخدمها",
+  "svc.open": "افتح",
+  "svc.notBuilt": "لم تُبنَ بعد",
+  "svc.benchTitle": "المقارنة بالمرجع المعياري",
+  "svc.benchLede": "الخدمات العشر الموجودة في المنصات الرائدة، مقابل الموجود هنا اليوم وما سيأتي.",
+  "svc.col.service": "خدمة المرجع المعياري",
+  "svc.col.status": "الحالة",
+  "svc.col.have": "الموجود",
+  "svc.col.next": "الناقص",
+  "svc.col.phase": "المرحلة",
+  "svc.roadTitle": "الطريق إلى خدمة متكاملة",
+  "svc.roadLede": "الترتيب تابع للاعتماديات: مستودع موثوق أولاً، ثم القرارات، ثم القيمة.",
+  "svc.done": "تكتمل حين:",
+  "guide.eyebrow": "ابدأ من هنا",
+  "guide.title": "دليل المستودع",
+  "guide.lede": "ما هو المستودع، وماذا تعني مصطلحاته، وكيف تضيف وتعدّل دون أن تفسده.",
+  "guide.what": "ما هو المستودع؟",
+  "guide.whatBody": "تخيّله سجلاً لكل ما تعتمد عليه المؤسسة. لكل شيء بطاقة واحدة (عنصر): نظام أو عملية أو هدف أو خادم. وكل خط بين بطاقتين (علاقة) يوضح كيف ترتبطان: يخدم، يحقق، يتدفق إلى.",
+  "guide.whatBody2": "القيمة في الخطوط. بالبطاقات والخطوط معاً تجيب: أي العمليات تتوقف إن توقف هذا النظام، ومن يملكه، وأي هدف يخدم.",
+  "guide.chain": "سلسلة واحدة من الهدف إلى الخادم",
+  "guide.chainBody": "القراءة من الأعلى إلى الأسفل تبين لماذا يهم الخادم: يستضيف نظاماً يشغّل عملية تقدم قدرة تخدم هدفاً.",
+  "guide.chainNote": "مأخوذة من البيانات التجريبية. الألوان تدل على طبقة كل عنصر.",
+  "guide.terms": "مصطلحات ستقابلها",
+  "guide.col.term": "المصطلح",
+  "guide.col.meaning": "بلغة بسيطة",
+  "guide.col.example": "مثال",
+  "guide.layers": "الطبقات السبع",
+  "guide.add": "كيف أضيف عنصراً",
+  "guide.openRepo": "افتح المستودع",
+  "guide.flow": "كيف يسير التغيير",
+  "guide.flowBody": "في الأنواع المحكومة لا يتغير المستودع مباشرة، بل يمر التغيير بهذه الخطوات.",
+  "guide.flowNote": "لا يستطيع من اقترح التغيير أن يعتمده بنفسه إذا منعت السياسة ذلك (الفصل بين المهام).",
+  "guide.rules": "قواعد عملية",
+  "attn.label": "طلبات تحتاج انتباهك",
+  "attn.open": "افتح",
+  "attn.advice": "{count} طلب بانتظار مشورتك",
+  "attn.adviceHint": "أنت مستشار الإدارة أو مستشارها الرديف. يصل الإشعار نفسه إلى المستشارين معاً، فيجيب من يتوفر منهما أولاً.",
+  "attn.rejected": "{count} طلب رفضه النظام تلقائياً",
+  "attn.rejectedHint": "لم يتخذ شخص هذا القرار. اقرأ السبب، وإن لم تتفق معه فاطلب مشورة مستشار الإدارة أو مستشارها الرديف.",
+  "attn.clarify": "{count} طلب يحتاج توضيحك",
+  "attn.clarifyHint": "وجّه المستشار سؤالاً. أجب عنه لتستمر المراجعة.",
+  "req.autoRejectedTitle": "رفض النظام هذا الطلب تلقائياً",
+  "req.autoRejectedBody": "جاء القرار من المراجعة الآلية (فحص الميزانية وتحليل الذكاء الاصطناعي مقابل ملف الإدارة) وليس من شخص. اقرأ السبب أدناه. يمكنك طلب مراجعة من المستشار المعيّن للإدارة أو من المستشار الرديف.",
+  "req.autoRejectedBodyNoAdvisor": "جاء القرار من المراجعة الآلية وليس من شخص. لا يوجد مستشار معيّن للإدارة، فاطلب من مدير النظام تعيين مستشار.",
+  "req.newNotAllowed": "يقدّم الطلب مدير الإدارة فقط، أو شخص منحه مدير النظام الصلاحية",
+  "req.continue": "متابعة",
+  "dept.delegates": "المخوَّلون",
+  "dept.delegatesHint": "أشخاص غير المدير يحق لهم تقديم طلبات هذه الإدارة ومتابعتها. وحده مدير النظام يعدّل هذه القائمة.",
+  "dept.delegatesNone": "لا أحد غير المدير",
+  "dept.delegatesEdit": "تعديل",
+  "dept.delegatesSaved": "حُفظت قائمة المخوَّلين",
+  "notif.request_auto_rejected.title": "رفض آلي لطلب",
+  "notif.request_auto_rejected.body": "رفض النظام الطلب «{title}» تلقائياً، ولم يتخذ شخص هذا القرار. افتحه لقراءة السبب، وإن لزم اطلب مشورة المستشار أو المستشار الرديف.",
+  "notif.request_auto_approved.title": "موافقة آلية على طلب",
+  "notif.request_auto_approved.body": "وافق النظام على الطلب «{title}» بعد المراجعة الآلية.",
+  "notif.request_delegate_added.title": "صار بإمكانك العمل نيابة عن إدارة",
+  "notif.request_delegate_added.body": "منحك {actor} صلاحية تقديم طلبات إدارة ومتابعتها.",
+  "err.duplicate_request": "يوجد في هذه الإدارة طلب بالعنوان نفسه أو بالمحتوى نفسه.",
+  "err.invalid_delegates": "قائمة المخوَّلين غير صالحة.",
+  "nav.search": "بحث سريع",
+  "nav.searchPlaceholder": "اكتب اسم الصفحة…",
+  "nav.noResults": "لا توجد صفحة مطابقة",
+  "nav.collapseAll": "طيّ كل الأقسام",
+  "nav.expandAll": "فتح كل الأقسام",
+  "nav.collapseSidebar": "تصغير القائمة",
+  "nav.expandSidebar": "توسيع القائمة"
 }
-

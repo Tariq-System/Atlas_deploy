@@ -1,4 +1,4 @@
-# Render Blueprint for ATLAS: one Docker web service (web + API) and a PostgreSQL database.
+# Render Blueprint for Bunyan: one Docker web service (web + API) and a PostgreSQL database.
 # Secrets are not stored here: Render asks for the three "sync: false" values when the Blueprint is created.
 services:
   - type: web
@@ -12,25 +12,25 @@ services:
         value: production
       - key: WEB_ORIGIN
         value: https://dte661.onrender.com
-      - key: ATLAS_DEFAULT_ORG
+      - key: BUNYAN_DEFAULT_ORG
         value: DTE661
-      - key: ATLAS_SEED_DEMO
+      - key: BUNYAN_SEED_DEMO
         value: "true"
       - key: DATABASE_URL
         fromDatabase:
           name: dte661-db
           property: connectionString
-      - key: ATLAS_MASTER_KEY
+      - key: BUNYAN_MASTER_KEY
         sync: false
-      - key: ATLAS_BACKUP_KEY
+      - key: BUNYAN_BACKUP_KEY
         sync: false
-      - key: ATLAS_USERS_B64
+      - key: BUNYAN_USERS_B64
         sync: false
-      - key: ATLAS_AI_URL
+      - key: BUNYAN_AI_URL
         value: https://ollama.com
-      - key: ATLAS_AI_MODEL
+      - key: BUNYAN_AI_MODEL
         value: gemma4:31b
-      - key: ATLAS_AI_KEY
+      - key: BUNYAN_AI_KEY
         sync: false
 
 databases:

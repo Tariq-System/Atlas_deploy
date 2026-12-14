@@ -3,7 +3,7 @@ import * as bcrypt from 'bcryptjs';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { Role, parseRole } from '@atlas/metamodel';
+import { Role, parseRole } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { BCRYPT_COST } from '../auth/auth.service';
 import { AppConfig, CONFIG } from '../config';
@@ -183,10 +183,10 @@ export class SeedService {
   /** Make sure the organization and the users of the users file exist. Safe to run on every start. */
   async run(): Promise<void> {
     let users: SeedUser[] = [];
-    if (process.env.ATLAS_USERS_B64) {
+    if (process.env.BUNYAN_USERS_B64) {
       // hosting without file mounts: the users file arrives base64-encoded in a secret variable
-      const tmp = path.join(os.tmpdir(), `atlas-users-${process.pid}.xlsx`);
-      fs.writeFileSync(tmp, Buffer.from(process.env.ATLAS_USERS_B64, 'base64'), { mode: 0o600 });
+      const tmp = path.join(os.tmpdir(), `bunyan-users-${process.pid}.xlsx`);
+      fs.writeFileSync(tmp, Buffer.from(process.env.BUNYAN_USERS_B64, 'base64'), { mode: 0o600 });
       try {
         users = await readUsersFile(tmp);
       } finally {
@@ -230,7 +230,7 @@ export class SeedService {
       if (Number((await q.query('select count(*)::int as n from departments where org_id = $1', [orgId])).rows[0].n) > 0) return;
       const manager = (await q.query("select id from users where org_id = $1 and role = 'contributor' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
       const advisor = (await q.query("select id from users where org_id = $1 and role = 'architect' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
-      const root = (await q.query(`insert into departments(org_id, name_ar, name_en, budget) values ($1, 'وكالة التقنية', 'Technology Agency', 2000000) returning id`, [orgId])).rows[0];
+      const root = (await q.query(`insert into departments(org_id, name_ar, name_en, budget) values ($1, 'الإدارة العامة لتقنية المعلومات', 'General Department of Information Technology', 2000000) returning id`, [orgId])).rows[0];
       const add = (nameAr: string, nameEn: string, budget: number, scope: string, directions: string, characteristics: string) =>
         q.query(
           `insert into departments(org_id, parent_id, name_ar, name_en, manager_id, advisor_id, budget, scope_text, directions_text, characteristics_text, profile_source, profile_updated_at)
@@ -295,7 +295,7 @@ export class SeedService {
       for (const d of DIAGRAMS) {
         const objectIds = d.refs.map((r) => ids.get(r)!).filter(Boolean);
         const rels = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [objectIds])).rows;
-        const { autoLayout } = await import('@atlas/metamodel');
+        const { autoLayout } = await import('@bunyan/metamodel');
         const pos = autoLayout(objectIds.map((id) => ({ id, width: 190, height: 58 })), rels.map((r) => ({ source: r.sourceId, target: r.targetId })));
         const content = { nodes: objectIds.map((id) => ({ objectId: id, x: Math.round(pos[id].x), y: Math.round(pos[id].y) })), edges: rels };
         const row = (

@@ -1,13 +1,13 @@
 import { CanActivate, ExecutionContext, Inject, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Permission, can } from '@atlas/metamodel';
+import { Permission, can } from '@bunyan/metamodel';
 import { AuthService } from '../auth/auth.service';
 import { AppConfig, CONFIG } from '../config';
 import { AppError, forbidden, unauthorized } from '../errors';
 import { IS_PUBLIC, PERMISSION_KEY, RATE_LIMIT_KEY } from './auth-context';
 import { RateLimiter } from './rate-limiter';
 
-export const ALLOW_PENDING_MFA = 'atlas:allow-pending-mfa';
+export const ALLOW_PENDING_MFA = 'bunyan:allow-pending-mfa';
 /** Route that a session still waiting for its second factor may call. */
 export const AllowPendingMfa = () => SetMetadata(ALLOW_PENDING_MFA, true);
 
@@ -36,7 +36,7 @@ export class AuthGuard implements CanActivate {
     if (wait) throw new AppError(429, 'rate_limited', { retryAfter: wait });
     const bucket = this.reflector.getAllAndOverride<string | undefined>(RATE_LIMIT_KEY, [handler, cls]);
     if (bucket) {
-      const limit = bucket === 'login' ? this.cfg.loginRateLimitPerMinute : 30;
+      const limit = bucket === 'login' ? this.cfg.loginRateLimitPerMinute : this.cfg.sensitiveRateLimitPerMinute;
       const w = this.limiter.hit(`${bucket}:${ip}`, limit);
       if (w) throw new AppError(429, 'rate_limited', { retryAfter: w });
     }

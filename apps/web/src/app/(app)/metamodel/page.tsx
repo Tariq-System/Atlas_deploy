@@ -191,7 +191,7 @@ export default function MetamodelPage() {
                 ]
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface table-scroll",
+                className: "bunyan-surface table-scroll",
                 children: [
                     /*#__PURE__*/ _jsxs("table", {
                         className: "data-table",
@@ -377,7 +377,7 @@ function TypeDialog(param) {
         actions: /*#__PURE__*/ _jsx("button", {
             type: "submit",
             form: "type-form",
-            className: "atlas-btn",
+            className: "bunyan-btn",
             "data-variant": "primary",
             disabled: !key || !nameEn || !nameAr,
             children: t('common.create')
@@ -477,7 +477,7 @@ function AttributeDialog(param) {
         actions: /*#__PURE__*/ _jsx("button", {
             type: "submit",
             form: "attr-form",
-            className: "atlas-btn",
+            className: "bunyan-btn",
             "data-variant": "primary",
             disabled: !key || !en || !ar,
             children: t('common.create')
@@ -645,7 +645,7 @@ function AttributeDialog(param) {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface table-scroll",
+                className: "bunyan-surface table-scroll",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     /*#__PURE__*/ _jsxs("table", {
@@ -779,7 +779,7 @@ function RelationshipTypeDialog(param) {
         actions: /*#__PURE__*/ _jsx("button", {
             type: "submit",
             form: "rt-form",
-            className: "atlas-btn",
+            className: "bunyan-btn",
             "data-variant": "primary",
             children: t('common.create')
         }),
@@ -905,7 +905,7 @@ function RelationshipTypeDialog(param) {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface table-scroll",
+                className: "bunyan-surface table-scroll",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     /*#__PURE__*/ _jsxs("table", {
@@ -1087,15 +1087,15 @@ function RelationshipTypeDialog(param) {
                                 marginBottom: 0
                             },
                             children: g.items.map((c)=>/*#__PURE__*/ _jsxs("div", {
-                                    className: "atlas-metric",
+                                    className: "bunyan-metric",
                                     "data-tone": c.instanceCount ? 'success' : 'warning',
                                     children: [
                                         /*#__PURE__*/ _jsx("p", {
-                                            className: "atlas-metric-label",
+                                            className: "bunyan-metric-label",
                                             children: loc(c.nameEn, c.nameAr)
                                         }),
                                         /*#__PURE__*/ _jsx("p", {
-                                            className: "atlas-metric-value",
+                                            className: "bunyan-metric-value",
                                             children: fmtNumber(c.instanceCount)
                                         }),
                                         /*#__PURE__*/ _jsx("div", {
@@ -1155,7 +1155,7 @@ function RelationshipTypeDialog(param) {
             /*#__PURE__*/ _jsx("div", {
                 className: "grid-2",
                 children: ((_list_data = list.data) !== null && _list_data !== void 0 ? _list_data : []).map((tpl)=>/*#__PURE__*/ _jsxs("div", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         "data-pad": "true",
                         children: [
                             /*#__PURE__*/ _jsxs("div", {

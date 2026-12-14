@@ -177,7 +177,7 @@ export class AuditService {
   }
 
   checkpointMessage(orgId: string, seq: number, hash: string): string {
-    return `atlas-audit-checkpoint|${orgId}|${seq}|${hash}`;
+    return `bunyan-audit-checkpoint|${orgId}|${seq}|${hash}`;
   }
 
   /** Create a signed checkpoint of the current head of the chain. */

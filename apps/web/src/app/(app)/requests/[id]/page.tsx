@@ -4,7 +4,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { Badge, Button, Dialog, ErrorBox, Field, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
+import { Badge, Button, Dialog, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { Person } from '@/components/common';
 import { ReasonText, RequestStatus } from '@/components/RequestBits';
 import { api, useFetch } from '@/lib/api';
@@ -147,6 +147,30 @@ export default function RequestPage() {
                     ]
                 })
             }),
+            r.status === 'rejected' && r.autoDecided ? /*#__PURE__*/ _jsxs("div", {
+                className: "attn-row",
+                "data-tone": "danger",
+                role: "status",
+                children: [
+                    /*#__PURE__*/ _jsx("span", {
+                        className: "attn-icon",
+                        children: /*#__PURE__*/ _jsx(Icon, {
+                            name: "alert"
+                        })
+                    }),
+                    /*#__PURE__*/ _jsxs("div", {
+                        className: "attn-text",
+                        children: [
+                            /*#__PURE__*/ _jsx("strong", {
+                                children: t('req.autoRejectedTitle')
+                            }),
+                            /*#__PURE__*/ _jsx("span", {
+                                children: r.canConsult ? t('req.autoRejectedBody') : t('req.autoRejectedBodyNoAdvisor')
+                            })
+                        ]
+                    })
+                ]
+            }) : null,
             /*#__PURE__*/ _jsxs("div", {
                 className: "grid-2",
                 style: {
@@ -154,7 +178,7 @@ export default function RequestPage() {
                 },
                 children: [
                     /*#__PURE__*/ _jsx("section", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         style: {
                             padding: 16
                         },
@@ -225,7 +249,7 @@ export default function RequestPage() {
                         })
                     }),
                     /*#__PURE__*/ _jsxs("section", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         style: {
                             padding: 16
                         },
@@ -244,7 +268,7 @@ export default function RequestPage() {
                 ]
             }),
             /*#__PURE__*/ _jsxs("section", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     padding: 16,
                     marginBottom: 16
@@ -313,7 +337,7 @@ export default function RequestPage() {
                 ]
             }),
             r.status === 'approved' ? /*#__PURE__*/ _jsxs("section", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     padding: 16,
                     marginBottom: 16
@@ -505,7 +529,7 @@ export default function RequestPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "pay-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: !payDate || !payAmount,
                     children: t('common.save')
@@ -557,7 +581,7 @@ export default function RequestPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "req-action",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: needsNote && note.trim().length < 3 && mode !== 'consult',
                     children: t('req.send')

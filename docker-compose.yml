@@ -1,15 +1,15 @@
-# ATLAS on a server:  docker compose up -d --build
+# Bunyan on a server:  docker compose up -d --build
 # 1) copy .env.example to .env and fill in the secrets  2) put users.xlsx in ./private  3) edit the domain in Caddyfile
 services:
-  atlas:
+  bunyan:
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/atlas
-      ATLAS_DATA_DIR: /data
+      DATABASE_URL: postgres://bunyan:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/bunyan
+      BUNYAN_DATA_DIR: /data
     volumes:
-      - atlas-data:/data                      # keys, backups
+      - bunyan-data:/data                      # keys, backups
       - ./private/users.xlsx:/app/private/users.xlsx:ro
     depends_on:
       db:
@@ -21,13 +21,13 @@ services:
     image: postgres:16
     restart: unless-stopped
     environment:
-      POSTGRES_USER: atlas                    # needs CREATEROLE (the owner of the database): the default superuser here is fine
+      POSTGRES_USER: bunyan                    # needs CREATEROLE (the owner of the database): the default superuser here is fine
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: atlas
+      POSTGRES_DB: bunyan
     volumes:
       - pg-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"]
+      test: ["CMD-SHELL", "pg_isready -U bunyan -d bunyan"]
       interval: 5s
       retries: 20
 
@@ -41,9 +41,9 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     depends_on:
-      - atlas
+      - bunyan
 
 volumes:
-  atlas-data:
+  bunyan-data:
   pg-data:
   caddy-data:

@@ -87,7 +87,7 @@ function OidcForm(param) {
         }
     }
     return /*#__PURE__*/ _jsxs("section", {
-        className: "atlas-surface",
+        className: "bunyan-surface",
         "data-pad": "true",
         "aria-labelledby": "h-oidc",
         children: [
@@ -145,7 +145,7 @@ function OidcForm(param) {
                                         dir: "ltr",
                                         value: issuer,
                                         onChange: (e)=>setIssuer(e.target.value),
-                                        placeholder: "https://login.example.com/realms/atlas"
+                                        placeholder: "https://login.example.com/realms/bunyan"
                                     })
                             }),
                             /*#__PURE__*/ _jsx(Field, {
@@ -248,7 +248,7 @@ function SamlForm(param) {
         }
     }
     return /*#__PURE__*/ _jsxs("section", {
-        className: "atlas-surface",
+        className: "bunyan-surface",
         "data-pad": "true",
         "aria-labelledby": "h-saml",
         children: [

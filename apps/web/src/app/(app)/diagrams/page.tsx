@@ -57,7 +57,7 @@ export default function DiagramsPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface table-scroll",
+                className: "bunyan-surface table-scroll",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     list.data && list.data.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
@@ -165,7 +165,7 @@ export default function DiagramsPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "diagram-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: !name.trim(),
                     children: t('common.create')

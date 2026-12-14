@@ -1,5 +1,5 @@
 {
-  "name": "@atlas/metamodel",
+  "name": "@bunyan/metamodel",
   "version": "1.0.0",
   "private": true,
   "main": "dist/index.js",

@@ -47,7 +47,7 @@ async function startOidcProvider() {
       const idToken = await new SignJWT({ preferred_username: entry.username, nonce: entry.nonce })
         .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
         .setIssuer(issuer)
-        .setAudience('atlas-client')
+        .setAudience('bunyan-client')
         .setSubject(entry.sub)
         .setIssuedAt()
         .setExpirationTime('5m')
@@ -91,7 +91,7 @@ describe('OpenID Connect sign-in', () => {
     const sara = await h.login('sara.almutairi');
     expect((await sara.put('/admin/sso/oidc', { enabled: true, config: {} })).status).toBe(403);
     expect((await admin.put('/admin/sso/oidc', { enabled: true, config: { issuer: 'http://evil.example.com', clientId: 'x' } })).status).toBe(400); // plain http is only allowed for localhost
-    const save = await admin.put('/admin/sso/oidc', { enabled: true, config: { issuer, clientId: 'atlas-client', clientSecret: 'idp-secret' } });
+    const save = await admin.put('/admin/sso/oidc', { enabled: true, config: { issuer, clientId: 'bunyan-client', clientSecret: 'idp-secret' } });
     expect(save.status).toBe(200);
     expect((await anon.get('/auth/sso/providers?org=DTE661')).body).toEqual([{ kind: 'oidc' }]);
   });
@@ -161,7 +161,7 @@ describe('SAML 2.0 sign-in', () => {
     const { SignedXml } = await import('xml-crypto');
     const now = new Date();
     const later = new Date(now.getTime() + 5 * 60_000);
-    const sp = 'https://atlas.test/saml';
+    const sp = 'https://bunyan.test/saml';
     const xml =
       `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_r${crypto.randomBytes(6).toString('hex')}" Version="2.0" IssueInstant="${now.toISOString()}" Destination="${h.url}/sso/saml/acs">` +
       `<saml:Issuer>https://idp.test</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>` +
@@ -195,14 +195,14 @@ describe('SAML 2.0 sign-in', () => {
     expect((await anon.get('/auth/saml/start?org=DTE661')).status).toBe(404);
     const save = await admin.put('/admin/sso/saml', {
       enabled: true,
-      config: { entryPoint: 'https://idp.test/sso', issuer: 'https://atlas.test/saml', idpCert: idpPublicPem, usernameAttribute: 'nameID' },
+      config: { entryPoint: 'https://idp.test/sso', issuer: 'https://bunyan.test/saml', idpCert: idpPublicPem, usernameAttribute: 'nameID' },
     });
     expect(save.status).toBe(200);
     const meta = await fetch(`${h.url}/auth/saml/metadata?org=DTE661`);
     expect(meta.headers.get('content-type')).toContain('xml');
     const xml = await meta.text();
     expect(xml).toContain('EntityDescriptor');
-    expect(xml).toContain('https://atlas.test/saml');
+    expect(xml).toContain('https://bunyan.test/saml');
     const start = await anon.get('/auth/saml/start?org=DTE661');
     expect(start.body.url).toContain('https://idp.test/sso?SAMLRequest=');
   });

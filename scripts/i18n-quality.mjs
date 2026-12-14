@@ -38,7 +38,7 @@ const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(
 
 /** English words that may appear inside Arabic text (standards, formats, product names). */
 const ALLOWED_LATIN = new Set(
-  ['CSV', 'JSON', 'SVG', 'PNG', 'PDF', 'TOTP', 'OIDC', 'SAML', 'API', 'ATLAS', 'NORA', 'AES', 'SHA', 'Ed25519', 'AES-256', 'SHA-256', 'RLS', 'ArchiMate', 'TOGAF', 'OpenID', 'Connect', 'PostgreSQL', 'URL', 'HTTPS', 'https', 'SSO', 'MFA', 'QR', 'PEM', 'nameID', 'ms', 'GCM', 'ID', 'SQL', 'DB', 'TB', 'LR', 'KB', 'MB', 'XML', 'IdP', 'OAuth'].map((x) => x.toLowerCase()),
+  ['CSV', 'JSON', 'SVG', 'PNG', 'PDF', 'TOTP', 'OIDC', 'SAML', 'API', 'Bunyan', 'NORA', 'AES', 'SHA', 'Ed25519', 'AES-256', 'SHA-256', 'RLS', 'ArchiMate', 'TOGAF', 'OpenID', 'Connect', 'PostgreSQL', 'URL', 'HTTPS', 'https', 'SSO', 'MFA', 'QR', 'PEM', 'nameID', 'ms', 'GCM', 'ID', 'SQL', 'DB', 'TB', 'LR', 'KB', 'MB', 'XML', 'IdP', 'OAuth'].map((x) => x.toLowerCase()),
 );
 const latinWords = (s) =>
   [...s.replace(/\{\w+\}/g, ' ').matchAll(/[A-Za-z][A-Za-z0-9\-]*/g)].map((m) => m[0]).filter((w) => !ALLOWED_LATIN.has(w.toLowerCase()) && !/^\d/.test(w));

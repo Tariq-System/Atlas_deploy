@@ -61,7 +61,7 @@ export default function NotificationsPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     list.data && list.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
@@ -100,7 +100,7 @@ export default function NotificationsPage() {
                                         children: t('notif.new')
                                     }) : null,
                                     n.link ? /*#__PURE__*/ _jsx(Link, {
-                                        className: "atlas-btn",
+                                        className: "bunyan-btn",
                                         href: n.link,
                                         onClick: ()=>!n.readAt && read(n.id),
                                         children: t('approvals.open')

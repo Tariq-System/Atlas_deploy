@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const l = req.nextUrl.searchParams.get('l');
   const res = NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get('next')), req.url), 303);
   if (l === 'ar' || l === 'en') {
-    res.cookies.set('atlas_locale', l, { path: '/', maxAge: YEAR, sameSite: 'lax' });
+    res.cookies.set('bunyan_locale', l, { path: '/', maxAge: YEAR, sameSite: 'lax' });
     const token = req.cookies.get(SESSION_COOKIE)?.value;
     if (token) {
       // remember the choice on the account as well

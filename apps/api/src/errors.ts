@@ -44,7 +44,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       body = { statusCode: 400, code: 'invalid_json', params: {}, message: 'Invalid JSON' };
     } else {
       // eslint-disable-next-line no-console
-      console.error('[atlas-api] unhandled error:', exception);
+      console.error('[bunyan-api] unhandled error:', exception);
     }
     if (status === 429 && (body.params as any)?.retryAfter) res.setHeader('Retry-After', String((body.params as any).retryAfter));
     res.status(status).json(body);

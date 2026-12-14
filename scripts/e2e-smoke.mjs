@@ -44,7 +44,7 @@ ok('pages redirect to sign-in without a session', protectedPage.status >= 300 &&
 const anonApi = await fetch(`${base}/api/proxy/repository/objects`);
 ok('the API refuses requests without a session', anonApi.status === 401);
 
-for (const path_ of ['/private/users.xlsx', '/users.xlsx', '/Atlas%20DEMO%20users%20.xlsx', '/_next/../private/users.xlsx', '/data/pgdata/PG_VERSION']) {
+for (const path_ of ['/private/users.xlsx', '/users.xlsx', '/Bunyan%20DEMO%20users%20.xlsx', '/_next/../private/users.xlsx', '/data/pgdata/PG_VERSION']) {
   const r = await fetch(`${base}${path_}`, { redirect: 'manual' });
   const body = r.status === 200 ? await r.text() : '';
   ok(`not reachable from the browser: ${path_}`, r.status !== 200 || (!body.startsWith('PK') && !body.includes('Tariq-Demo')));
@@ -55,7 +55,7 @@ for (const u of users) {
   const res = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.username, password: u.password }) });
   const data = await res.json().catch(() => ({}));
   const cookie = res.headers.get('set-cookie') ?? '';
-  ok(`sign-in: ${u.username} (${u.role})`, res.status === 200 && data.user?.username === u.username && /atlas_session=/.test(cookie) && /HttpOnly/i.test(cookie) && !JSON.stringify(data).includes('atl_s.'), `${data.user?.role ?? data.code}`);
+  ok(`sign-in: ${u.username} (${u.role})`, res.status === 200 && data.user?.username === u.username && /bunyan_session=/.test(cookie) && /HttpOnly/i.test(cookie) && !JSON.stringify(data).includes('atl_s.'), `${data.user?.role ?? data.code}`);
   if (res.status !== 200) continue;
   const session = cookie.split(';')[0];
   const me = await fetch(`${base}/api/proxy/auth/me`, { headers: { cookie: session } });

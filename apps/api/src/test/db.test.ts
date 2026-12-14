@@ -9,7 +9,7 @@ import { PASSWORD_FILE, makeClient } from './harness';
 
 describe('migrations and on-disk database', () => {
   it('migrations are versioned, applied once and idempotent', async () => {
-    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-mig-'));
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bunyan-mig-'));
     const app = await createApp({ memory: true, logger: false, config: { dataDir, usersFile: PASSWORD_FILE, seedDemoData: false, schedulerEnabled: false } });
     try {
       const db = app.get(DbService);
@@ -23,8 +23,8 @@ describe('migrations and on-disk database', () => {
   });
 
   it('the embedded PostgreSQL (PGlite) keeps its data between restarts and does not duplicate users', async () => {
-    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-disk-'));
-    const config = { dataDir, usersFile: PASSWORD_FILE, rateLimitPerMinute: 100000, loginRateLimitPerMinute: 100000, schedulerEnabled: false };
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bunyan-disk-'));
+    const config = { dataDir, usersFile: PASSWORD_FILE, rateLimitPerMinute: 100000, loginRateLimitPerMinute: 100000, sensitiveRateLimitPerMinute: 100000, schedulerEnabled: false };
     let first = await createApp({ logger: false, config });
     await first.listen(0, '127.0.0.1');
     let url = (await first.getUrl()).replace('[::1]', '127.0.0.1');

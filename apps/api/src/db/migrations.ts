@@ -43,7 +43,7 @@ const BASE_TENANT_TABLES = [
 const DEPARTMENT_TABLES = ['departments', 'project_requests', 'request_events'] as const;
 
 /** Every table that holds organization data. */
-export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses'] as const;
+export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates'] as const;
 
 /** Append-only tables: the application role may only read and insert. */
 export const APPEND_ONLY_TABLES = ['audit_log'] as const;
@@ -489,44 +489,54 @@ create table backups (
 `;
 
 /**
- * Lets the database user of the application switch to the unprivileged role `atlas_app`. Run at every start,
+ * Lets the database user of the application switch to the unprivileged role `bunyan_app`. Run at every start,
  * so it also repairs a database that was migrated by another user. PostgreSQL 16 and later need an explicit
  * SET option: the creator of a role only gets ADMIN by default.
  */
+/**
+ * Databases created before the product rename have the application role under its former name.
+ * It is renamed in place (grants and policies follow the role), so no data or permission is lost.
+ */
+export const LEGACY_ROLE_RENAME_SQL = `do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'atlas_app') and not exists (select 1 from pg_roles where rolname = 'bunyan_app') then
+    alter role atlas_app rename to bunyan_app;
+  end if;
+end $$;`;
+
 export const ROLE_ACCESS_SQL = `do $$ declare can_switch boolean; begin
   if current_setting('server_version_num')::int >= 160000 then
-    can_switch := pg_has_role(current_user, 'atlas_app', 'SET');
-    if not can_switch then execute format('grant atlas_app to %I with set true', current_user); end if;
+    can_switch := pg_has_role(current_user, 'bunyan_app', 'SET');
+    if not can_switch then execute format('grant bunyan_app to %I with set true', current_user); end if;
   else
-    can_switch := pg_has_role(current_user, 'atlas_app', 'MEMBER');
-    if not can_switch then execute format('grant atlas_app to %I', current_user); end if;
+    can_switch := pg_has_role(current_user, 'bunyan_app', 'MEMBER');
+    if not can_switch then execute format('grant bunyan_app to %I', current_user); end if;
   end if;
 exception when insufficient_privilege then
-  raise exception 'The database user needs the CREATEROLE privilege, or an administrator must run: GRANT atlas_app TO %', current_user;
+  raise exception 'The database user needs the CREATEROLE privilege, or an administrator must run: GRANT bunyan_app TO %', current_user;
 end $$;`;
 
 function rlsSql(): string {
   const parts: string[] = [
     // The application role has no privileges of its own. (Membership is checked at every start, see ROLE_ACCESS_SQL.)
     `do $$ begin
-       if not exists (select 1 from pg_roles where rolname = 'atlas_app') then
-         create role atlas_app nologin;
+       if not exists (select 1 from pg_roles where rolname = 'bunyan_app') then
+         create role bunyan_app nologin;
        end if;
      end $$;`,
-    `grant usage on schema public to atlas_app;`,
-    `grant execute on function app_org() to atlas_app;`,
-    `grant execute on function sys_user_org(text) to atlas_app;`,
-    `grant execute on function sys_org_by_slug(text) to atlas_app;`,
+    `grant usage on schema public to bunyan_app;`,
+    `grant execute on function app_org() to bunyan_app;`,
+    `grant execute on function sys_user_org(text) to bunyan_app;`,
+    `grant execute on function sys_org_by_slug(text) to bunyan_app;`,
     // orgs: a tenant can only see its own row and cannot change it
     `alter table orgs enable row level security;`,
     `create policy tenant_isolation on orgs using (id = app_org());`,
-    `grant select on orgs to atlas_app;`,
+    `grant select on orgs to bunyan_app;`,
   ];
   for (const t of BASE_TENANT_TABLES) {
     parts.push(
       `alter table ${t} enable row level security;`,
       `create policy tenant_isolation on ${t} using (org_id = app_org()) with check (org_id = app_org());`,
-      `grant select, insert, update, delete on ${t} to atlas_app;`,
+      `grant select, insert, update, delete on ${t} to bunyan_app;`,
     );
   }
   for (const t of APPEND_ONLY_TABLES) {
@@ -534,10 +544,10 @@ function rlsSql(): string {
       `alter table ${t} enable row level security;`,
       `create policy tenant_read on ${t} for select using (org_id = app_org());`,
       `create policy tenant_insert on ${t} for insert with check (org_id = app_org());`,
-      `grant select, insert on ${t} to atlas_app;`,
+      `grant select, insert on ${t} to bunyan_app;`,
     );
   }
-  parts.push(`grant usage, select on all sequences in schema public to atlas_app;`);
+  parts.push(`grant usage, select on all sequences in schema public to bunyan_app;`);
   return parts.join('\n');
 }
 
@@ -601,17 +611,14 @@ function departmentsRlsSql(): string {
   return DEPARTMENT_TABLES.flatMap((t) => [
     `alter table ${t} enable row level security;`,
     `create policy tenant_isolation on ${t} using (org_id = app_org()) with check (org_id = app_org());`,
-    `grant select, insert, update, delete on ${t} to atlas_app;`,
+    `grant select, insert, update, delete on ${t} to bunyan_app;`,
   ])
-    .concat('grant usage, select on all sequences in schema public to atlas_app;')
+    .concat('grant usage, select on all sequences in schema public to bunyan_app;')
     .join('\n');
 }
 
-/** The demo organization carried the name of the original template. It is renamed, and its key now matches the default key of the application. */
-const renameOrganization = `
-update orgs set name_en = 'TARIQ', name_ar = 'TARIQ' where name_en = 'Al-Noor';
-update orgs set slug = 'DTE661' where slug = 'al-noor' and not exists (select 1 from orgs o where o.slug = 'DTE661');
-`;
+/** Kept as a numbered step so the migration history of existing databases stays valid. The step has nothing left to do. */
+const renameOrganization = `select 1;`;
 
 /** A new role for the managers of departments. The role list is a check constraint, so it is replaced. */
 const departmentManagerRole = `
@@ -700,11 +707,32 @@ function financeRlsSql(): string {
   return FINANCE_TABLES.flatMap((t) => [
     `alter table ${t} enable row level security;`,
     `create policy tenant_isolation on ${t} using (org_id = app_org()) with check (org_id = app_org());`,
-    `grant select, insert, update, delete on ${t} to atlas_app;`,
+    `grant select, insert, update, delete on ${t} to bunyan_app;`,
   ])
-    .concat('grant usage, select on all sequences in schema public to atlas_app;')
+    .concat('grant usage, select on all sequences in schema public to bunyan_app;')
     .join('\n');
 }
+
+/** People, besides the manager, whom an administrator authorises to file and follow the requests of a department. */
+const departmentDelegates = `
+create table department_delegates (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id),
+  department_id uuid not null references departments(id) on delete cascade,
+  user_id uuid not null references users(id),
+  created_at timestamptz not null default now(),
+  unique (department_id, user_id)
+);
+create index department_delegates_user_idx on department_delegates(user_id);
+alter table department_delegates enable row level security;
+create policy tenant_isolation on department_delegates using (org_id = app_org()) with check (org_id = app_org());
+grant select, insert, update, delete on department_delegates to bunyan_app;
+`;
+
+const renameItDepartment = `
+  update departments set name_ar = 'الإدارة العامة لتقنية المعلومات', name_en = 'General Department of Information Technology'
+  where name_ar = 'وكالة التقنية' and name_en = 'Technology Agency';
+`;
 
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
@@ -717,4 +745,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 8, name: 'department_manager_role', sql: departmentManagerRole },
   { version: 9, name: 'secondary_advisor', sql: secondaryAdvisor },
   { version: 10, name: 'budgets_spending_licenses', sql: financeAndLicenses + financeRlsSql() },
+  { version: 11, name: 'department_delegates', sql: departmentDelegates },
+  { version: 12, name: 'rename_it_department', sql: renameItDepartment },
 ];

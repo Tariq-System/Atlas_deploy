@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { can } from '@atlas/metamodel';
+import { can } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';
@@ -305,14 +305,14 @@ export class LicensesService {
       const out: (string | number | null)[][] = [];
       for (const y of p.years) for (const m of y.months) for (const x of m.payments) out.push([y.year, m.month, x.name, x.department, x.date, x.amount]);
       csv = toCsv(['Year', 'Month', 'License', 'Department', 'Payment date', 'Amount'], out);
-      name = `atlas-license-payments-${p.from}-${p.to}.csv`;
+      name = `bunyan-license-payments-${p.from}-${p.to}.csv`;
     } else {
       const { rows } = await this.list(ctx, {});
       csv = toCsv(
         ['Name', 'Vendor', 'Type', 'Applies to', 'Department', 'Seats', 'Cost', 'Billing', 'Start date', 'Expiry date', 'Days to expiry', 'Status', 'Next payment', 'Auto renew'],
         rows.map((r: any) => [r.name, r.vendor, r.kind, r.assetType, r.departmentNameEn ?? 'Whole organization', r.seats, r.cost, r.billingCycle, r.startDate, r.expiryDate, r.daysToExpiry, r.expiryStatus, r.nextPaymentDate, r.autoRenew ? 'yes' : 'no']),
       );
-      name = 'atlas-licenses.csv';
+      name = 'bunyan-licenses.csv';
     }
     await this.audit.logStandalone(this.auth.actor(ctx), { action: 'license.exported', entityType: 'report', details: { type: type === 'forecast' ? 'forecast' : 'list' } });
     return { csv, filename: name };

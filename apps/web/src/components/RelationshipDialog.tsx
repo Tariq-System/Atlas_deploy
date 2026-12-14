@@ -92,7 +92,7 @@ import { Dialog, Field, useToast } from './ui';
         actions: /*#__PURE__*/ _jsx("button", {
             type: "submit",
             form: "rel-form",
-            className: "atlas-btn",
+            className: "bunyan-btn",
             "data-variant": "primary",
             disabled: busy || !other || !relation,
             children: t('common.create')

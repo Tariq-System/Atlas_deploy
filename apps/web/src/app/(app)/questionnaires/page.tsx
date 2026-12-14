@@ -74,7 +74,7 @@ export default function QuestionnairesPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     list.data && list.data.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
@@ -188,7 +188,7 @@ export default function QuestionnairesPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "qn-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: !title.trim() || !keys.length || !assignee,
                     children: t('common.create')

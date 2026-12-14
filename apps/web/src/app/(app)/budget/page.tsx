@@ -52,7 +52,7 @@ export default function BudgetPage() {
                 actions: /*#__PURE__*/ _jsxs(_Fragment, {
                     children: [
                         /*#__PURE__*/ _jsxs("a", {
-                            className: "atlas-btn",
+                            className: "bunyan-btn",
                             href: "/api/proxy/budget/report?type=budget&".concat(q),
                             children: [
                                 /*#__PURE__*/ _jsx(Icon, {
@@ -63,7 +63,7 @@ export default function BudgetPage() {
                             ]
                         }),
                         /*#__PURE__*/ _jsxs("a", {
-                            className: "atlas-btn",
+                            className: "bunyan-btn",
                             href: "/api/proxy/budget/report?type=projects&".concat(q),
                             children: [
                                 /*#__PURE__*/ _jsx(Icon, {
@@ -75,7 +75,7 @@ export default function BudgetPage() {
                         }),
                         /*#__PURE__*/ _jsx("button", {
                             type: "button",
-                            className: "atlas-btn",
+                            className: "bunyan-btn",
                             onClick: ()=>window.print(),
                             children: t('budget.print')
                         })
@@ -126,7 +126,7 @@ export default function BudgetPage() {
                 children: t('budget.perYear')
             }),
             /*#__PURE__*/ _jsx("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     marginBottom: 20
                 },
@@ -237,7 +237,7 @@ export default function BudgetPage() {
                 children: t('budget.perDepartment')
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 style: {
                     marginBottom: 20
                 },
@@ -386,7 +386,7 @@ export default function BudgetPage() {
                 onRetry: timeline.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     timeline.data && timeline.data.spent === 0 ? /*#__PURE__*/ _jsx(Empty, {
                         children: t('budget.empty')

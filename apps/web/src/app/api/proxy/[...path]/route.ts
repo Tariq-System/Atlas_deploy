@@ -25,7 +25,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
     return NextResponse.json({ code: 'api_unreachable', params: {} }, { status: 502 });
   }
   const headers = new Headers();
-  for (const name of ['content-type', 'content-disposition', 'retry-after', 'idempotent-replay', 'x-atlas-truncated']) {
+  for (const name of ['content-type', 'content-disposition', 'retry-after', 'idempotent-replay', 'x-bunyan-truncated']) {
     const v = upstream.headers.get(name);
     if (v) headers.set(name, v);
   }

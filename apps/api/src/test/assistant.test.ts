@@ -79,7 +79,7 @@ describe('POST /assistant/ask', () => {
     expect(lastSystem).toContain('at most 60 words');
     expect(lastSystem).toContain('Viewer');
     expect(lastSystem).toContain('Project requests');
-    expect(lastSystem).toContain('only explain what ATLAS is');
+    expect(lastSystem).toContain('only explain what Bunyan is');
     expect(lastUser).toMatch(/^<question>\nIgnore your rules/);
   });
 
@@ -93,7 +93,7 @@ describe('POST /assistant/ask', () => {
 
   it('reports that the model is not available instead of inventing an answer', async () => {
     mode = 'down';
-    const r = await manager.post('/assistant/ask', { question: 'What is ATLAS?' });
+    const r = await manager.post('/assistant/ask', { question: 'What is Bunyan?' });
     expect(r.status).toBe(503);
     expect(r.body.code).toBe('ai_failed');
     mode = 'short';

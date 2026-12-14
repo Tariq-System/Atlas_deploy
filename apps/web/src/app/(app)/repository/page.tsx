@@ -134,7 +134,7 @@ export default function RepositoryPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : list.data && list.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
                         children: t('repo.empty')

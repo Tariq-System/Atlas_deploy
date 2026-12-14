@@ -147,7 +147,7 @@ export default function ChangeSetsPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
                     list.data && list.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
@@ -252,7 +252,7 @@ export default function ChangeSetsPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "cs-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: !title.trim(),
                     children: t('common.create')

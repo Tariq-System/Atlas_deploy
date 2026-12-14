@@ -265,11 +265,11 @@ export default function ChangeSetPage() {
                         ]
                     }),
                     c.items.length === 0 ? /*#__PURE__*/ _jsx("div", {
-                        className: "atlas-surface empty",
+                        className: "bunyan-surface empty",
                         children: t('cs.noItems')
                     }) : null,
                     c.items.length > 0 ? /*#__PURE__*/ _jsx("div", {
-                        className: "atlas-surface table-scroll",
+                        className: "bunyan-surface table-scroll",
                         children: /*#__PURE__*/ _jsxs("table", {
                             className: "data-table",
                             children: [
@@ -348,7 +348,7 @@ export default function ChangeSetPage() {
                         children: t('cs.actions')
                     }),
                     /*#__PURE__*/ _jsxs("div", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         "data-pad": "true",
                         children: [
                             needsComment || c.transitions.some((tr)=>tr.allowed) ? /*#__PURE__*/ _jsx(Field, {

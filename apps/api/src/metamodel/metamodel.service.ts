@@ -15,7 +15,7 @@ import {
   validateRelationship,
   RelationshipCheckResult,
   coverage,
-} from '@atlas/metamodel';
+} from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';

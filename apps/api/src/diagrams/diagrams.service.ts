@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { autoLayout } from '@atlas/metamodel';
+import { autoLayout } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';

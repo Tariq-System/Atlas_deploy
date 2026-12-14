@@ -7,7 +7,7 @@ async function main() {
   const host = process.env.API_HOST ?? '127.0.0.1';
   await app.listen(config.port, host);
   // eslint-disable-next-line no-console
-  console.log(`[atlas-api] listening on http://${host}:${config.port}`);
+  console.log(`[bunyan-api] listening on http://${host}:${config.port}`);
   const stop = async () => {
     await app.close();
     process.exit(0);
@@ -18,6 +18,6 @@ async function main() {
 
 main().catch((e) => {
   // eslint-disable-next-line no-console
-  console.error('[atlas-api] failed to start:', e);
+  console.error('[bunyan-api] failed to start:', e);
   process.exit(1);
 });

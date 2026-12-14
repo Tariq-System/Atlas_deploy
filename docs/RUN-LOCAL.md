@@ -1,4 +1,4 @@
-# تشغيل ATLAS على جهازك
+# تشغيل Bunyan على جهازك
 
 ## المتطلبات
 
@@ -13,12 +13,12 @@
 
 ## التشغيل (الطريقة الأسهل)
 
-1. افتح المجلد `Atlas`.
+1. افتح المجلد `Bunyan`.
 2. انقر مرتين على الملف **`start.bat`**.
 3. انتظر ظهور الرسالة:
 
    ```
-   ATLAS is running:  http://localhost:3000
+   Bunyan is running:  http://localhost:3000
    ```
 4. افتح العنوان `http://localhost:3000` وسجّل الدخول (المستخدمون في الجدول أدناه).
 5. لإيقاف التطبيق اضغط `Ctrl + C` في نافذة الأوامر أو أغلقها.
@@ -28,7 +28,7 @@
 ## التشغيل من سطر الأوامر
 
 ```bash
-cd "المسار\إلى\Atlas"
+cd "المسار\إلى\Bunyan"
 npm install            # مرة واحدة (إن لم يكن node_modules موجوداً)
 npm run build          # مرة واحدة، أو بعد أي تعديل في الشيفرة
 npm start              # يشغّل الواجهة البرمجية (4000) وواجهة الويب (3000)
@@ -68,9 +68,9 @@ npm start              # يشغّل الواجهة البرمجية (4000) وو�
 | المتغير | القيمة الافتراضية | المعنى |
 |---|---|---|
 | `WEB_PORT` / `API_PORT` | 3000 / 4000 | المنفذان |
-| `ATLAS_DATA_DIR` | `./data` | مجلد قاعدة البيانات المدمجة والمفاتيح والنسخ الاحتياطية |
+| `BUNYAN_DATA_DIR` | `./data` | مجلد قاعدة البيانات المدمجة والمفاتيح والنسخ الاحتياطية |
 | `DATABASE_URL` | فارغ | عنوان PostgreSQL حقيقي بدل المدمج |
-| `ATLAS_SEED_DEMO` | `true` | `false` لبدء مستودع فارغ (يبقى المستخدمون) |
+| `BUNYAN_SEED_DEMO` | `true` | `false` لبدء مستودع فارغ (يبقى المستخدمون) |
 
 مثال على تغيير المنفذ في PowerShell:
 
@@ -102,8 +102,8 @@ npm run test:a11y      # إمكانية الوصول (axe-core) لـ 26 صفحة
 لتشغيل اختبارات الخادم على PostgreSQL حقيقي بدل المدمج:
 
 ```bash
-set ATLAS_TEST_DATABASE_URL=postgres://postgres:كلمة_المرور@127.0.0.1:5432/postgres
-npm run test -w @atlas/api
+set BUNYAN_TEST_DATABASE_URL=postgres://postgres:كلمة_المرور@127.0.0.1:5432/postgres
+npm run test -w @bunyan/api
 ```
 
 (تنشئ كل مجموعة اختبارات قاعدة بيانات مؤقتة وتحذفها.)

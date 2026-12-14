@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { validateAttributes } from '@atlas/metamodel';
+import { validateAttributes } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { Actor } from '../common/auth-context';
 import { isUuid, str } from '../common/util';

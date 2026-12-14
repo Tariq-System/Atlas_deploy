@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   res.cookies.set(SESSION_COOKIE, data.token, cookieOptions(req, new Date(data.expiresAt)));
   // the language choice follows the person: a choice made on the sign-in page is saved on the account,
   // and without a choice in this browser the language saved on the account is used
-  const chosen = req.cookies.get('atlas_locale')?.value;
+  const chosen = req.cookies.get('bunyan_locale')?.value;
   if (chosen === 'ar' || chosen === 'en') {
     if (chosen !== data.user?.locale && !data.mfaRequired) {
       await fetch(`${API_ORIGIN}/auth/me`, {
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
       }).catch(() => null);
     }
   } else if (data.user?.locale === 'ar' || data.user?.locale === 'en') {
-    res.cookies.set('atlas_locale', data.user.locale, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
+    res.cookies.set('bunyan_locale', data.user.locale, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
   }
   return res;
 }

@@ -41,7 +41,7 @@ export default function WorkflowsPage() {
             /*#__PURE__*/ _jsx("div", {
                 className: "stack",
                 children: ((_list_data = list.data) !== null && _list_data !== void 0 ? _list_data : []).map((w)=>/*#__PURE__*/ _jsxs("section", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         "data-pad": "true",
                         "aria-labelledby": "wf-".concat(w.key),
                         children: [
@@ -76,7 +76,7 @@ export default function WorkflowsPage() {
                                             }) : null,
                                             can('workflow.manage') && !w.isDefault ? /*#__PURE__*/ _jsx("button", {
                                                 type: "button",
-                                                className: "atlas-btn",
+                                                className: "bunyan-btn",
                                                 "data-size": "sm",
                                                 onClick: ()=>toggle(w.key, !w.enabled),
                                                 children: w.enabled ? t('wf.disable') : t('wf.enable')

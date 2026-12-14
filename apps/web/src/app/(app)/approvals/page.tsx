@@ -91,7 +91,7 @@ export default function ApprovalsPage() {
             }),
             inbox.loading && !data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
             data && filtered.length === 0 ? /*#__PURE__*/ _jsx("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: /*#__PURE__*/ _jsx(Empty, {
                     children: tab === 'awaiting' ? t('approvals.emptyAwaiting') : t('approvals.empty')
                 })
@@ -101,7 +101,7 @@ export default function ApprovalsPage() {
                 children: filtered.map((c)=>{
                     var _c_submittedAt, _c_actions;
                     return /*#__PURE__*/ _jsxs("article", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         "data-pad": "true",
                         "aria-labelledby": "cs-".concat(c.id),
                         children: [
@@ -161,7 +161,7 @@ export default function ApprovalsPage() {
                                 className: "row",
                                 children: [
                                     /*#__PURE__*/ _jsx(Link, {
-                                        className: "atlas-btn",
+                                        className: "bunyan-btn",
                                         href: "/governance/change-sets/".concat(c.id),
                                         children: t('approvals.open')
                                     }),

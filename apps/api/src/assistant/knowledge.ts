@@ -3,7 +3,7 @@
  * Keep it short and true: the assistant may only repeat what is written here.
  */
 export const PLATFORM_KNOWLEDGE = `
-ATLAS is an enterprise architecture platform. It keeps the architecture information of an organization in one governed repository.
+Bunyan is an enterprise architecture platform. It keeps the architecture information of an organization in one governed repository.
 
 Pages (left menu):
 - Home: overview of the organization architecture.

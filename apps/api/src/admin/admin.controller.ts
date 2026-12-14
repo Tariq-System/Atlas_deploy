@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { ROLES } from '@atlas/metamodel';
+import { ROLES } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService, BCRYPT_COST } from '../auth/auth.service';
 import { AuthCtx, RequirePermission } from '../common/auth-context';
@@ -178,8 +178,8 @@ export class AdminController {
     // every download is itself recorded in the log
     await this.audit.logStandalone(this.auth.actor(ctx), { action: 'audit.exported', entityType: 'audit_log', details: { entries: out.count, truncated: out.truncated } });
     res.setHeader('content-type', 'text/csv; charset=utf-8');
-    res.setHeader('content-disposition', 'attachment; filename="atlas-audit-log.csv"');
-    res.setHeader('x-atlas-truncated', String(out.truncated));
+    res.setHeader('content-disposition', 'attachment; filename="bunyan-audit-log.csv"');
+    res.setHeader('x-bunyan-truncated', String(out.truncated));
     res.send(out.csv);
   }
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Starts ATLAS on this machine: the API (NestJS) and the web interface (Next.js).
+ * Starts Bunyan on this machine: the API (NestJS) and the web interface (Next.js).
  *   node scripts/start.mjs         production mode (builds first when needed)
  *   node scripts/start.mjs --dev   development mode for the web interface (hot reload)
- * Environment: API_PORT (4000), WEB_PORT (3000), DATABASE_URL (optional), ATLAS_DATA_DIR (./data).
+ * Environment: API_PORT (4000), WEB_PORT (3000), DATABASE_URL (optional), BUNYAN_DATA_DIR (./data).
  */
 import { spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -40,11 +40,11 @@ if (!fs.existsSync(path.join(root, 'node_modules'))) {
 const libBuilt = fs.existsSync(path.join(root, 'libs', 'metamodel', 'dist', 'index.js'));
 const apiBuilt = fs.existsSync(path.join(root, 'apps', 'api', 'dist', 'main.js'));
 const webBuilt = fs.existsSync(path.join(root, 'apps', 'web', '.next', 'BUILD_ID'));
-if (!libBuilt) run(npm, ['run', 'build', '-w', '@atlas/metamodel']);
-if (!apiBuilt) run(npm, ['run', 'build', '-w', '@atlas/api']);
-if (!dev && !webBuilt) run(npm, ['run', 'build', '-w', '@atlas/web']);
+if (!libBuilt) run(npm, ['run', 'build', '-w', '@bunyan/metamodel']);
+if (!apiBuilt) run(npm, ['run', 'build', '-w', '@bunyan/api']);
+if (!dev && !webBuilt) run(npm, ['run', 'build', '-w', '@bunyan/web']);
 
-const env = { ...process.env, API_PORT: apiPort, ATLAS_API_URL: `http://127.0.0.1:${apiPort}`, NODE_ENV: dev ? 'development' : 'production' };
+const env = { ...process.env, API_PORT: apiPort, BUNYAN_API_URL: `http://127.0.0.1:${apiPort}`, NODE_ENV: dev ? 'development' : 'production' };
 const children = [];
 function start(name, args, cwd) {
   const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -91,6 +91,6 @@ if (!(await waitFor(`http://127.0.0.1:${apiPort}/health`, 180_000))) {
   const nextBin = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
   start('web', [nextBin, dev ? 'dev' : 'start', '-p', webPort], path.join(root, 'apps', 'web'));
   if (await waitFor(`http://127.0.0.1:${webPort}/login`, 180_000)) {
-    console.log(`\n  ATLAS is running:  http://localhost:${webPort}\n  Sign in with a user from private/users.xlsx (stop with Ctrl+C)\n`);
+    console.log(`\n  Bunyan is running:  http://localhost:${webPort}\n  Sign in with a user from private/users.xlsx (stop with Ctrl+C)\n`);
   }
 }

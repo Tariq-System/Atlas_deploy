@@ -196,7 +196,7 @@ export default function ObjectPage() {
                         children: t('repo.attributes')
                     }),
                     /*#__PURE__*/ _jsx("div", {
-                        className: "atlas-surface",
+                        className: "bunyan-surface",
                         "data-pad": "true",
                         children: /*#__PURE__*/ _jsxs("dl", {
                             className: "kv",
@@ -237,7 +237,7 @@ export default function ObjectPage() {
                                 children: t('repo.outgoing')
                             }),
                             /*#__PURE__*/ _jsx("div", {
-                                className: "atlas-surface",
+                                className: "bunyan-surface",
                                 children: o.outgoing.length ? /*#__PURE__*/ _jsx("ul", {
                                     className: "rel-list",
                                     children: o.outgoing.map((r)=>relRow(r, 'out'))
@@ -260,7 +260,7 @@ export default function ObjectPage() {
                                 children: t('repo.incoming')
                             }),
                             /*#__PURE__*/ _jsx("div", {
-                                className: "atlas-surface",
+                                className: "bunyan-surface",
                                 children: o.incoming.length ? /*#__PURE__*/ _jsx("ul", {
                                     className: "rel-list",
                                     children: o.incoming.map((r)=>relRow(r, 'in'))
@@ -282,7 +282,7 @@ export default function ObjectPage() {
                         children: t('repo.history')
                     }),
                     /*#__PURE__*/ _jsx("div", {
-                        className: "atlas-surface table-scroll",
+                        className: "bunyan-surface table-scroll",
                         children: /*#__PURE__*/ _jsxs("table", {
                             className: "data-table",
                             children: [

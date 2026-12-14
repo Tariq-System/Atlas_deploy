@@ -38,7 +38,7 @@ let pages = 0;
 
 for (const locale of ['en', 'ar']) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: locale === 'ar' ? 'ar-SA' : 'en-GB' });
-  await context.addCookies([{ name: 'atlas_locale', value: locale, url: base }]);
+  await context.addCookies([{ name: 'bunyan_locale', value: locale, url: base }]);
   const page = await context.newPage();
 
   const audit = async (label) => {
@@ -83,7 +83,7 @@ for (const locale of ['en', 'ar']) {
     '/metamodel?tab=types', '/metamodel?tab=relationships', '/metamodel?tab=viewpoints', '/metamodel?tab=definition', '/metamodel?tab=templates',
     '/governance/change-sets', `/governance/change-sets/${cs}`, '/governance/policy', '/governance/workflows', '/approvals', '/tasks',
     '/questionnaires', `/questionnaires/${qn}`, '/notifications', '/security',
-    '/admin/audit', '/admin/users', '/admin/identity', '/admin/backups', '/admin/isolation',
+    '/services', '/guide', '/departments', '/requests', '/admin/audit', '/admin/users', '/admin/identity', '/admin/backups', '/admin/isolation',
   ];
   for (const r of routes) {
     await page.goto(`${base}${r}`);

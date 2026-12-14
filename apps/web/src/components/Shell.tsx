@@ -12,9 +12,12 @@ import { useI18n } from '@/i18n';
 import { Icon, Loading, Logo, ToastProvider } from './ui';
 import { NotificationBell } from './NotificationBell';
 import { Assistant } from './Assistant';
+import { RequestAttention } from './RequestAttention';
+import { NavTree } from './NavTree';
+import { CommandPalette } from './CommandPalette';
 const NAV = [
     {
-        label: 'nav.sec.architecture',
+        label: 'nav.sec.start',
         items: [
             {
                 href: '/',
@@ -22,6 +25,21 @@ const NAV = [
                 icon: 'home',
                 exact: true
             },
+            {
+                href: '/services',
+                label: 'nav.services',
+                icon: 'list'
+            },
+            {
+                href: '/guide',
+                label: 'nav.guide',
+                icon: 'help'
+            }
+        ]
+    },
+    {
+        label: 'nav.sec.architecture',
+        items: [
             {
                 href: '/repository',
                 label: 'nav.repository',
@@ -144,6 +162,21 @@ export function Shell(param) {
     const pathname = usePathname();
     const router = useRouter();
     const [open, setOpen] = useState(false);
+    const [rail, setRail] = useState(false);
+    const [tree, setTree] = useState(null);
+    useEffect(()=>{
+        try {
+            setRail(localStorage.getItem('bunyan_nav_rail') === '1');
+        } catch (e) {}
+    }, []);
+    function toggleRail() {
+        setRail((r)=>{
+            try {
+                localStorage.setItem('bunyan_nav_rail', r ? '0' : '1');
+            } catch (e) {}
+            return !r;
+        });
+    }
     const me = useFetch('/auth/me');
     const inbox = useFetch('/governance/inbox');
     const main = useRef(null);
@@ -169,7 +202,23 @@ export function Shell(param) {
     const approvals = (_inbox_data_awaitingMe_length = (_inbox_data = inbox.data) === null || _inbox_data === void 0 ? void 0 : _inbox_data.awaitingMe.length) !== null && _inbox_data_awaitingMe_length !== void 0 ? _inbox_data_awaitingMe_length : 0;
     const bleed = BLEED.test(pathname);
     const active = (item)=>item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/');
-    const current = NAV.flatMap((s)=>s.items).find(active);
+    const visible = NAV.map((s)=>({
+            ...s,
+            items: s.items.filter((i)=>!i.permission || user.permissions.includes(i.permission))
+        })).filter((s)=>s.items.length);
+    const current = visible.flatMap((s)=>s.items).find(active);
+    const currentSection = visible.find((s)=>s.items.includes(current));
+    const entries = visible.flatMap((s)=>s.items.map((i)=>({
+            ...i,
+            section: s.label
+        }))).concat([
+        {
+            href: '/security',
+            label: 'nav.mySecurity',
+            icon: 'user',
+            section: 'nav.sec.start'
+        }
+    ]);
     const other = locale === 'ar' ? 'en' : 'ar';
     async function signOut() {
         await api('/auth/logout', {
@@ -186,7 +235,7 @@ export function Shell(param) {
         const dark = root.getAttribute('data-mode') === 'dark' || !root.getAttribute('data-mode') && window.matchMedia('(prefers-color-scheme: dark)').matches;
         const next = dark ? 'light' : 'dark';
         root.setAttribute('data-mode', next);
-        document.cookie = "atlas_mode=".concat(next, "; path=/; max-age=31536000; samesite=lax");
+        document.cookie = "bunyan_mode=".concat(next, "; path=/; max-age=31536000; samesite=lax");
     }
     var _parseName_title;
     return /*#__PURE__*/ _jsx(MeProvider, {
@@ -196,6 +245,7 @@ export function Shell(param) {
                 /*#__PURE__*/ _jsxs("div", {
                     className: "shell",
                     "data-menu": open ? 'open' : 'closed',
+                    "data-rail": rail,
                     children: [
                         /*#__PURE__*/ _jsxs("nav", {
                             className: "shell-nav",
@@ -223,49 +273,30 @@ export function Shell(param) {
                                         })
                                     ]
                                 }),
-                                NAV.map((section)=>{
-                                    const items = section.items.filter((i)=>!i.permission || user.permissions.includes(i.permission));
-                                    if (!items.length) return null;
-                                    return /*#__PURE__*/ _jsxs("div", {
-                                        children: [
-                                            /*#__PURE__*/ _jsx("div", {
-                                                className: "nav-section",
-                                                children: t(section.label)
-                                            }),
-                                            items.map((item)=>/*#__PURE__*/ _jsxs(Link, {
-                                                    href: item.href,
-                                                    className: "atlas-nav",
-                                                    "aria-current": active(item) ? 'page' : undefined,
-                                                    children: [
-                                                        /*#__PURE__*/ _jsxs("span", {
-                                                            className: "atlas-nav-label",
-                                                            children: [
-                                                                /*#__PURE__*/ _jsx(Icon, {
-                                                                    name: item.icon
-                                                                }),
-                                                                /*#__PURE__*/ _jsx("span", {
-                                                                    children: t(item.label)
-                                                                })
-                                                            ]
-                                                        }),
-                                                        item.badge === 'approvals' && approvals > 0 ? /*#__PURE__*/ _jsx("span", {
-                                                            className: "atlas-nav-count",
-                                                            children: approvals
-                                                        }) : null
-                                                    ]
-                                                }, item.href))
-                                        ]
-                                    }, section.label);
+                                /*#__PURE__*/ _jsx(NavTree, {
+                                    sections: visible,
+                                    active: active,
+                                    approvals: approvals,
+                                    pathname: pathname,
+                                    rail: rail,
+                                    t: t,
+                                    onCollapseAll: setTree
                                 }),
+                                !rail && tree ? /*#__PURE__*/ _jsx("button", {
+                                    type: "button",
+                                    className: "nav-tool",
+                                    onClick: tree.toggle,
+                                    children: t(tree.allClosed ? 'nav.expandAll' : 'nav.collapseAll')
+                                }) : null,
                                 /*#__PURE__*/ _jsx("div", {
                                     className: "nav-spacer"
                                 }),
                                 /*#__PURE__*/ _jsx(Link, {
                                     href: "/security",
-                                    className: "atlas-nav",
+                                    className: "bunyan-nav",
                                     "aria-current": pathname.startsWith('/security') ? 'page' : undefined,
                                     children: /*#__PURE__*/ _jsxs("span", {
-                                        className: "atlas-nav-label",
+                                        className: "bunyan-nav-label",
                                         children: [
                                             /*#__PURE__*/ _jsx(Icon, {
                                                 name: "user"
@@ -275,6 +306,26 @@ export function Shell(param) {
                                             })
                                         ]
                                     })
+                                }),
+                                /*#__PURE__*/ _jsxs("button", {
+                                    type: "button",
+                                    className: "bunyan-nav nav-rail-btn",
+                                    onClick: toggleRail,
+                                    "aria-pressed": rail,
+                                    title: t(rail ? 'nav.expandSidebar' : 'nav.collapseSidebar'),
+                                    children: [
+                                        /*#__PURE__*/ _jsxs("span", {
+                                            className: "bunyan-nav-label",
+                                            children: [
+                                                /*#__PURE__*/ _jsx(Icon, {
+                                                    name: "panel"
+                                                }),
+                                                /*#__PURE__*/ _jsx("span", {
+                                                    children: t(rail ? 'nav.expandSidebar' : 'nav.collapseSidebar')
+                                                })
+                                            ]
+                                        })
+                                    ]
                                 })
                             ]
                         }),
@@ -297,15 +348,32 @@ export function Shell(param) {
                                         name: "menu"
                                     })
                                 }),
-                                /*#__PURE__*/ _jsx("span", {
+                                /*#__PURE__*/ _jsxs("span", {
                                     className: "top-title",
-                                    children: current ? t(current.label) : t('app.name')
+                                    children: [
+                                        currentSection ? /*#__PURE__*/ _jsxs("span", {
+                                            className: "top-crumb hide-narrow",
+                                            children: [
+                                                t(currentSection.label),
+                                                /*#__PURE__*/ _jsx("span", {
+                                                    className: "crumb-sep",
+                                                    "aria-hidden": "true",
+                                                    children: "\u203A"
+                                                })
+                                            ]
+                                        }) : null,
+                                        current ? t(current.label) : t('app.name')
+                                    ]
+                                }),
+                                /*#__PURE__*/ _jsx(CommandPalette, {
+                                    entries: entries,
+                                    t: t
                                 }),
                                 /*#__PURE__*/ _jsx("span", {
                                     className: "top-spacer"
                                 }),
                                 /*#__PURE__*/ _jsx("a", {
-                                    className: "atlas-btn",
+                                    className: "bunyan-btn",
                                     href: "/api/locale?l=".concat(other, "&next=").concat(encodeURIComponent(pathname)),
                                     lang: other,
                                     hrefLang: other,
@@ -341,7 +409,7 @@ export function Shell(param) {
                                             ]
                                         }),
                                         /*#__PURE__*/ _jsx("span", {
-                                            className: "atlas-badge",
+                                            className: "bunyan-badge",
                                             "data-tone": "accent",
                                             children: t("role.".concat(user.role))
                                         }),
@@ -372,8 +440,11 @@ export function Shell(param) {
                             tabIndex: -1,
                             children: /*#__PURE__*/ _jsx("div", {
                                 className: "shell-content",
-                                children: /*#__PURE__*/ _jsx(CatalogProvider, {
-                                    children: children
+                                children: /*#__PURE__*/ _jsxs(CatalogProvider, {
+                                    children: [
+                                        bleed ? null : /*#__PURE__*/ _jsx(RequestAttention, {}),
+                                        children
+                                    ]
                                 })
                             })
                         })

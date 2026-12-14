@@ -20,21 +20,21 @@ export class CryptoService {
 
   constructor(@Inject(CONFIG) cfg: AppConfig) {
     const keyDir = path.join(cfg.dataDir, 'keys');
-    const fromEnv = process.env.ATLAS_MASTER_KEY;
+    const fromEnv = process.env.BUNYAN_MASTER_KEY;
     if (fromEnv) {
       this.master = Buffer.from(fromEnv, 'hex');
-      if (this.master.length !== 32) throw new Error('ATLAS_MASTER_KEY must be 64 hex characters (32 bytes)');
-    } else if (process.env.NODE_ENV === 'production' && process.env.ATLAS_ALLOW_GENERATED_KEYS !== 'true') {
+      if (this.master.length !== 32) throw new Error('BUNYAN_MASTER_KEY must be 64 hex characters (32 bytes)');
+    } else if (process.env.NODE_ENV === 'production' && process.env.BUNYAN_ALLOW_GENERATED_KEYS !== 'true') {
       // hosting: a key generated on a disk that can be replaced would make stored secrets unreadable after a redeploy
-      throw new Error('ATLAS_MASTER_KEY is required in production (64 hex characters). Set ATLAS_ALLOW_GENERATED_KEYS=true only when ATLAS_DATA_DIR is a persistent disk.');
+      throw new Error('BUNYAN_MASTER_KEY is required in production (64 hex characters). Set BUNYAN_ALLOW_GENERATED_KEYS=true only when BUNYAN_DATA_DIR is a persistent disk.');
     } else {
       this.master = this.loadOrCreate(path.join(keyDir, 'master.key'), () => crypto.randomBytes(32).toString('hex'), 'hex');
     }
 
-    const pemFile = process.env.ATLAS_AUDIT_SIGNING_KEY_FILE;
+    const pemFile = process.env.BUNYAN_AUDIT_SIGNING_KEY_FILE;
     let pem: string;
-    if (process.env.ATLAS_AUDIT_SIGNING_KEY_B64) {
-      pem = Buffer.from(process.env.ATLAS_AUDIT_SIGNING_KEY_B64, 'base64').toString('utf8');
+    if (process.env.BUNYAN_AUDIT_SIGNING_KEY_B64) {
+      pem = Buffer.from(process.env.BUNYAN_AUDIT_SIGNING_KEY_B64, 'base64').toString('utf8');
     } else if (pemFile) {
       pem = fs.readFileSync(pemFile, 'utf8');
     } else {
@@ -61,7 +61,7 @@ export class CryptoService {
   }
 
   private derive(label: string): Buffer {
-    return Buffer.from(crypto.hkdfSync('sha256', this.master, Buffer.alloc(0), `atlas:${label}`, 32));
+    return Buffer.from(crypto.hkdfSync('sha256', this.master, Buffer.alloc(0), `bunyan:${label}`, 32));
   }
 
   sha256(data: string | Buffer): string {
@@ -87,12 +87,12 @@ export class CryptoService {
     return this.decryptBytes(Buffer.from(blob, 'base64'), this.derive('secrets')).toString('utf8');
   }
 
-  /** Key used for backups: ATLAS_BACKUP_KEY (64 hex chars) when set, else derived from the master key. */
+  /** Key used for backups: BUNYAN_BACKUP_KEY (64 hex chars) when set, else derived from the master key. */
   backupKey(): Buffer {
-    const env = process.env.ATLAS_BACKUP_KEY;
+    const env = process.env.BUNYAN_BACKUP_KEY;
     if (env) {
       const key = Buffer.from(env, 'hex');
-      if (key.length !== 32) throw new Error('ATLAS_BACKUP_KEY must be 64 hex characters (32 bytes)');
+      if (key.length !== 32) throw new Error('BUNYAN_BACKUP_KEY must be 64 hex characters (32 bytes)');
       return key;
     }
     return this.derive('backups');

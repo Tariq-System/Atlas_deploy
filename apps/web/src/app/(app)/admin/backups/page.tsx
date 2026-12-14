@@ -82,13 +82,13 @@ export default function BackupsPage() {
             }),
             list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
             list.data && list.data.length === 0 ? /*#__PURE__*/ _jsx("div", {
-                className: "atlas-surface",
+                className: "bunyan-surface",
                 children: /*#__PURE__*/ _jsx(Empty, {
                     children: t('backup.empty')
                 })
             }) : null,
             list.data && list.data.length > 0 ? /*#__PURE__*/ _jsx("div", {
-                className: "atlas-surface table-scroll",
+                className: "bunyan-surface table-scroll",
                 children: /*#__PURE__*/ _jsxs("table", {
                     className: "data-table",
                     children: [
@@ -190,7 +190,7 @@ export default function BackupsPage() {
                                                         children: busy === b.id ? t('common.loading') : t('backup.runTest')
                                                     }),
                                                     /*#__PURE__*/ _jsxs("a", {
-                                                        className: "atlas-btn",
+                                                        className: "bunyan-btn",
                                                         "data-size": "sm",
                                                         href: "/api/proxy/admin/backups/".concat(b.id, "/download"),
                                                         download: true,
@@ -212,7 +212,7 @@ export default function BackupsPage() {
                 })
             }) : null,
             report ? /*#__PURE__*/ _jsxs("section", {
-                className: "atlas-surface section",
+                className: "bunyan-surface section",
                 "data-pad": "true",
                 "aria-labelledby": "h-report",
                 style: {

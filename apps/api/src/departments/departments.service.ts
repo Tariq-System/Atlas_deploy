@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { can } from '@atlas/metamodel';
+import { can } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';
@@ -30,6 +30,14 @@ const REQ_COLS = `r.id, r.seq, r.title, r.amount::float8 as amount, r.years, r.s
 const REQ_FROM = 'from project_requests r join departments d on d.id = r.department_id join users u on u.id = r.requester_id';
 
 const MAX_MONEY = 1e12;
+
+/** Text compared for duplicates: case, diacritics, punctuation and spacing do not matter. */
+export const normText = (v: unknown): string =>
+  String(v ?? '')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 
 export interface DepartmentInput {
   nameAr?: string;
@@ -64,6 +72,7 @@ export class DepartmentsService {
       await q.query(
         `with recursive t as (
            select id from departments where manager_id = $1 or advisor_id = $1 or secondary_advisor_id = $1
+           or exists (select 1 from department_delegates x where x.department_id = departments.id and x.user_id = $1)
            union
            select d.id from departments d join t on d.parent_id = t.id
          ) select id from t`,
@@ -78,13 +87,42 @@ export class DepartmentsService {
     if (ids && !ids.has(id)) throw notFound('department_not_found');
   }
 
+  /** The manager of a department and the people an administrator authorised to act for it. */
+  private async actors(q: Q, departmentId: string): Promise<string[]> {
+    const m = (await q.query('select manager_id from departments where id = $1', [departmentId])).rows[0]?.manager_id;
+    const d = (await q.query('select user_id from department_delegates where department_id = $1', [departmentId])).rows.map((r: any) => r.user_id);
+    return [...new Set([m, ...d].filter(Boolean))] as string[];
+  }
+
+  private async isActor(q: Q, departmentId: string, userId: string): Promise<boolean> {
+    return (await this.actors(q, departmentId)).includes(userId);
+  }
+
+  /** An administrator sets who may file and follow the requests of a department besides its manager. */
+  async setDelegates(ctx: AuthCtx, id: string, input: { userIds?: string[] }) {
+    if (!isUuid(id)) throw notFound('department_not_found');
+    const ids = [...new Set(Array.isArray(input?.userIds) ? input.userIds : [])];
+    if (ids.length > 20 || ids.some((x) => !isUuid(x))) throw badRequest('invalid_delegates');
+    return this.db.tx(ctx, async (q) => {
+      if (!(await q.query('select 1 from departments where id = $1', [id])).rows.length) throw notFound('department_not_found');
+      for (const u of ids) if (!(await q.query("select 1 from users where id = $1 and status = 'active'", [u])).rows.length) throw badRequest('invalid_delegates');
+      await q.query('delete from department_delegates where department_id = $1', [id]);
+      for (const u of ids) await q.query('insert into department_delegates(org_id, department_id, user_id) values ($1,$2,$3)', [ctx.orgId, id, u]);
+      await this.audit.log(q, this.auth.actor(ctx), { action: 'department.delegates_set', entityType: 'department', entityId: id, details: { count: ids.length } });
+      if (ids.length) await this.notifications.notify(q, ctx.orgId, ids, 'request_delegate_added', { actor: ctx.username }, `/departments/${id}`);
+      return { ok: true, userIds: ids };
+    });
+  }
+
   // ----------------------------------------------------------- departments
 
   async list(ctx: AuthCtx) {
     return this.db.tx(ctx, async (q) => {
       const ids = await this.visibleIds(q, ctx);
       const rows = (await q.query(`select ${deptCols()} ${DEPT_FROM} order by d.name_en`)).rows;
-      return { aiEnabled: this.ai.enabled, rows: ids ? rows.filter((r: any) => ids.has(r.id)) : rows };
+      const mine = new Set((await q.query('select department_id from department_delegates where user_id = $1', [ctx.userId])).rows.map((r: any) => r.department_id));
+      const withFlag = rows.map((r: any) => ({ ...r, canRequest: r.managerId === ctx.userId || mine.has(r.id) }));
+      return { aiEnabled: this.ai.enabled, rows: ids ? withFlag.filter((r: any) => ids.has(r.id)) : withFlag };
     });
   }
 
@@ -95,8 +133,9 @@ export class DepartmentsService {
       const row = (await q.query(`select ${deptCols()}, d.scope_text as scope, d.directions_text as directions, d.characteristics_text as characteristics, d.profile_source as "profileSource" ${DEPT_FROM} where d.id = $1`, [id])).rows[0];
       if (!row) throw notFound('department_not_found');
       const canEditProfile = can(ctx.role, 'dept.manage') || row.managerId === ctx.userId;
-      const canRequest = row.managerId === ctx.userId;
-      return { ...row, aiEnabled: this.ai.enabled, canEditProfile, canRequest };
+      const delegates = (await q.query('select u.id, u.name from department_delegates x join users u on u.id = x.user_id where x.department_id = $1 order by u.name', [id])).rows;
+      const canRequest = row.managerId === ctx.userId || delegates.some((x: any) => x.id === ctx.userId);
+      return { ...row, aiEnabled: this.ai.enabled, canEditProfile, canRequest, delegates, canSetDelegates: can(ctx.role, 'dept.manage') };
     });
   }
 
@@ -289,7 +328,7 @@ export class DepartmentsService {
       if (ids && !ids.has(r.departmentId) && r.requesterId !== ctx.userId) throw notFound('request_not_found');
       const dept = (await q.query(`select ${deptCols()} ${DEPT_FROM} where d.id = $1`, [r.departmentId])).rows[0];
       const events = (await q.query('select id, kind, actor_name as "actorName", note, created_at as "createdAt" from request_events where request_id = $1 order by created_at, id', [id])).rows;
-      const isManager = dept.managerId === ctx.userId || r.requesterId === ctx.userId;
+      const isManager = dept.managerId === ctx.userId || r.requesterId === ctx.userId || (await this.isActor(q, r.departmentId, ctx.userId));
       const allocations = (
         await q.query(
           `select a.fiscal_year as year, a.amount::float8 as amount,
@@ -305,6 +344,7 @@ export class DepartmentsService {
         allocations,
         expenses,
         canTrack: r.status === 'approved' && (dept.managerId === ctx.userId || can(ctx.role, 'dept.manage')),
+        autoDecided: r.decidedBy === 'ai' || r.decidedBy === 'budget',
         events,
         canConsult: isManager && r.status === 'rejected' && !!(dept.advisorId || dept.secondaryAdvisorId),
         canClarify: isManager && r.status === 'clarification',
@@ -334,6 +374,19 @@ export class DepartmentsService {
   }
 
   /**
+   * A request is a duplicate when the same department already has one with the same title that is still alive
+   * (approved, with an advisor, or waiting for clarification), or one with the same title, description and amount.
+   * Sending a rejected request again as a follow-up of that request is not a duplicate.
+   */
+  private async assertNotDuplicate(q: Q, departmentId: string, title: string, description: string, amount: number, previousId: string | null): Promise<void> {
+    const rows = (await q.query('select id, title, description, amount::float8 as amount, status from project_requests where department_id = $1', [departmentId])).rows;
+    const t = normText(title);
+    const d = normText(description);
+    const hit = rows.find((x: any) => x.id !== previousId && normText(x.title) === t && (['approved', 'consult', 'clarification'].includes(x.status) || (normText(x.description) === d && Math.abs(x.amount - amount) < 0.005)));
+    if (hit) throw conflict('duplicate_request', { existingId: hit.id });
+  }
+
+  /**
    * Submit a project request. The budget is checked in code (not by the model). If it fits, the language model
    * compares the request with the department profile. A rejection is final for this request; the department may
    * ask for a consultation, or submit a new request.
@@ -359,12 +412,13 @@ export class DepartmentsService {
     const dept = await this.db.tx(ctx, async (q) => {
       const d = (await q.query('select id, manager_id, advisor_id, secondary_advisor_id, scope_text, directions_text, characteristics_text from departments where id = $1', [departmentId])).rows[0];
       if (!d) throw notFound('department_not_found');
-      if (d.manager_id !== ctx.userId) throw forbidden('permission_denied');
+      if (!(await this.isActor(q, departmentId, ctx.userId))) throw forbidden('permission_denied');
       if (!d.scope_text) throw badRequest('profile_required');
       if (previous) {
         const p = (await q.query('select department_id, status from project_requests where id = $1', [previous])).rows[0];
         if (!p || p.department_id !== departmentId || !['rejected', 'final_rejected'].includes(p.status)) throw badRequest('invalid_previous_request');
       }
+      await this.assertNotDuplicate(q, departmentId, title, description, money, previous || null);
       return { ...d, rows: await this.scheduleRemaining(q, departmentId, schedule) };
     });
 
@@ -374,6 +428,8 @@ export class DepartmentsService {
 
     return this.db.tx(ctx, async (q) => {
       await q.query('select 1 from departments where id = $1 for update', [departmentId]);
+      // a second identical submit that raced past the first check is stopped here, under the department lock
+      await this.assertNotDuplicate(q, departmentId, title, description, money, previous || null);
       const rows = await this.scheduleRemaining(q, departmentId, schedule); // may have changed while the model was thinking
       const over = this.firstOver(rows);
       let status: 'approved' | 'rejected' | 'consult';
@@ -417,6 +473,11 @@ export class DepartmentsService {
       await this.event(q, ctx.orgId, r.id, status === 'approved' ? 'auto_approved' : status === 'consult' ? 'forwarded_to_advisor' : 'auto_rejected', null, reasonText);
       await this.audit.log(q, this.auth.actor(ctx), { action: `request.${status === 'consult' ? 'forwarded' : status}`, entityType: 'project_request', entityId: r.id, details: { amount: money, decidedBy, reason: reasonCode } });
       if (status === 'consult' && advisorId) await this.notifications.notify(q, ctx.orgId, [dept.advisor_id, dept.secondary_advisor_id].filter(Boolean), 'consult_requested', { title, actor: ctx.username }, `/requests/${r.id}`);
+      // the manager, the authorised people and the requester are told, in their notifications, what the system decided
+      if (status === 'rejected' || status === 'approved') {
+        const audience = [...(await this.actors(q, departmentId)), ctx.userId];
+        await this.notifications.notify(q, ctx.orgId, audience, status === 'rejected' ? 'request_auto_rejected' : 'request_auto_approved', { title, by: decidedBy ?? 'ai' }, `/requests/${r.id}`);
+      }
       return { id: r.id, status, decidedBy, reasonCode, reasonText, remaining: rows[0].remaining, schedule: rows };
     });
   }
@@ -428,7 +489,7 @@ export class DepartmentsService {
     return this.db.tx(ctx, async (q) => {
       const r = (await q.query('select r.*, d.manager_id, d.advisor_id as dept_advisor, d.secondary_advisor_id as dept_secondary from project_requests r join departments d on d.id = r.department_id where r.id = $1 for update of r', [id])).rows[0];
       if (!r) throw notFound('request_not_found');
-      if (r.manager_id !== ctx.userId && r.requester_id !== ctx.userId) throw forbidden('permission_denied');
+      if (r.manager_id !== ctx.userId && r.requester_id !== ctx.userId && !(await this.isActor(q, r.department_id, ctx.userId))) throw forbidden('permission_denied');
       if (r.status !== 'rejected') throw conflict('wrong_state');
       const advisors = [r.dept_advisor, r.dept_secondary].filter(Boolean);
       if (!advisors.length) throw conflict('no_advisor');
@@ -486,7 +547,7 @@ export class DepartmentsService {
     return this.db.tx(ctx, async (q) => {
       const r = (await q.query('select r.*, d.manager_id, d.advisor_id as dept_advisor, d.secondary_advisor_id as dept_secondary from project_requests r join departments d on d.id = r.department_id where r.id = $1 for update of r', [id])).rows[0];
       if (!r) throw notFound('request_not_found');
-      if (r.manager_id !== ctx.userId && r.requester_id !== ctx.userId) throw forbidden('permission_denied');
+      if (r.manager_id !== ctx.userId && r.requester_id !== ctx.userId && !(await this.isActor(q, r.department_id, ctx.userId))) throw forbidden('permission_denied');
       if (r.status !== 'clarification') throw conflict('wrong_state');
       let description = r.description;
       if (input.description !== undefined) {
@@ -508,6 +569,25 @@ export class DepartmentsService {
       await this.audit.log(q, this.auth.actor(ctx), { action: 'consult.clarified', entityType: 'project_request', entityId: id });
       await this.notifications.notify(q, ctx.orgId, [r.dept_advisor, r.dept_secondary].filter(Boolean), 'consult_requested', { title: r.title, actor: ctx.username }, `/requests/${id}`);
       return { ok: true };
+    });
+  }
+
+  /** What waits for the caller, shown as a message at the top of every page. */
+  async attention(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const advise = (
+        await q.query(`select r.id from project_requests r join departments d on d.id = r.department_id where r.status = 'consult' and (d.advisor_id = $1 or d.secondary_advisor_id = $1) order by r.created_at`, [ctx.userId])
+      ).rows;
+      const mineWhere = `(r.requester_id = $1 or d.manager_id = $1 or exists (select 1 from department_delegates x where x.department_id = d.id and x.user_id = $1))`;
+      const rejected = (
+        await q.query(`select r.id from project_requests r join departments d on d.id = r.department_id where r.status = 'rejected' and r.decided_by in ('ai','budget') and ${mineWhere} order by r.created_at desc`, [ctx.userId])
+      ).rows;
+      const clarify = (await q.query(`select r.id from project_requests r join departments d on d.id = r.department_id where r.status = 'clarification' and ${mineWhere} order by r.created_at desc`, [ctx.userId])).rows;
+      return {
+        awaitingAdvice: { count: advise.length, firstId: advise[0]?.id ?? null },
+        autoRejected: { count: rejected.length, firstId: rejected[0]?.id ?? null },
+        needsClarification: { count: clarify.length, firstId: clarify[0]?.id ?? null },
+      };
     });
   }
 }

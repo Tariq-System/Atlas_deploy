@@ -70,6 +70,18 @@ export class DepartmentsController {
     return this.svc.submit(ctx, id, body ?? {});
   }
 
+  @Authenticated()
+  @Get('requests/attention')
+  attention(@Auth() ctx: AuthCtx) {
+    return this.svc.attention(ctx);
+  }
+
+  @RequirePermission('dept.manage')
+  @Put('departments/:id/delegates')
+  delegates(@Auth() ctx: AuthCtx, @Param('id') id: string, @Body() body: any) {
+    return this.svc.setDelegates(ctx, id, body ?? {});
+  }
+
   @RequirePermission('repo.read')
   @Get('requests/:id')
   request(@Auth() ctx: AuthCtx, @Param('id') id: string) {

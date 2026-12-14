@@ -73,7 +73,7 @@ export default function IsolationPage() {
                         ]
                     }),
                     check ? /*#__PURE__*/ _jsxs("section", {
-                        className: "atlas-surface section",
+                        className: "bunyan-surface section",
                         "data-pad": "true",
                         "aria-labelledby": "h-check",
                         children: [
@@ -132,7 +132,7 @@ export default function IsolationPage() {
                                 children: t('iso.tableList')
                             }),
                             /*#__PURE__*/ _jsx("div", {
-                                className: "atlas-surface table-scroll",
+                                className: "bunyan-surface table-scroll",
                                 children: /*#__PURE__*/ _jsxs("table", {
                                     className: "data-table",
                                     children: [

@@ -4,6 +4,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import Link from 'next/link';
 import { ErrorBox, Loading, Metric, PageHead } from '@/components/ui';
 import { Person, StateBadge } from '@/components/common';
+import { HomeHero } from '@/components/HomeHero';
 import { useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
@@ -24,6 +25,7 @@ export default function CommandCentre() {
     var _stats_data_objects, _stats_data_objects1, _stats_data_relationships, _stats_data_diagrams, _stats_data_withoutOwner, _stats_data_withoutOwner1, _inbox_data_awaitingMe_length, _inbox_data_awaitingMe_length1, _summary_data_applied, _tasks_data_rows_length, _inbox_data_awaitingMe, _tasks_data_rows;
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
+            /*#__PURE__*/ _jsx(HomeHero, {}),
             /*#__PURE__*/ _jsx(PageHead, {
                 eyebrow: t('dash.eyebrow'),
                 title: t('dash.title'),
@@ -156,7 +158,7 @@ export default function CommandCentre() {
                         className: "grid-2",
                         children: [
                             /*#__PURE__*/ _jsxs("div", {
-                                className: "atlas-surface",
+                                className: "bunyan-surface",
                                 "data-pad": "true",
                                 children: [
                                     /*#__PURE__*/ _jsxs("div", {
@@ -208,7 +210,7 @@ export default function CommandCentre() {
                                 ]
                             }),
                             /*#__PURE__*/ _jsxs("div", {
-                                className: "atlas-surface",
+                                className: "bunyan-surface",
                                 "data-pad": "true",
                                 children: [
                                     /*#__PURE__*/ _jsxs("div", {

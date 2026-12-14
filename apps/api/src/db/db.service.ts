@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CONFIG, AppConfig } from '../config';
-import { MIGRATIONS, ROLE_ACCESS_SQL } from './migrations';
+import { LEGACY_ROLE_RENAME_SQL, MIGRATIONS, ROLE_ACCESS_SQL } from './migrations';
 
 export interface QueryResult<T = any> {
   rows: T[];
@@ -28,7 +28,7 @@ type PgliteDb = import('@electric-sql/pglite').PGlite;
  * Database access. Two engines share one SQL dialect:
  *  - embedded PGlite (real PostgreSQL compiled to WebAssembly) for local runs, and
  *  - a PostgreSQL server when DATABASE_URL is set (hosting).
- * Application queries always run as the non-privileged role `atlas_app`, so the
+ * Application queries always run as the non-privileged role `bunyan_app`, so the
  * row-level security policies apply to every statement. The privileged `owner()`
  * connection is used only for migrations, seeding, backups tests and maintenance.
  */
@@ -76,6 +76,7 @@ export class DbService implements OnModuleDestroy {
   async migrate(): Promise<number[]> {
     const applied: number[] = [];
     await this.owner(async (q) => {
+      await q.exec(LEGACY_ROLE_RENAME_SQL);
       await q.exec('create table if not exists schema_migrations (version int primary key, name text not null, applied_at timestamptz not null default now())');
       const done = new Set((await q.query<{ version: number }>('select version from schema_migrations')).rows.map((r) => Number(r.version)));
       for (const m of MIGRATIONS) {
@@ -93,7 +94,7 @@ export class DbService implements OnModuleDestroy {
   /** Run `fn` in a transaction as the application role, scoped to one organization (RLS applies). */
   tx<T>(ctx: OrgCtx | null, fn: (q: Q) => Promise<T>): Promise<T> {
     return this.run(async (q) => {
-      await q.exec('set local role atlas_app');
+      await q.exec('set local role bunyan_app');
       await q.query("select set_config('app.org_id', $1, true)", [ctx?.orgId ?? '']);
       return fn(q);
     });

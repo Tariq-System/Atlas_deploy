@@ -39,13 +39,15 @@ import { errorMessage, useI18n } from '@/i18n';
     link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1',
     eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
     copy: 'M9 9h10v11H9V9Zm-4 6V4h10',
+    chevron: 'm6 9 6 6 6-6',
+    panel: 'M4 5h16v14H4zM9 5v14',
     help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-4.5v.01M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.9'
 };
 export function Icon(param) {
     let { name } = param;
     var _ICONS_name;
     return /*#__PURE__*/ _jsx("svg", {
-        className: "atlas-icon",
+        className: "bunyan-icon",
         viewBox: "0 0 24 24",
         "aria-hidden": "true",
         focusable: "false",
@@ -66,24 +68,23 @@ export function Logo(param) {
             /*#__PURE__*/ _jsx("rect", {
                 width: "32",
                 height: "32",
-                rx: "9",
-                fill: "#1d4ed8"
+                rx: "8",
+                fill: "#0a1b33"
             }),
-            /*#__PURE__*/ _jsx("path", {
-                d: "M8 24.5 16 7l8 17.5M11.2 19h9.6",
-                fill: "none",
-                stroke: "#fff",
-                strokeWidth: "3",
-                strokeLinecap: "round",
-                strokeLinejoin: "round"
-            })
+            /*#__PURE__*/ _jsx("rect", { x: "12", y: "5", width: "8", height: "5", rx: "1", fill: "#d4aa54" }),
+            /*#__PURE__*/ _jsx("rect", { x: "7", y: "11", width: "8", height: "5", rx: "1", fill: "#e9d29a" }),
+            /*#__PURE__*/ _jsx("rect", { x: "17", y: "11", width: "8", height: "5", rx: "1", fill: "#e9d29a" }),
+            /*#__PURE__*/ _jsx("rect", { x: "4", y: "17", width: "7.5", height: "5", rx: "1", fill: "#c99a3c" }),
+            /*#__PURE__*/ _jsx("rect", { x: "12.25", y: "17", width: "7.5", height: "5", rx: "1", fill: "#c99a3c" }),
+            /*#__PURE__*/ _jsx("rect", { x: "20.5", y: "17", width: "7.5", height: "5", rx: "1", fill: "#c99a3c" }),
+            /*#__PURE__*/ _jsx("circle", { cx: "16", cy: "27", r: "2", fill: "#f4f7fc" })
         ]
     });
 }
 /* ------------------------------------------------------------- basic parts */ export function Badge(param) {
     let { tone, layer, children, title } = param;
     return /*#__PURE__*/ _jsx("span", {
-        className: "atlas-badge",
+        className: "bunyan-badge",
         "data-tone": tone,
         "data-layer": layer,
         title: title,
@@ -94,7 +95,7 @@ export function Button(param) {
     let { variant, size, children, ...rest } = param;
     return /*#__PURE__*/ _jsx("button", {
         type: "button",
-        className: "atlas-btn",
+        className: "bunyan-btn",
         "data-variant": variant,
         "data-size": size,
         ...rest,
@@ -106,21 +107,21 @@ export function Metric(param) {
     const inner = /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsx("p", {
-                className: "atlas-metric-label",
+                className: "bunyan-metric-label",
                 children: label
             }),
             /*#__PURE__*/ _jsx("p", {
-                className: "atlas-metric-value",
+                className: "bunyan-metric-value",
                 children: value
             }),
             hint ? /*#__PURE__*/ _jsx("p", {
-                className: "atlas-metric-hint",
+                className: "bunyan-metric-hint",
                 children: hint
             }) : null
         ]
     });
     return /*#__PURE__*/ _jsx("div", {
-        className: "atlas-metric",
+        className: "bunyan-metric",
         "data-tone": tone,
         children: href ? /*#__PURE__*/ _jsx("a", {
             href: href,

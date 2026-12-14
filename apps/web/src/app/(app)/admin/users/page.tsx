@@ -86,7 +86,7 @@ export default function UsersPage() {
                 actions: /*#__PURE__*/ _jsx("button", {
                     type: "submit",
                     form: "user-form",
-                    className: "atlas-btn",
+                    className: "bunyan-btn",
                     "data-variant": "primary",
                     disabled: !form.name.trim() || !form.username.trim() || form.password.length < 12,
                     children: t('common.create')
@@ -169,7 +169,7 @@ export default function UsersPage() {
             }),
             list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
             /*#__PURE__*/ _jsx("div", {
-                className: "atlas-surface table-scroll",
+                className: "bunyan-surface table-scroll",
                 children: /*#__PURE__*/ _jsxs("table", {
                     className: "data-table",
                     children: [
