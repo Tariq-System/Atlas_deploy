@@ -14,6 +14,10 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { Operation, RepositoryOps } from '../repository/repository-ops';
 import { CryptoService } from '../security/crypto.service';
 import { ORG_STRUCTURE } from './org-structure';
+import { ORG_PROFILES } from './org-profiles';
+import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
+import { RAYAT_DIAGRAMS, RAYAT_OBJECTS, RAYAT_RELS } from './org-rayat';
+import { currentFiscalYear, splitAmount } from '../departments/fiscal';
 
 export interface SeedUser {
   username: string;
@@ -196,6 +200,7 @@ export class SeedService {
     } else if (fs.existsSync(this.cfg.usersFile)) users = await readUsersFile(this.cfg.usersFile);
     else this.log.warn(`Users file not found: ${this.cfg.usersFile}. No users were added.`);
 
+    if (process.env.BUNYAN_ORG_STRUCTURE !== 'off') await this.retireOrgAccounts();
     let orgId: string | null = null;
     let created = false;
     await this.db.owner(async (q) => {
@@ -223,7 +228,11 @@ export class SeedService {
     });
     if (created && this.cfg.seedDemoData && users.length) await this.demoData(orgId!);
     if (this.cfg.seedDemoData && orgId && users.length) await this.demoDepartments(orgId);
-    if (orgId && process.env.BUNYAN_ORG_STRUCTURE !== 'off') await this.loadOrgStructure(orgId);
+    if (orgId && process.env.BUNYAN_ORG_STRUCTURE !== 'off') {
+      await this.loadOrgStructure(orgId);
+      await this.loadItProjects(orgId);
+      await this.loadRayatSample(orgId);
+    }
   }
 
   /** Example department hierarchy for the departments module. Only added when the organization has no departments yet. */
@@ -259,55 +268,189 @@ export class SeedService {
     });
   }
 
+  /** Accounts made for units that are no longer in the structure are switched off, so their user names are free again. */
+  private async retireOrgAccounts(): Promise<void> {
+    const keep = new Set(ORG_STRUCTURE.map((u) => u.user?.toLowerCase()).filter(Boolean) as string[]);
+    await this.db.owner(async (q) => {
+      const rows = (
+        await q.query(
+          `select u.id, u.username from users u
+           where u.last_login_at is null and u.status = 'active' and u.role in ('contributor','department_manager')
+             and (u.name like 'مدير %' or u.name in (select name_ar from departments where org_key like 'tvtc-%'))
+             and u.id in (select manager_id from departments where org_key like 'tvtc-%' and manager_id is not null)`,
+        )
+      ).rows;
+      for (const r of rows) {
+        if (keep.has(String(r.username).toLowerCase())) continue;
+        await q.query(`update users set status = 'disabled', username = username || '.retired.' || left(id::text, 6) where id = $1`, [r.id]);
+        this.log.log(`account retired: ${r.username}`);
+      }
+    });
+  }
+
   /**
-   * Loads the organization structure (departments, deputies, offices and centers) as the department hierarchy and as
-   * organization units in the repository. Safe to run on every start: units are matched by their key, and a demo
-   * department with the same name is adopted instead of duplicated.
+   * Loads the organization structure (deputies, general departments, offices and centers) as the department hierarchy
+   * and as organization units in the repository. Safe to run on every start: units are matched by their key, a demo
+   * department with the same name is adopted instead of duplicated, and units that left the structure are removed.
    */
   private async loadOrgStructure(orgId: string): Promise<void> {
     const legacy: Record<string, string[]> = { 'tvtc-415': ['إدارة التطبيقات'] };
     await this.db.tx({ orgId }, async (q) => {
-      const rows = (await q.query('select id, name_ar, org_key, org_object_id from departments where org_id = $1', [orgId])).rows;
+      const rows = (await q.query('select id, name_ar, org_key, org_object_id, scope_text from departments where org_id = $1', [orgId])).rows;
       const byKey = new Map<string, any>(rows.filter((r) => r.org_key).map((r) => [r.org_key, r]));
       const byName = new Map<string, any>(rows.filter((r) => !r.org_key).map((r) => [r.name_ar, r]));
       const id = new Map<string, string>();
-      const fresh = new Set<string>();
+      const adopted = new Set<string>();
       let order = 0;
       for (const u of ORG_STRUCTURE) {
         order += 1;
-        let row = byKey.get(u.key) ?? byName.get(u.ar) ?? (legacy[u.key] ?? []).map((n) => byName.get(n)).find(Boolean);
+        const row = byKey.get(u.key) ?? byName.get(u.ar) ?? (legacy[u.key] ?? []).map((n) => byName.get(n)).find(Boolean);
         if (row) {
           await q.query('update departments set org_key = $2, unit_kind = $3, name_ar = $4, name_en = $5, sort_order = $6 where id = $1', [row.id, u.key, u.kind, u.ar, u.en, order]);
           id.set(u.key, row.id);
+          if (!row.org_key) adopted.add(u.key);
         } else {
           const ins = await q.query('insert into departments(org_id, name_ar, name_en, org_key, unit_kind, sort_order) values ($1,$2,$3,$4,$5,$6) returning id', [orgId, u.ar, u.en, u.key, u.kind, order]);
           id.set(u.key, ins.rows[0].id);
+          adopted.add(u.key);
         }
-        if (row?.org_object_id) fresh.delete(u.key);
-        else fresh.add(u.key);
       }
       for (const u of ORG_STRUCTURE) await q.query('update departments set parent_id = $2 where id = $1', [id.get(u.key), u.parent ? id.get(u.parent) : null]);
-      // the account of each unit is its manager, unless someone was already assigned
+
+      // the account of each unit is its manager (the general manager); a manager chosen later in the interface is kept
       for (const u of ORG_STRUCTURE) {
-        if (!u.user) continue;
-        await q.query('update departments set manager_id = (select id from users where lower(username) = lower($2) and org_id = $3) where id = $1 and manager_id is null', [id.get(u.key), u.user, orgId]);
+        if (!u.user || !u.mgr) continue;
+        await q.query(
+          `update users set name = $2, role = 'department_manager' where org_id = $3 and lower(username) = lower($1) and last_login_at is null and role in ('contributor','department_manager') and (name <> $2 or role <> 'department_manager')`,
+          [u.user, u.mgr, orgId],
+        );
+        await q.query(
+          `update departments d set manager_id = (select id from users where org_id = $3 and lower(username) = lower($2))
+           where d.id = $1 and (d.manager_id is null or $4::boolean or exists (select 1 from users m where m.id = d.manager_id and (m.status = 'disabled' or ($5::boolean and m.role = 'contributor'))))
+             and exists (select 1 from users where org_id = $3 and lower(username) = lower($2))`,
+          [id.get(u.key), u.user, orgId, adopted.has(u.key), u.key === 'tvtc-58'],
+        );
+        const p = ORG_PROFILES[u.key];
+        const old = byKey.get(u.key) ?? byName.get(u.ar);
+        if (p && !old?.scope_text) {
+          await q.query(`update departments set scope_text = $2, directions_text = $3, characteristics_text = $4, profile_source = 'manual', profile_updated_at = now() where id = $1 and scope_text = ''`, [id.get(u.key), p.scope, p.directions, p.characteristics]);
+        }
       }
-      // repository: one organization unit per department, composed under its parent unit
+      const rootProfile = ORG_PROFILES['tvtc-root'];
+      if (rootProfile) await q.query(`update departments set scope_text = $2, directions_text = $3, characteristics_text = $4, profile_source = 'manual', profile_updated_at = now() where id = $1 and scope_text = ''`, [id.get('tvtc-root'), rootProfile.scope, rootProfile.directions, rootProfile.characteristics]);
+
       const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
       if (!admin) return;
       const catalog = await this.mm.loadCatalog(q);
       const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+
+      // units that are not in the structure any more (sections removed from the first version) go, with their repository element
+      const known = ORG_STRUCTURE.map((u) => u.key);
+      const demoSections = ['إدارة التطبيقات', 'إدارة البنية التحتية'];
+      const gone = rows.filter((r) => (r.org_key && String(r.org_key).startsWith('tvtc-') && !known.includes(r.org_key)) || (!r.org_key && demoSections.includes(r.name_ar)));
+      let removed = 0;
+      for (const g of gone) {
+        const used = Number((await q.query('select count(*)::int as n from project_requests where department_id = $1', [g.id])).rows[0].n);
+        if (used) continue;
+        await q.query('update departments set parent_id = null where id = $1', [g.id]);
+        await q.query('delete from department_delegates where department_id = $1', [g.id]);
+        await q.query('update departments set parent_id = null where parent_id = $1', [g.id]);
+        await q.query('delete from departments where id = $1', [g.id]);
+        if (g.org_object_id) await make({ op: 'delete_object', targetId: g.org_object_id } as Operation);
+        removed += 1;
+      }
+
+      // repository: one organization unit per department, composed under its parent unit
       const objectOf = new Map<string, string>(rows.filter((r) => r.org_key && r.org_object_id).map((r) => [r.org_key, r.org_object_id]));
       const nameOf = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
       for (const u of ORG_STRUCTURE) {
-        if (objectOf.has(u.key) || !fresh.has(u.key)) continue;
+        if (objectOf.has(u.key)) continue;
         const parentName = u.parent ? nameOf.get(u.parent) : null;
         const o = await make({ op: 'create_object', payload: { typeKey: 'organization_unit', name: u.en, nameAr: u.ar, description: parentName ? `وحدة تنظيمية تتبع: ${parentName}.` : 'الوحدة التنظيمية الأعلى في الهيكل.', attributes: { owner: parentName ?? u.ar } } });
         objectOf.set(u.key, o.id);
         await q.query('update departments set org_object_id = $2 where id = $1', [id.get(u.key), o.id]);
         if (u.parent && objectOf.get(u.parent)) await make({ op: 'create_relationship', payload: { relation: 'composition', sourceId: objectOf.get(u.parent)!, targetId: o.id } });
       }
-      this.log.log(`organization structure loaded: ${ORG_STRUCTURE.length} units`);
+      this.log.log(`organization structure loaded: ${ORG_STRUCTURE.length} units${removed ? `, ${removed} removed` : ''}`);
+    });
+  }
+
+  /** The projects of the General Department of Information Technology, approved in its plan, over this and the next two years. */
+  private async loadItProjects(orgId: string): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      const d = (await q.query("select id, manager_id, budget from departments where org_id = $1 and org_key = 'tvtc-58'", [orgId])).rows[0];
+      if (!d) return;
+      if (Number((await q.query('select count(*)::int as n from project_requests where department_id = $1 and title = $2', [d.id, IT_PROJECTS[0].title])).rows[0].n)) return;
+      const requester = d.manager_id ?? (await q.query("select id from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0]?.id;
+      if (!requester) return;
+      if (Number(d.budget) < IT_ANNUAL_BUDGET) await q.query('update departments set budget = $2 where id = $1', [d.id, IT_ANNUAL_BUDGET]);
+      const fy = currentFiscalYear();
+      for (const p of IT_PROJECTS) {
+        const start = fy + (p.priority - 1);
+        const description = `${p.why}\nبند الميزانية: ${p.item ?? 'غير محدد'}.\nالأولوية: ${p.priority === 1 ? 'الأولى' : 'الثانية'}، وتبدأ في السنة المالية ${start}.`;
+        const r = (
+          await q.query(
+            `insert into project_requests(org_id, department_id, requester_id, title, description, amount, status, decided_by, reason_code, reason_text, years, start_year)
+             values ($1,$2,$3,$4,$5,$6,'approved',null,'imported','مشروع في خطة الإدارة المعتمدة.',$7,$8) returning id`,
+            [orgId, d.id, requester, p.title, description, p.amount, p.years, start],
+          )
+        ).rows[0];
+        for (const [i, amount] of splitAmount(p.amount, p.years).entries()) {
+          await q.query('insert into request_allocations(org_id, request_id, fiscal_year, amount) values ($1,$2,$3,$4)', [orgId, r.id, start + i, amount]);
+        }
+        await q.query("insert into request_events(org_id, request_id, kind, actor_id, actor_name) values ($1,$2,'submitted',$3,null)", [orgId, r.id, requester]);
+      }
+      this.log.log(`IT department projects loaded: ${IT_PROJECTS.length}`);
+    });
+  }
+
+  /** The Rayat example: applications, processes, data and the organization units that own them, with three diagrams. */
+  private async loadRayatSample(orgId: string): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      if ((await q.query("select 1 from objects where type_key = 'application_component' and name = 'Rayat'")).rows.length) return;
+      const units = new Map<string, string>((await q.query('select org_key, org_object_id from departments where org_key is not null and org_object_id is not null')).rows.map((r: any) => [r.org_key, r.org_object_id]));
+      if (!units.size) return;
+      const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      if (!admin) return;
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+      const ar = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
+      const ids = new Map<string, string>();
+      for (const o of RAYAT_OBJECTS) {
+        const attributes: Record<string, unknown> = { ...(o.unit ? { owner: ar.get(o.unit) } : {}), ...(o.attrs ?? {}) };
+        const r = await make({ op: 'create_object', payload: { typeKey: o.type, name: o.en, nameAr: o.ar, description: o.description, attributes } });
+        ids.set(o.ref, r.id);
+      }
+      const resolve = (ref: string) => (ref.startsWith('unit:') ? units.get(ref.slice(5)) : ids.get(ref));
+      let skipped = 0;
+      for (const [relation, from, to] of RAYAT_RELS) {
+        const s = resolve(from);
+        const t = resolve(to);
+        if (!s || !t || s === t) {
+          skipped += 1;
+          continue;
+        }
+        try {
+          await q.query('savepoint rel');
+          await make({ op: 'create_relationship', payload: { relation, sourceId: s, targetId: t } });
+          await q.query('release savepoint rel');
+        } catch (e: any) {
+          await q.query('rollback to savepoint rel');
+          skipped += 1;
+          this.log.warn(`relationship skipped: ${relation} ${from} -> ${to}: ${e?.message ?? e}`);
+        }
+      }
+      const { autoLayout } = await import('@bunyan/metamodel');
+      for (const d of RAYAT_DIAGRAMS) {
+        if ((await q.query('select 1 from diagrams where org_id = $1 and name = $2', [orgId, d.name])).rows.length) continue;
+        const objectIds = d.refs.flatMap((r) => (r === 'unit:*' ? [...units.values()] : [resolve(r)])).filter(Boolean) as string[];
+        const rels = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [objectIds])).rows;
+        const pos = autoLayout(objectIds.map((x) => ({ id: x, width: 190, height: 58 })), rels.map((r: any) => ({ source: r.sourceId, target: r.targetId })));
+        const content = { nodes: objectIds.map((x) => ({ objectId: x, x: Math.round(pos[x].x), y: Math.round(pos[x].y) })), edges: rels };
+        const row = (await q.query('insert into diagrams(org_id, name, viewpoint_key, description, content, created_by, updated_by) values ($1,$2,$3,$4,$5::jsonb,$6,$6) returning id', [orgId, d.name, d.viewpoint, d.description, json(content), admin.id])).rows[0];
+        await q.query("insert into diagram_versions(org_id, diagram_id, version, name, content, note, saved_by) values ($1,$2,1,$3,$4::jsonb,'created',$5)", [orgId, row.id, d.name, json(content), admin.id]);
+      }
+      this.log.log(`Rayat example loaded: ${RAYAT_OBJECTS.length} elements${skipped ? `, ${skipped} links skipped` : ''}`);
     });
   }
 

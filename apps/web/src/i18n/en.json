@@ -1195,5 +1195,7 @@
   "dept.expand": "Expand",
   "dept.collapse": "Collapse",
   "dept.expandAll": "Expand all",
-  "dept.collapseAll": "Collapse all"
+  "dept.collapseAll": "Collapse all",
+  "diag.linkedCount": "Connected to {n} elements. The bright lines show the direction and kind of each link.",
+  "diag.noLinks": "Not connected to other elements in this diagram."
 }

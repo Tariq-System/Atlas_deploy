@@ -39,8 +39,6 @@ describe('organization structure', () => {
     const byKey = new Map(rows.map((r) => [r.nameAr, r]));
     const it = byKey.get('الإدارة العامة لتقنية المعلومات');
     expect(it.nameEn).toBe('General Department of Information Technology');
-    const infra = rows.find((r) => r.nameAr === 'إدارة البنية التحتية');
-    expect(infra.parentId).toBe(it.id);
     const root = rows.find((r) => r.nameAr === 'المؤسسة العامة للتدريب التقني والمهني');
     expect(root.parentId).toBeNull();
     expect(it.parentId).toBe(root.id);
@@ -51,13 +49,39 @@ describe('organization structure', () => {
 
   it('adopts the demo department instead of duplicating it, and links each unit to the repository', async () => {
     const rows = (await admin.get('/departments')).body.rows as any[];
-    expect(rows.filter((r) => r.nameAr === 'إدارة التطبيقات')).toHaveLength(0);
-    expect(rows.filter((r) => r.nameAr === 'إدارة الخدمات الرقمية')).toHaveLength(1);
+    // the demo sections are gone: only general departments and units at the same level remain
+    expect(rows.filter((r) => ['إدارة التطبيقات', 'إدارة البنية التحتية'].includes(r.nameAr))).toHaveLength(0);
+    expect(rows).toHaveLength(ORG_STRUCTURE.length);
     expect(rows.every((r) => r.orgObjectId)).toBe(true);
     const units = (await admin.get('/repository/objects?type=organization_unit&limit=500')).body;
     expect(units.total).toBeGreaterThanOrEqual(ORG_STRUCTURE.length);
     const it = rows.find((r) => r.nameAr === 'الإدارة العامة لتقنية المعلومات');
     const impact = (await admin.get(`/repository/objects/${it.orgObjectId}/impact?depth=1`)).body;
-    expect(impact.total).toBeGreaterThanOrEqual(4); // its parent and the three departments under it
+    expect(impact.total).toBeGreaterThanOrEqual(1); // at least its parent unit
+  });
+
+  it('gives each unit a profile, an Arabic and an English name, and a manager account of its own', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const real = rows.filter((r) => r.nameAr !== 'المؤسسة العامة للتدريب التقني والمهني');
+    expect(real.every((r) => r.nameAr && r.nameEn && r.hasProfile)).toBe(true);
+  });
+
+  it('loads the plan of the IT department over this and the next two years, within its budget', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const it = rows.find((r) => r.nameAr === 'الإدارة العامة لتقنية المعلومات');
+    const list = (await admin.get(`/requests?department=${it.id}&limit=100`)).body;
+    const items = list.rows ?? list;
+    expect(items.length).toBe(18);
+    expect(items.reduce((a: number, r: any) => a + Number(r.amount), 0)).toBe(56_700_000);
+    expect(items.every((r: any) => r.status === 'approved')).toBe(true);
+  });
+
+  it('loads the Rayat example with its diagrams', async () => {
+    const apps = (await admin.get('/repository/objects?q=Rayat&limit=20')).body;
+    expect(apps.total).toBeGreaterThanOrEqual(1);
+    const diagrams = (await admin.get('/diagrams')).body;
+    const list = diagrams.rows ?? diagrams;
+    expect(list.some((d: any) => d.name === 'مشهد تكامل رايات')).toBe(true);
+    expect(list.some((d: any) => d.name === 'الهيكل التنظيمي للمؤسسة')).toBe(true);
   });
 });

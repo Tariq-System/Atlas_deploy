@@ -325,6 +325,73 @@ function Editor(param) {
         edges,
         nodes
     ]);
+    // clicking an element shows what it is connected to: its neighbours and the lines to them stay bright, the rest fades
+    const focus = useMemo(()=>{
+        const n = nodes.find((x)=>x.selected);
+        return n ? n.id : null;
+    }, [
+        nodes
+    ]);
+    const view = useMemo(()=>{
+        if (!focus) return {
+            nodes,
+            edges,
+            links: []
+        };
+        const near = new Set([
+            focus
+        ]);
+        const links = [];
+        for (const e of edges){
+            if (e.source !== focus && e.target !== focus) continue;
+            const other = e.source === focus ? e.target : e.source;
+            near.add(other);
+            links.push({
+                id: other,
+                relation: e.data && e.data.relation,
+                out: e.source === focus
+            });
+        }
+        return {
+            nodes: nodes.map((n)=>({
+                    ...n,
+                    style: {
+                        ...n.style,
+                        opacity: near.has(n.id) ? 1 : 0.2,
+                        transition: 'opacity .2s'
+                    }
+                })),
+            edges: edges.map((e)=>{
+                const on = e.source === focus || e.target === focus;
+                return {
+                    ...e,
+                    animated: on || e.animated,
+                    zIndex: on ? 10 : 0,
+                    style: {
+                        ...e.style,
+                        stroke: on ? 'var(--accent-fill)' : e.style && e.style.stroke,
+                        strokeWidth: on ? 3 : 1.5,
+                        opacity: on ? 1 : 0.12
+                    },
+                    labelStyle: {
+                        fontWeight: on ? 700 : 400,
+                        opacity: on ? 1 : 0.15
+                    }
+                };
+            }),
+            links
+        };
+    }, [
+        nodes,
+        edges,
+        focus
+    ]);
+    const byId = useMemo(()=>new Map(nodes.map((n)=>[
+                n.id,
+                n.data && n.data.object
+            ])), [
+        nodes
+    ]);
     if (error) return /*#__PURE__*/ _jsx(ErrorBox, {
         error: error,
         onRetry: load
@@ -476,13 +543,41 @@ function Editor(param) {
                             }) : null
                         ]
                     }),
+                    focus ? /*#__PURE__*/ _jsxs("div", {
+                        className: "focus-bar",
+                        role: "status",
+                        children: [
+                            /*#__PURE__*/ _jsx("strong", {
+                                children: byId.get(focus) ? loc(byId.get(focus).name, byId.get(focus).nameAr) : ''
+                            }),
+                            /*#__PURE__*/ _jsx("span", {
+                                className: "muted",
+                                children: view.links.length ? t('diag.linkedCount', {
+                                    n: view.links.length
+                                }) : t('diag.noLinks')
+                            }),
+                            view.links.map((l, i)=>{
+                                const o = byId.get(l.id);
+                                return /*#__PURE__*/ _jsxs("span", {
+                                    className: "focus-chip",
+                                    children: [
+                                        /*#__PURE__*/ _jsx("em", {
+                                            children: (l.out ? '\u2192 ' : '\u2190 ') + t("rel.".concat(l.relation))
+                                        }),
+                                        ' ',
+                                        o ? loc(o.name, o.nameAr) : ''
+                                    ]
+                                }, i);
+                            })
+                        ]
+                    }) : null,
                     /*#__PURE__*/ _jsx("div", {
                         className: "diagram-canvas",
                         "aria-label": t('diag.canvas'),
                         role: "application",
                         children: /*#__PURE__*/ _jsxs(ReactFlow, {
-                            nodes: nodes,
-                            edges: edges,
+                            nodes: view.nodes,
+                            edges: view.edges,
                             nodeTypes: nodeTypes,
                             onNodesChange: onNodesChange,
                             onEdgesChange: onEdgesChange,

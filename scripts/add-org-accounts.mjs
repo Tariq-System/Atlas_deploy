@@ -9,9 +9,9 @@ import ExcelJS from 'exceljs';
 
 const file = process.argv[2] || 'private/users.xlsx';
 const src = readFileSync('apps/api/src/seed/org-structure.ts', 'utf8');
-const units = [...src.matchAll(/ar: "([^"]*)", en: "[^"]*", kind: "[^"]*", user: (?:"([^"]*)"|null)/g)]
-  .map((m) => ({ name: m[1], username: m[2] }))
-  .filter((u) => u.username);
+const units = [...src.matchAll(/user: (?:"([^"]*)"|null), mgr: (?:"([^"]*)"|null)/g)]
+  .map((m) => ({ username: m[1], name: m[2] }))
+  .filter((u) => u.username && u.name);
 
 const wb = new ExcelJS.Workbook();
 await wb.xlsx.readFile(file);
@@ -31,7 +31,7 @@ for (const u of units) {
   const row = ws.addRow([]);
   row.getCell(header.get('username')).value = u.username;
   row.getCell(header.get('name')).value = u.name;
-  row.getCell(header.get('role')).value = 'Contributor';
+  row.getCell(header.get('role')).value = 'department_manager';
   row.getCell(header.get('password')).value = password();
   added++;
 }

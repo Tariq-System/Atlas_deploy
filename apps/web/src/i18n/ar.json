@@ -1195,5 +1195,7 @@
   "dept.expand": "فتح",
   "dept.collapse": "طي",
   "dept.expandAll": "فتح الكل",
-  "dept.collapseAll": "طي الكل"
+  "dept.collapseAll": "طي الكل",
+  "diag.linkedCount": "يرتبط بـ {n} عنصر. الخطوط المضيئة توضح الاتجاه ونوع العلاقة.",
+  "diag.noLinks": "لا ترتبط بعناصر أخرى في هذا المخطط."
 }

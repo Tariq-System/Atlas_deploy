@@ -1932,3 +1932,8 @@ main > * { animation: page-in var(--motion-base) var(--motion-ease) both; }
 .tree-toggle:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .tree-toggle:focus-visible { outline: 2px solid var(--focus, #3b82f6); outline-offset: 1px; }
 .tree-leaf { cursor: default; }
+
+/* diagram: what is connected to the clicked element */
+.focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-block-end: 1px solid var(--line, #d8dee8); background: color-mix(in srgb, var(--accent-fill, #b8872f) 9%, transparent); font-size: 13px; }
+.focus-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line, #d8dee8); background: var(--surface, #fff); }
+.focus-chip em { font-style: normal; color: var(--accent-ink, #8a6420); font-weight: 600; }
