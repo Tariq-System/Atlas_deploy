@@ -327,4 +327,22 @@ describe('organization structure', () => {
     const users = (await admin.get('/admin/users')).body as any[];
     expect(users.filter((u) => u.username === 'intellectual' && u.status === 'active')).toHaveLength(0);
   });
+
+  it('names the managers of the support units, and keeps the communication unit single', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const mgr = (ar: string) => rows.find((r) => r.nameAr === ar)?.managerName as string;
+    expect(mgr('الإدارة العامة للشؤون المالية')).toMatch(/^Abdulrahman Fahad Al-Suwailem \(عبدالرحمن فهد السويلم\)/);
+    expect(mgr('الإدارة العامة للموارد البشرية')).toMatch(/^Khalid Saad Al-Wuhaibi/);
+    expect(mgr('الإدارة العامة للمرافق')).toMatch(/^Mohammed Nasser Al-Rasheed/);
+    expect(mgr('مركز الأعمال وخدمة المجتمع')).toMatch(/^Abdullah Saleh Al-Abdan/);
+    expect(mgr('الإدارة العامة للتدرب الإلكتروني')).toMatch(/^Fahad Ibrahim Al-Khalaf/);
+    expect(mgr('الإدارة العامة للاتصال المؤسسي')).toMatch(/^Waleed Sulaiman Al-Shammari/);
+    expect(rows.filter((r) => /اتصال المؤسسي/.test(r.nameAr))).toHaveLength(1);
+    const res = await admin.get(`/repository/objects?q=${encodeURIComponent('Corporate Communication')}&limit=50`);
+    const list = (res.body.rows ?? res.body.items ?? []) as any[];
+    expect(list.filter((o) => o.typeKey === 'organization_unit' && /Corporate Communication/.test(o.name))).toHaveLength(1);
+    // two people share a first name with someone else: the newcomer takes the father's initial
+    const c = await h.login('abdulrahman_f', '123');
+    expect(c.user.role).toBe('department_manager');
+  });
 });
