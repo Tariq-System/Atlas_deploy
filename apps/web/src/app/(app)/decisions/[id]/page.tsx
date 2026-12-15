@@ -7,6 +7,7 @@ import { TypeBadge } from '@/components/common';
 import { Collapsible } from '@/components/Collapsible';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
+import { displayName } from '@/lib/people';
 import { useI18n } from '@/i18n';
 import { STATUS_TONE } from '@/lib/decisions';
 
@@ -37,7 +38,7 @@ function toForm(d) {
 
 export default function DecisionPage() {
   const { id } = useParams();
-  const { t, loc, fmtNumber, fmtDate } = useI18n();
+  const { t, loc, locale, fmtNumber, fmtDate } = useI18n();
   const { toast } = useToast();
   const onError = useErrorToast();
   const res = useFetch(`/decisions/${id}`);
@@ -166,7 +167,7 @@ export default function DecisionPage() {
       <PageHead
         eyebrow={`${d.code} · ${t('nav.decisions')}`}
         title={edit ? form.title || d.title : d.title}
-        lede={`${t(`dec.status.${d.status}`)} · ${d.createdByName}`}
+        lede={`${t(`dec.status.${d.status}`)} · ${displayName(d.createdByName, locale)}`}
         actions={
           <>
             <Link className="bunyan-btn" href="/decisions">{t('dec.back')}</Link>
@@ -382,7 +383,7 @@ export default function DecisionPage() {
         <Collapsible id="h-approvals" title={t('dec.s.approvals')}>
           <p className="lede">{t('dec.approvals.need', { have: fmtNumber(d.approvals.length), need: fmtNumber(d.required) })}</p>
           {d.approvals.length ? (
-            <ul className="pick-list">{d.approvals.map((a) => <li key={a.userId}>{a.name} · {fmtDate(a.approvedAt)} {a.comment ? <span className="small">{a.comment}</span> : null}</li>)}</ul>
+            <ul className="pick-list">{d.approvals.map((a) => <li key={a.userId}>{displayName(a.name, locale)} · {fmtDate(a.approvedAt)} {a.comment ? <span className="small">{a.comment}</span> : null}</li>)}</ul>
           ) : <Empty>{t('dec.approvals.none')}</Empty>}
         </Collapsible>
       ) : null}
@@ -392,7 +393,7 @@ export default function DecisionPage() {
           <ol className="timeline">
             {d.events.map((e) => (
               <li key={e.id}>
-                <strong>{t(`dec.event.${e.action}`)}</strong> · {e.actorName} · {fmtDate(e.at)}
+                <strong>{t(`dec.event.${e.action}`)}</strong> · {displayName(e.actorName ?? '', locale)} · {fmtDate(e.at)}
                 {e.note ? <p className="small">{e.note}</p> : null}
               </li>
             ))}

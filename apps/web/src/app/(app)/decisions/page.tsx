@@ -7,12 +7,13 @@ import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, Metric, P
 import { api, useFetch } from '@/lib/api';
 import { STATUS_TONE } from '@/lib/decisions';
 import { useMe } from '@/lib/me';
+import { displayName } from '@/lib/people';
 import { useI18n } from '@/i18n';
 
 const TABS = ['all', 'review', 'due', 'mine', 'structural'];
 
 export default function DecisionsPage() {
-  const { t, fmtNumber, fmtDate } = useI18n();
+  const { t, locale, fmtNumber, fmtDate } = useI18n();
   const { can } = useMe();
   const router = useRouter();
   const onError = useErrorToast();
@@ -96,7 +97,7 @@ export default function DecisionsPage() {
                     <td>
                       {d.revisitDate ? fmtDate(d.revisitDate) : '-'} {d.revisitDue ? <Badge tone="warning">{t('dec.due')}</Badge> : null}
                     </td>
-                    <td>{d.createdByName}</td>
+                    <td>{displayName(d.createdByName, locale)}</td>
                   </tr>
                 ))}
               </tbody>

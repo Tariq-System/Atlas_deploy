@@ -18,6 +18,7 @@ import { ORG_PROFILES } from './org-profiles';
 import { ORG_DESCRIPTIONS } from './org-descriptions';
 import { EA_STAFF, distributeAdvisors } from './org-ea-staff';
 import { ORG_DESCRIPTION_EXTRA } from './org-descriptions-extra';
+import { NEW_UNIT_DESCRIPTIONS, NEW_UNIT_PROFILES } from './org-new-units';
 import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
 import { RAYAT_DIAGRAMS, RAYAT_EXTRA_DIAGRAMS, RAYAT_EXTRA_OBJECTS, RAYAT_EXTRA_RELS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
 import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
@@ -31,6 +32,8 @@ export interface SeedUser {
   name: string;
   role: Role;
   password: string;
+  /** Key of the unit this person manages (optional column manages). */
+  manages?: string;
 }
 
 /** Read the users spreadsheet. Usernames, names and passwords are taken exactly as written in the file. */
@@ -52,7 +55,13 @@ export async function readUsersFile(file: string): Promise<SeedUser[]> {
     if (n === 1) return;
     const username = text(row, 'username').trim();
     if (!username) return;
-    users.push({ username, name: text(row, 'name').trim(), role: parseRole(text(row, 'role')), password: text(row, 'password') });
+    users.push({
+      username,
+      name: text(row, 'name').trim(),
+      role: parseRole(text(row, 'role')),
+      password: text(row, 'password'),
+      ...(header.has('manages') && text(row, 'manages').trim() ? { manages: text(row, 'manages').trim() } : {}),
+    });
   });
   return users;
 }
@@ -214,7 +223,7 @@ export class SeedService {
     } else if (fs.existsSync(this.cfg.usersFile)) users = await readUsersFile(this.cfg.usersFile);
     else this.log.warn(`Users file not found: ${this.cfg.usersFile}. No users were added.`);
 
-    if (process.env.BUNYAN_ORG_STRUCTURE !== 'off') await this.retireOrgAccounts();
+    if (process.env.BUNYAN_ORG_STRUCTURE !== 'off') await this.retireOrgAccounts(new Set(users.filter((x) => x.manages).map((x) => x.manages as string)));
     let orgId: string | null = null;
     let created = false;
     await this.db.owner(async (q) => {
@@ -239,6 +248,8 @@ export class SeedService {
         const existing = (await q.query('select id, last_login_at, seed_fp, name, role from users where lower(username) = lower($1)', [u.username])).rows[0];
         if (existing) {
           // an account nobody has signed in to follows the users file when the file changed (password, name, role); one in use keeps its own
+          // the display name always follows the file; the password and the role only for an account nobody has signed in to
+          if (existing.last_login_at && existing.name !== u.name) await q.query('update users set name = $2 where id = $1', [existing.id, u.name]);
           if (!existing.last_login_at && (existing.seed_fp !== fp || existing.name !== u.name || existing.role !== u.role)) {
             await q.query('update users set password_hash = $2, name = $3, role = $4, seed_fp = $5 where id = $1', [existing.id, await bcrypt.hash(u.password, BCRYPT_COST), u.name, u.role, fp]);
             this.log.log(`user updated from the file: ${u.username}`);
@@ -256,6 +267,8 @@ export class SeedService {
     if (this.cfg.seedDemoData && orgId && users.length) await this.demoDepartments(orgId);
     if (orgId && orgMode) {
       await this.loadOrgStructure(orgId);
+      await this.applyRenames(orgId);
+      await this.assignManagers(orgId, users);
       await this.assignAdvisors(orgId);
       await this.loadItProjects(orgId);
       await this.cleanDemoRepository(orgId);
@@ -301,8 +314,9 @@ export class SeedService {
   }
 
   /** Accounts made for units that are no longer in the structure are switched off, so their user names are free again. */
-  private async retireOrgAccounts(): Promise<void> {
-    const keep = new Set(ORG_STRUCTURE.map((u) => u.user?.toLowerCase()).filter(Boolean) as string[]);
+  private async retireOrgAccounts(covered: Set<string> = new Set()): Promise<void> {
+    // the positional account of a unit stays until a person is named for it in the users file (column manages)
+    const keep = new Set(ORG_STRUCTURE.filter((u) => !covered.has(u.key)).map((u) => u.user?.toLowerCase()).filter(Boolean) as string[]);
     await this.db.owner(async (q) => {
       const rows = (
         await q.query(
@@ -350,8 +364,9 @@ export class SeedService {
       for (const u of ORG_STRUCTURE) await q.query('update departments set parent_id = $2 where id = $1', [id.get(u.key), u.parent ? id.get(u.parent) : null]);
 
       // the account of each unit is its manager (the general manager); a manager chosen later in the interface is kept
+      const profiles = { ...ORG_PROFILES, ...NEW_UNIT_PROFILES };
       for (const u of ORG_STRUCTURE) {
-        if (!u.user || !u.mgr) continue;
+        if (u.user && u.mgr) {
         await q.query(
           `update users set name = $2, role = 'department_manager' where org_id = $3 and lower(username) = lower($1) and last_login_at is null and role in ('contributor','department_manager') and (name <> $2 or role <> 'department_manager')`,
           [u.user, u.mgr, orgId],
@@ -362,18 +377,20 @@ export class SeedService {
              and exists (select 1 from users where org_id = $3 and lower(username) = lower($2))`,
           [id.get(u.key), u.user, orgId, adopted.has(u.key), u.key === 'tvtc-58'],
         );
-        const p = ORG_PROFILES[u.key];
+        }
+        const p = profiles[u.key];
         const old = byKey.get(u.key) ?? byName.get(u.ar);
         if (p && !old?.scope_text) {
           await q.query(`update departments set scope_text = $2, directions_text = $3, characteristics_text = $4, profile_source = 'manual', profile_updated_at = now() where id = $1 and scope_text = ''`, [id.get(u.key), p.scope, p.directions, p.characteristics]);
         }
       }
-      const rootProfile = ORG_PROFILES['tvtc-root'];
+      const rootProfile = profiles['tvtc-root'];
       if (rootProfile) await q.query(`update departments set scope_text = $2, directions_text = $3, characteristics_text = $4, profile_source = 'manual', profile_updated_at = now() where id = $1 and scope_text = ''`, [id.get('tvtc-root'), rootProfile.scope, rootProfile.directions, rootProfile.characteristics]);
 
       // the narrative description of each unit (filled only where empty, so what a unit wrote itself stays)
-      for (const [key, text] of Object.entries(ORG_DESCRIPTIONS)) {
-        const full = [text, ORG_DESCRIPTION_EXTRA[key]].filter(Boolean).join(' ');
+      const descriptions: Record<string, string> = { ...NEW_UNIT_DESCRIPTIONS };
+      for (const [key, text] of Object.entries(ORG_DESCRIPTIONS)) descriptions[key] = [text, ORG_DESCRIPTION_EXTRA[key]].filter(Boolean).join(' ');
+      for (const [key, full] of Object.entries(descriptions)) {
         await q.query("update departments set description = $2 where org_key = $1 and description = ''", [key, full]);
       }
 
@@ -385,7 +402,9 @@ export class SeedService {
       // units that are not in the structure any more (sections removed from the first version) go, with their repository element
       const known = ORG_STRUCTURE.map((u) => u.key);
       const demoSections = ['إدارة التطبيقات', 'إدارة البنية التحتية', 'إدارة الخدمات الرقمية'];
-      const gone = rows.filter((r) => (r.org_key && String(r.org_key).startsWith('tvtc-') && !known.includes(r.org_key)) || (!r.org_key && demoSections.includes(r.name_ar)));
+      // a demonstration section whose name is now a unit of the structure was adopted above and stays
+      const adoptedIds = new Set(id.values());
+      const gone = rows.filter((r) => !adoptedIds.has(r.id) && ((r.org_key && String(r.org_key).startsWith('tvtc-') && !known.includes(r.org_key)) || (!r.org_key && demoSections.includes(r.name_ar))));
       let removed = 0;
       for (const g of gone) {
         const used = Number((await q.query('select count(*)::int as n from project_requests where department_id = $1', [g.id])).rows[0].n);
@@ -397,6 +416,7 @@ export class SeedService {
           await q.query('savepoint sect');
           if (used) await q.query('delete from project_requests where department_id = $1', [g.id]);
           await q.query('update departments set parent_id = null where id = $1', [g.id]);
+          await q.query('update licenses set department_id = null where department_id = $1', [g.id]);
           await q.query('delete from department_delegates where department_id = $1', [g.id]);
           await q.query('update departments set parent_id = null where parent_id = $1', [g.id]);
           await q.query('delete from departments where id = $1', [g.id]);
@@ -420,7 +440,69 @@ export class SeedService {
         await q.query('update departments set org_object_id = $2 where id = $1', [id.get(u.key), o.id]);
         if (u.parent && objectOf.get(u.parent)) await make({ op: 'create_relationship', payload: { relation: 'composition', sourceId: objectOf.get(u.parent)!, targetId: o.id } });
       }
+      // each unit is composed under its parent unit only (a unit that moved loses its link to the old parent)
+      const unitObjects = new Set(objectOf.values());
+      for (const u of ORG_STRUCTURE) {
+        const target = objectOf.get(u.key);
+        const source = u.parent ? objectOf.get(u.parent) : undefined;
+        if (!target || !source) continue;
+        const stale = (await q.query("select id, source_id from relationships where relation = 'composition' and target_id = $1", [target])).rows.filter((r: any) => r.source_id !== source && unitObjects.has(r.source_id));
+        for (const r of stale) await q.query('delete from relationships where id = $1', [r.id]);
+        if (!(await q.query("select 1 from relationships where relation = 'composition' and source_id = $1 and target_id = $2", [source, target])).rows.length) {
+          await make({ op: 'create_relationship', payload: { relation: 'composition', sourceId: source, targetId: target } });
+        }
+      }
       this.log.log(`organization structure loaded: ${ORG_STRUCTURE.length} units${removed ? `, ${removed} removed` : ''}`);
+    });
+  }
+
+  /**
+   * A unit that was renamed keeps one name everywhere: the department row is renamed by the structure; here the repository
+   * element of every unit takes the name of its department, and the text that names the unit (profiles, descriptions, owners
+   * of elements) is brought along. Safe to repeat.
+   */
+  private async applyRenames(orgId: string): Promise<void> {
+    const RENAMES = [{ from: 'مركز التدرب الإلكتروني', to: 'الإدارة العامة للتدرب الإلكتروني', key: 'tvtc-23', oldDefinition: 'المركز المسؤول عن التدريب الإلكتروني', newDefinition: 'الإدارة العامة المسؤولة عن التدريب الإلكتروني' }];
+    await this.db.tx({ orgId }, async (q) => {
+      await q.query('update objects o set name = d.name_en, name_ar = d.name_ar, updated_at = now() from departments d where d.org_object_id = o.id and (o.name <> d.name_en or o.name_ar is distinct from d.name_ar)');
+      // the owner of a unit element is its parent unit, and its description says so: follow a unit that moved
+      await q.query(`update objects o set attributes = jsonb_set(o.attributes, '{owner}', to_jsonb(p.name_ar::text)), updated_at = now()
+                     from departments d join departments p on p.id = d.parent_id
+                     where d.org_object_id = o.id and (o.attributes->>'owner') is distinct from p.name_ar`);
+      await q.query(`update objects o set description = 'وحدة تنظيمية تتبع: ' || p.name_ar || '.'
+                     from departments d join departments p on p.id = d.parent_id
+                     where d.org_object_id = o.id and o.description like 'وحدة تنظيمية تتبع:%' and o.description <> 'وحدة تنظيمية تتبع: ' || p.name_ar || '.'`);
+      for (const r of RENAMES) {
+        const like = `%${r.from}%`;
+        for (const col of ['scope_text', 'directions_text', 'characteristics_text', 'description']) {
+          await q.query(`update departments set ${col} = replace(${col}, $1, $2) where ${col} like $3`, [r.from, r.to, like]);
+        }
+        // the unit's own texts were written for a "centre": give it the new wording
+        const full = [ORG_DESCRIPTIONS[r.key], ORG_DESCRIPTION_EXTRA[r.key]].filter(Boolean).join(' ');
+        if (full) await q.query("update departments set description = $2 where org_key = $1 and description like 'الإدارة العامة للتدرب الإلكتروني يقدم%'", [r.key, full]);
+        await q.query('update departments set scope_text = replace(scope_text, $2, $3) where org_key = $1', [r.key, r.oldDefinition, r.newDefinition]);
+        await q.query("update objects set attributes = jsonb_set(attributes, '{owner}', to_jsonb($2::text)) where attributes->>'owner' = $1", [r.from, r.to]);
+        await q.query('update objects set description = replace(description, $1, $2) where description like $3', [r.from, r.to, like]);
+      }
+    });
+  }
+
+  /** The users file names the manager of a unit (column manages): that person manages the unit, whoever did before. */
+  private async assignManagers(orgId: string, users: SeedUser[]): Promise<void> {
+    const named = users.filter((u) => u.manages);
+    if (!named.length) return;
+    await this.db.tx({ orgId }, async (q) => {
+      let n = 0;
+      for (const u of named) {
+        const r = await q.query(
+          `update departments d set manager_id = (select id from users where org_id = $3 and lower(username) = lower($1))
+           where d.org_id = $3 and d.org_key = $2 and exists (select 1 from users where org_id = $3 and lower(username) = lower($1))
+             and d.manager_id is distinct from (select id from users where org_id = $3 and lower(username) = lower($1))`,
+          [u.username, u.manages, orgId],
+        );
+        n += r.rowCount ?? 0;
+      }
+      if (n) this.log.log(`managers set from the users file: ${n}`);
     });
   }
 
@@ -686,11 +768,13 @@ export class SeedService {
         const lowest = nodes.reduce((m, n) => Math.max(m, Number(n.y) || 0), 0);
         let extra = 0;
         for (const r of d.refs) {
-          const id = r === 'unit:*' ? undefined : resolve(r);
-          if (id && !present.has(id)) {
-            nodes.push({ objectId: id, x: (extra % 5) * 230, y: lowest + 130 + Math.floor(extra / 5) * 90 });
-            present.add(id);
-            extra += 1;
+          // `unit:*` stands for every organization unit, so units added later join the organization diagram
+          for (const id of r === 'unit:*' ? [...units.values()] : [resolve(r)]) {
+            if (id && !present.has(id)) {
+              nodes.push({ objectId: id, x: (extra % 5) * 230, y: lowest + 130 + Math.floor(extra / 5) * 90 });
+              present.add(id);
+              extra += 1;
+            }
           }
         }
         const edges = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [[...present]])).rows;
