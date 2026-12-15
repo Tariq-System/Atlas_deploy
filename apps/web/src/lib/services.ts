@@ -132,6 +132,27 @@ export const SERVICES: Service[] = [
     gap: { ar: 'تحليل الأثر التقني (S8-أ) يعمل. ينقص: إرفاق التقرير تلقائياً بمجموعات التغييرات عالية الخطورة، والحمولة البشرية على الفرق (S8-ب).', en: 'Technical impact analysis (S8-a) works. Missing: attaching the report to high-risk change sets automatically, and the human change load on teams (S8-b).' },
   },
   {
+    id: 'decisions',
+    domain: 'governance',
+    icon: 'book',
+    href: '/decisions',
+    name: { ar: 'سجل القرارات المعمارية', en: 'Architecture decision register' },
+    summary: {
+      ar: 'كل قرار يحدد شكل البنية يُسجَّل بسياقه وخياراته ومبرره وما جرى التنازل عنه، ويُراجَع ويُعتمد، ويرتبط بالعناصر التي يؤثر فيها.',
+      en: 'Every decision that shapes the architecture is recorded with its context, options, reasons and trade-offs, reviewed and approved, and linked to the elements it affects.',
+    },
+    bench: ['S6'],
+    status: 'partial',
+    steps: {
+      ar: ['أنشئ مسودة بعنوان القرار.', 'أكمل السياق والخيارين على الأقل والمبرر وما تتنازل عنه، واربطه بعناصر المستودع.', 'للقرار البنيوي أضف مقارنة موزونة، فيُظهر النظام هل يصمد الترتيب عند تغيير الأوزان.', 'أرسله للمراجعة، فيعتمده مراجع غير كاتبه (واثنان للقرار البنيوي).', 'سجّل التنفيذ والتحقق، وحدّد تاريخ المراجعة.'],
+      en: ['Create a draft with the decision title.', 'Complete the context, at least two options, the reasons and what is given up, and link it to repository elements.', 'For a structural decision add a weighted comparison; the system shows whether the ranking holds when weights change.', 'Send it for review: a reviewer other than the author approves it (two for a structural decision).', 'Record implementation and verification, and set the review date.'],
+    },
+    gap: {
+      ar: 'ينقص ربط القرار بدوال لياقة آلية وبالمعايير والاستثناءات، وربطه بالطلبات والفجوات والمبادرات.',
+      en: 'Still missing: automated fitness checks, links to standards and exceptions, and links to requests, gaps and initiatives.',
+    },
+  },
+  {
     id: 'change-sets',
     domain: 'governance',
     icon: 'flow',

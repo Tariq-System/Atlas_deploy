@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthCtx } from '../common/auth-context';
 import { AppConfig, CONFIG } from '../config';
 import { DbService } from '../db/db.service';
+import { DecisionsService } from '../decisions/decisions.service';
 import { LicensesService } from '../licenses/licenses.service';
 import { BackupService } from './backup.service';
 
@@ -35,6 +36,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly backups: BackupService,
     private readonly licenses: LicensesService,
+    private readonly decisions: DecisionsService,
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
@@ -75,6 +77,9 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
 
         // licences that expire soon and payments that are due
         await this.licenses.runAlerts(orgId).catch((e) => this.log.error(`licence alerts failed: ${e?.message ?? e}`));
+
+        // decisions whose review date has passed
+        await this.decisions.runAlerts(orgId).catch((e) => this.log.error(`decision alerts failed: ${e?.message ?? e}`));
 
         // audit checkpoint
         const needCheckpoint = await this.db.tx({ orgId }, async (q) => {

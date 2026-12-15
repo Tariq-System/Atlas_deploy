@@ -164,4 +164,15 @@ describe('organization structure', () => {
       for (const n of c.nodes) expect(linked.has(n.objectId), `${d.name}: ${n.objectId}`).toBe(true);
     }
   });
+
+  it('loads sample architecture decisions at each stage of the lifecycle, linked to the Rayat elements', async () => {
+    const list = (await admin.get('/decisions?limit=50')).body.rows as any[];
+    expect(list.map((d) => d.status).sort()).toEqual(['approved', 'draft', 'in_review', 'verified']);
+    const structuralPending = list.find((d) => d.structural && d.status === 'in_review');
+    expect(structuralPending).toBeTruthy(); // one approval of the two it needs
+    const banner = (await admin.get('/repository/objects?q=Banner&limit=10')).body;
+    const id = (banner.rows ?? banner.items).find((o: any) => o.name === 'Banner').id;
+    const ofBanner = (await admin.get(`/decisions?element=${id}`)).body;
+    expect(ofBanner.total).toBeGreaterThanOrEqual(3);
+  });
 });

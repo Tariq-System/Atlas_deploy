@@ -16,6 +16,8 @@ import { AssistantService } from './assistant/assistant.service';
 import { AiService } from './departments/ai.service';
 import { BudgetController } from './departments/budget.controller';
 import { BudgetService } from './departments/budget.service';
+import { DecisionsController } from './decisions/decisions.controller';
+import { DecisionsService } from './decisions/decisions.service';
 import { DepartmentsController } from './departments/departments.controller';
 import { DepartmentsService } from './departments/departments.service';
 import { DiagramsController } from './diagrams/diagrams.controller';
@@ -56,6 +58,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       AssistantController,
       BudgetController,
       LicensesController,
+      DecisionsController,
     ],
     providers: [
       { provide: CONFIG, useValue: config },
@@ -77,6 +80,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       AssistantService,
       BudgetService,
       LicensesService,
+      DecisionsService,
       BackupService,
       IsolationService,
       SchedulerService,

@@ -77,6 +77,8 @@ export class RepositoryOps {
       case 'delete_object': {
         if (!isUuid(o.targetId)) throw notFound('object_not_found');
         if (!(await q.query('select 1 from objects where id = $1', [o.targetId])).rows.length) throw notFound('object_not_found');
+        // VR-002: an element that an architecture decision refers to is retired, never deleted
+        if ((await q.query('select 1 from decision_elements where object_id = $1 limit 1', [o.targetId])).rows.length) throw conflict('object_has_decisions');
         return { ...o, payload: {} };
       }
       case 'create_relationship': {

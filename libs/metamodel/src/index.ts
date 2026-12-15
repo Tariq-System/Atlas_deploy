@@ -10,3 +10,4 @@ export * from './permissions';
 export * from './workflow';
 export * from './glossary';
 export * from './analytics';
+export * from './decision';

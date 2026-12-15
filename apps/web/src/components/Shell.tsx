@@ -71,6 +71,11 @@ const NAV = [
                 icon: 'flow'
             },
             {
+                href: '/decisions',
+                label: 'nav.decisions',
+                icon: 'book'
+            },
+            {
                 href: '/approvals',
                 label: 'nav.approvals',
                 icon: 'check',

@@ -18,6 +18,9 @@ import { ORG_PROFILES } from './org-profiles';
 import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
 import { RAYAT_DIAGRAMS, RAYAT_EXTRA_DIAGRAMS, RAYAT_EXTRA_OBJECTS, RAYAT_EXTRA_RELS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
 import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
+import { SAMPLE_DECISIONS } from './org-decisions';
+import { DecisionsService } from '../decisions/decisions.service';
+import { AuthCtx } from '../common/auth-context';
 import { currentFiscalYear, splitAmount } from '../departments/fiscal';
 
 export interface SeedUser {
@@ -186,6 +189,7 @@ export class SeedService {
     private readonly ops: RepositoryOps,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly decisions: DecisionsService,
     private readonly crypto: CryptoService,
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
@@ -243,6 +247,7 @@ export class SeedService {
       await this.loadSample(orgId, 'Banner', RAYAT_OBJECTS, RAYAT_RELS, RAYAT_DIAGRAMS, 'Rayat (Banner) example', []);
       await this.loadSample(orgId, 'Identity and access management', GOV_OBJECTS, GOV_RELS, GOV_DIAGRAMS, 'Cybersecurity and data management example', RAYAT_OBJECTS);
       await this.addRayatLinks(orgId);
+      await this.loadDecisionsSample(orgId);
     }
   }
 
@@ -510,6 +515,47 @@ export class SeedService {
       }
       if (needsMerge) this.log.log(`Rayat and Banner unified into one element: ${moved} links moved${dropped ? `, ${dropped} duplicates dropped` : ''}`);
     });
+  }
+
+  /** Sample architecture decisions about the Rayat example, taken through the real lifecycle so that each stage can be shown. */
+  private async loadDecisionsSample(orgId: string): Promise<void> {
+    const have = await this.db.tx({ orgId }, async (q) => Number((await q.query('select count(*)::int as n from decisions')).rows[0].n));
+    if (have) return;
+    const people: { id: string; username: string; name: string; role: string }[] = await this.db.owner(async (q) => (await q.query("select id, username, name, role from users where org_id = $1 and status = 'active' order by created_at", [orgId])).rows);
+    const admin = people.find((p) => p.role === 'administrator');
+    const architects = people.filter((p) => p.role === 'architect');
+    const author = people.find((p) => p.role === 'contributor') ?? architects[0] ?? admin;
+    if (!admin || !author) return;
+    const ctxOf = (u: { id: string; username: string; name: string; role: string }) => ({ orgId, userId: u.id, username: u.username, name: u.name, role: u.role, scope: 'write' }) as AuthCtx;
+    const reviewers = [admin, ...architects].filter((p) => p.id !== author.id);
+    let made = 0;
+    for (const d of SAMPLE_DECISIONS) {
+      const elementIds: string[] = await this.db.tx({ orgId }, async (q) => {
+        const out: string[] = [];
+        for (const n of d.elements) {
+          const row = (await q.query('select id from objects where name = $1 limit 1', [n])).rows[0];
+          if (row) out.push(row.id);
+        }
+        return out;
+      });
+      if (elementIds.length !== d.elements.length) continue; // the example it refers to is not loaded
+      try {
+        const created = await this.decisions.create(ctxOf(author), { ...d, elementIds });
+        if (!d.submit) {
+          made += 1;
+          continue;
+        }
+        await this.decisions.act(ctxOf(author), created.id, 'submit', {});
+        let status = 'in_review';
+        for (let i = 0; i < d.approvals && reviewers[i]; i++) status = (await this.decisions.act(ctxOf(reviewers[i]), created.id, 'approve', { note: 'يتسق مع البنية المستهدفة.' })).status;
+        if (status === 'approved' && d.implement) status = (await this.decisions.act(ctxOf(author), created.id, 'implement', { note: d.implement })).status;
+        if (status === 'implemented' && d.verify && reviewers[0]) await this.decisions.act(ctxOf(reviewers[0]), created.id, 'verify', { note: d.verify });
+        made += 1;
+      } catch (e: any) {
+        this.log.warn(`sample decision skipped: ${d.title}: ${e?.code ?? e?.message ?? e}`);
+      }
+    }
+    if (made) this.log.log(`sample architecture decisions loaded: ${made}`);
   }
 
   /** Create a sample diagram (once, by name) from element references; `unit:*` stands for every organization unit. */

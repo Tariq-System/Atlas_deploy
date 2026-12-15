@@ -73,19 +73,28 @@ for (const locale of ['en', 'ar']) {
 
   const api = async (p) => page.evaluate(async (u) => (await fetch(`/api/proxy${u}`)).json(), p);
   await page.waitForTimeout(500);
-  const obj = (await api('/repository/objects?q=Billing%20core')).rows[0].id;
-  const cs = (await api('/governance/change-sets?limit=1')).rows[0].id;
-  const qn = (await api('/questionnaires'))[0].id;
-  const dg = (await api('/diagrams'))[0].id;
+  // sample data differs between databases: use whatever exists, and skip a detail page when there is none
+  const first = async (p, pick) => {
+    try {
+      return pick(await api(p));
+    } catch {
+      return undefined;
+    }
+  };
+  const obj = await first('/repository/objects?limit=1', (r) => r.rows[0].id);
+  const cs = await first('/governance/change-sets?limit=1', (r) => r.rows[0].id);
+  const qn = await first('/questionnaires', (r) => r[0].id);
+  const dg = await first('/diagrams', (r) => r[0].id);
+  const dec = await first('/decisions?limit=1', (r) => r.rows[0].id);
 
   const routes = [
-    '/', '/repository', `/repository/${obj}`, '/diagrams', `/diagrams/${dg}`,
+    '/', '/repository', obj && `/repository/${obj}`, '/diagrams', dg && `/diagrams/${dg}`, '/decisions', dec && `/decisions/${dec}`,
     '/metamodel?tab=types', '/metamodel?tab=relationships', '/metamodel?tab=viewpoints', '/metamodel?tab=definition', '/metamodel?tab=templates',
-    '/governance/change-sets', `/governance/change-sets/${cs}`, '/governance/policy', '/governance/workflows', '/approvals', '/tasks',
-    '/questionnaires', `/questionnaires/${qn}`, '/notifications', '/security',
+    '/governance/change-sets', cs && `/governance/change-sets/${cs}`, '/governance/policy', '/governance/workflows', '/approvals', '/tasks',
+    '/questionnaires', qn && `/questionnaires/${qn}`, '/notifications', '/security',
     '/services', '/guide', '/departments', '/requests', '/repository/quality', '/admin/audit', '/admin/users', '/admin/identity', '/admin/backups', '/admin/isolation',
   ];
-  for (const r of routes) {
+  for (const r of routes.filter(Boolean)) {
     await page.goto(`${base}${r}`);
     await audit(r.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id'));
   }

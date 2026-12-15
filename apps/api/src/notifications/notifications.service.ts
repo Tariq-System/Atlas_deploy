@@ -24,7 +24,12 @@ export type NotificationKind =
   | 'license_expiring'
   | 'license_expired'
   | 'license_payment_due'
-  | 'license_payment_overdue';
+  | 'license_payment_overdue'
+  | 'decision_review_requested'
+  | 'decision_approved'
+  | 'decision_rejected'
+  | 'decision_returned'
+  | 'decision_revisit_due';
 
 @Injectable()
 export class NotificationsService {

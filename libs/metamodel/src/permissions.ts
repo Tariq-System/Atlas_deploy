@@ -31,6 +31,7 @@ export const PERMISSIONS = [
   'dept.manage',
   'dept.request',
   'dept.advise',
+  'decision.write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -56,6 +57,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sso.manage',
     'isolation.view',
     'dept.manage',
+    'decision.write',
   ],
   architect: [
     ...READ_ALL,
@@ -69,8 +71,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'questionnaire.manage',
     'questionnaire.respond',
     'dept.advise',
+    'decision.write',
   ],
-  contributor: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'task.write', 'questionnaire.respond', 'dept.request'],
+  contributor: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'decision.write', 'task.write', 'questionnaire.respond', 'dept.request'],
   // a department manager works like a contributor and files the project requests of the department he or she manages
   department_manager: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'task.write', 'questionnaire.respond', 'dept.request'],
   viewer: [...READ_ALL],

@@ -1937,3 +1937,29 @@ main > * { animation: page-in var(--motion-base) var(--motion-ease) both; }
 .focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-block-end: 1px solid var(--line, #d8dee8); background: color-mix(in srgb, var(--accent-fill, #b8872f) 9%, transparent); font-size: 13px; }
 .focus-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line, #d8dee8); background: var(--surface, #fff); }
 .focus-chip em { font-style: normal; color: var(--accent-ink, #8a6420); font-weight: 600; }
+
+/* architecture decisions */
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-block-end: 12px; }
+.toolbar .field { max-width: 280px; }
+.small[data-tone='success'] { color: var(--success-text); }
+.small[data-tone='danger'] { color: var(--danger-text); }
+.small[data-tone='warning'] { color: var(--warning-text); }
+.dec-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-end: 16px; }
+.dec-dl { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 10px 20px; margin: 0; }
+.dec-dl dt { color: var(--text-secondary); font-weight: 600; }
+.dec-dl dd { margin: 0; white-space: pre-wrap; }
+.dec-dl dd .bunyan-badge { margin-inline-end: 6px; }
+.dec-options { padding-inline-start: 20px; display: grid; gap: 8px; }
+.dec-option { padding: 14px; margin-block-end: 12px; display: grid; gap: 8px; }
+.dec-crit { display: flex; gap: 8px; align-items: center; margin-block-end: 8px; }
+.dec-crit .dec-weight { max-width: 110px; }
+.check-group { border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.check-group legend { font-weight: 600; padding-inline: 6px; }
+.check-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.check-list li { padding: 8px 12px; border-radius: 8px; border-inline-start: 4px solid transparent; background: var(--surface-2); }
+.check-list li[data-tone='danger'] { border-color: var(--danger-fill); }
+.check-list li[data-tone='warning'] { border-color: var(--warning-fill); }
+.pick-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.timeline { padding-inline-start: 20px; display: grid; gap: 10px; }
+.notice { padding: 10px 14px; border-radius: 8px; background: var(--surface-2); margin-block-end: 12px; }
+@media (max-width: 640px) { .dec-dl { grid-template-columns: 1fr; } }

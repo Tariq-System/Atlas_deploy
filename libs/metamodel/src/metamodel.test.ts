@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkDecision, sensitivity, can } from './index';
 import {
   ATTR_OWNER,
   DEFINITION_COMPONENTS,
@@ -177,5 +178,62 @@ describe('shared analytics', () => {
   it('measures coverage of types', () => {
     const c = coverage(['x', 'y', 'z'], new Map([['x', 2], ['y', 0]]));
     expect(c).toEqual({ instanceCount: 2, typesWithoutObjects: 2, percent: 33 });
+  });
+});
+
+describe('architecture decisions', () => {
+  const good = {
+    title: 'Adopt a modular monolith',
+    context: 'The platform is small and one team owns it, so distribution adds cost without a driver.',
+    options: [
+      { name: 'Modular monolith', description: 'One deployable unit with clear modules', scores: [5, 4, 3] },
+      { name: 'Microservices', description: 'Independent services per domain', scores: [2, 3, 5] },
+    ],
+    decision: 'Build the platform as a modular monolith.',
+    rationale: 'One team, one release cycle and no independent scaling need, so the added operating cost of services is not justified.',
+    consequences: 'Simpler operations; scaling parts independently later needs a split.',
+    tradeoffs: 'We give up independent scaling and absorb a later split cost.',
+    characteristics: ['maintainability'],
+    structural: true,
+    criteria: [{ name: 'Operability', weight: 0.4 }, { name: 'Cost', weight: 0.3 }, { name: 'Scalability', weight: 0.3 }],
+    admPhase: 'D',
+    revisitDate: '2027-06-01',
+    elementIds: ['00000000-0000-0000-0000-000000000001'],
+  };
+  const codes = (d: object) => checkDecision(d as any, '2026-12-15').map((v) => v.code);
+
+  it('accepts a complete structural decision', () => {
+    expect(checkDecision(good as any, '2026-12-15').filter((v) => v.severity === 'block')).toEqual([]);
+  });
+  it('blocks a decision with one option or without a trade-off (VR-003)', () => {
+    expect(codes({ ...good, options: [good.options[0]] })).toContain('decision_options_missing');
+    expect(codes({ ...good, tradeoffs: '' })).toContain('decision_tradeoffs_missing');
+  });
+  it('blocks a structural decision without a weighted comparison (VR-005) and weights that do not add up (VR-012)', () => {
+    expect(codes({ ...good, criteria: [], options: good.options.map((o) => ({ ...o, scores: [] })) })).toContain('decision_structural_needs_analysis');
+    expect(codes({ ...good, criteria: [{ name: 'A', weight: 0.5 }, { name: 'B', weight: 0.2 }, { name: 'C', weight: 0.2 }] })).toContain('decision_weights_invalid');
+  });
+  it('needs elements, a phase and a revisit date; warns on a past date and on absolute wording', () => {
+    expect(codes({ ...good, elementIds: [] })).toContain('decision_elements_missing');
+    expect(codes({ ...good, admPhase: null })).toContain('decision_phase_missing');
+    expect(codes({ ...good, revisitDate: null })).toContain('decision_revisit_missing');
+    expect(checkDecision({ ...good, revisitDate: '2026-01-01' } as any, '2026-12-15').find((v) => v.code === 'decision_revisit_past')?.severity).toBe('warn');
+    expect(codes({ ...good, rationale: `${good.rationale} It is the best option and always works.` })).toContain('decision_absolute_claim');
+  });
+  it('measures whether the ranking survives a 20 per cent shift of each weight', () => {
+    const s = sensitivity(good.criteria, good.options)!;
+    expect(s.winner).toBe(0);
+    expect(s.margin).toBeGreaterThan(0);
+    const tight = sensitivity([{ name: 'A', weight: 0.5 }, { name: 'B', weight: 0.5 }], [{ name: 'x', description: '', scores: [5, 3] }, { name: 'y', description: '', scores: [3, 5] }])!;
+    expect(tight.stable).toBe(false); // a tie at equal weights: shifting one weight by 20 per cent decides the winner
+    expect(tight.flips.length).toBeGreaterThan(0);
+    const firm = sensitivity([{ name: 'A', weight: 0.5 }, { name: 'B', weight: 0.5 }], [{ name: 'x', description: '', scores: [5, 5] }, { name: 'y', description: '', scores: [1, 1] }])!;
+    expect(firm.stable).toBe(true);
+  });
+  it('lets contributors, architects and administrators write decisions, not viewers', () => {
+    expect(can('contributor', 'decision.write')).toBe(true);
+    expect(can('architect', 'decision.write')).toBe(true);
+    expect(can('administrator', 'decision.write')).toBe(true);
+    expect(can('viewer', 'decision.write')).toBe(false);
   });
 });

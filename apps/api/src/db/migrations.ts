@@ -43,7 +43,7 @@ const BASE_TENANT_TABLES = [
 const DEPARTMENT_TABLES = ['departments', 'project_requests', 'request_events'] as const;
 
 /** Every table that holds organization data. */
-export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates'] as const;
+export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates', 'decisions', 'decision_elements', 'decision_approvals', 'decision_events'] as const;
 
 /** Append-only tables: the application role may only read and insert. */
 export const APPEND_ONLY_TABLES = ['audit_log'] as const;
@@ -742,6 +742,79 @@ const renameItDepartment = `
   where name_ar = 'وكالة التقنية' and name_en = 'Technology Agency';
 `;
 
+
+/** Architecture decision records (migration 14): the decision, its options and reasons, the elements it affects, approvals and history. */
+const decisionRecords = `
+create table decisions (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id),
+  number int not null,
+  title text not null,
+  context text not null default '',
+  options jsonb not null default '[]'::jsonb,
+  decision text not null default '',
+  rationale text not null default '',
+  consequences text not null default '',
+  tradeoffs text not null default '',
+  characteristics jsonb not null default '[]'::jsonb,
+  structural boolean not null default false,
+  criteria jsonb not null default '[]'::jsonb,
+  adm_phase text,
+  revisit_date date,
+  status text not null default 'draft' check (status in ('draft','in_review','approved','implemented','verified','superseded','rejected')),
+  superseded_by uuid references decisions(id),
+  decision_reason text,
+  revisit_alerted_at timestamptz,
+  created_by uuid not null references users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  decided_at timestamptz,
+  unique (org_id, number)
+);
+create index decisions_status_idx on decisions(org_id, status);
+create index decisions_superseded_idx on decisions(superseded_by);
+
+-- the elements a decision affects; an element with a decision cannot be deleted
+create table decision_elements (
+  org_id uuid not null references orgs(id),
+  decision_id uuid not null references decisions(id) on delete cascade,
+  object_id uuid not null references objects(id) on delete restrict,
+  primary key (decision_id, object_id)
+);
+create index decision_elements_object_idx on decision_elements(object_id);
+
+create table decision_approvals (
+  org_id uuid not null references orgs(id),
+  decision_id uuid not null references decisions(id) on delete cascade,
+  user_id uuid not null references users(id),
+  approved_at timestamptz not null default now(),
+  comment text,
+  primary key (decision_id, user_id)
+);
+
+create table decision_events (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id),
+  decision_id uuid not null references decisions(id) on delete cascade,
+  action text not null,
+  from_state text,
+  to_state text,
+  actor_id uuid,
+  actor_name text,
+  note text,
+  at timestamptz not null default clock_timestamp()
+);
+create index decision_events_decision_idx on decision_events(decision_id, at);
+
+${['decisions', 'decision_elements', 'decision_approvals', 'decision_events']
+  .map(
+    (t) => `alter table ${t} enable row level security;
+create policy tenant_isolation on ${t} using (org_id = app_org()) with check (org_id = app_org());
+grant select, insert, update, delete on ${t} to bunyan_app;`,
+  )
+  .join('\n')}
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -756,4 +829,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 11, name: 'department_delegates', sql: departmentDelegates },
   { version: 12, name: 'rename_it_department', sql: renameItDepartment },
   { version: 13, name: 'department_org_link', sql: departmentOrgLink },
+  { version: 14, name: 'architecture_decisions', sql: decisionRecords },
 ];
