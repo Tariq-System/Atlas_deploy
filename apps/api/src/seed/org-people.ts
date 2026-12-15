@@ -62,6 +62,14 @@ export const ORG_PEOPLE: SeedPerson[] = [
   { username: 'jassim', name: 'Jassim Omar (جاسم عمر), Enterprise Architect', role: 'architect' },
   { username: 'saqr', name: 'Saqr Mohammed (صقر محمد), Enterprise Architect', role: 'architect' },
   { username: 'abeer', name: 'Abeer Ali (عبير علي), Enterprise Architect', role: 'architect' },
+  // Units whose manager the corporation has not named yet: an account by position, so that each unit has a manager from the first start.
+  // Replace it by a person (name, then the same line format as above) when the name is given.
+  { username: 'financial', name: 'Manager of General Department of Financial Affairs (مدير الإدارة العامة للشؤون المالية), Manager of General Department of Financial Affairs', role: 'department_manager', manages: 'tvtc-9046' },
+  { username: 'human', name: 'Manager of General Department of Human Resources (مدير الإدارة العامة للموارد البشرية), Manager of General Department of Human Resources', role: 'department_manager', manages: 'tvtc-422' },
+  { username: 'facilities', name: 'Manager of General Department of Facilities (مدير الإدارة العامة للمرافق), Manager of General Department of Facilities', role: 'department_manager', manages: 'tvtc-338' },
+  { username: 'business', name: 'Manager of Business and Community Service Center (مدير مركز الأعمال وخدمة المجتمع), Manager of Business and Community Service Center', role: 'department_manager', manages: 'tvtc-53' },
+  { username: 'elearning', name: 'Manager of General Department of e-Learning (مدير الإدارة العامة للتدرب الإلكتروني), Manager of General Department of e-Learning', role: 'department_manager', manages: 'tvtc-23' },
+  { username: 'corporate', name: 'Manager of General Department of Corporate Communication (مدير الإدارة العامة للاتصال المؤسسي), Manager of General Department of Corporate Communication', role: 'department_manager', manages: 'tvtc-4' },
 ];
 
 /** Accounts named after a position ("مدير ...") that the people above, or the removal of their unit, replaced: never created again. */
