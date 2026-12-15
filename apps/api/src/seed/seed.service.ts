@@ -23,6 +23,7 @@ import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
 import { RAYAT_DIAGRAMS, RAYAT_EXTRA_DIAGRAMS, RAYAT_EXTRA_OBJECTS, RAYAT_EXTRA_RELS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
 import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
 import { SAMPLE_DECISIONS } from './org-decisions';
+import { DEMO_PASSWORD, LEGACY_POSITION_ACCOUNTS, ORG_PEOPLE } from './org-people';
 import { DecisionsService } from '../decisions/decisions.service';
 import { AuthCtx } from '../common/auth-context';
 import { currentFiscalYear, splitAmount } from '../departments/fiscal';
@@ -223,6 +224,16 @@ export class SeedService {
     } else if (fs.existsSync(this.cfg.usersFile)) users = await readUsersFile(this.cfg.usersFile);
     else this.log.warn(`Users file not found: ${this.cfg.usersFile}. No users were added.`);
 
+    if (process.env.BUNYAN_ORG_STRUCTURE !== 'off') {
+      // the people of the structure come with the code; the users file wins for anyone it already names
+      const have = new Set(users.map((x) => x.username.toLowerCase()));
+      const managed = new Set(users.filter((x) => x.manages).map((x) => x.manages as string));
+      users = users.filter((x) => !LEGACY_POSITION_ACCOUNTS.includes(x.username.toLowerCase()));
+      for (const p of ORG_PEOPLE) {
+        if (have.has(p.username.toLowerCase()) || (p.manages && managed.has(p.manages))) continue;
+        users.push({ username: p.username, name: p.name, role: p.role, password: DEMO_PASSWORD, ...(p.manages ? { manages: p.manages } : {}) });
+      }
+    }
     if (process.env.BUNYAN_ORG_STRUCTURE !== 'off') await this.retireOrgAccounts(new Set(users.filter((x) => x.manages).map((x) => x.manages as string)));
     let orgId: string | null = null;
     let created = false;

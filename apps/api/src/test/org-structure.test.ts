@@ -308,4 +308,23 @@ describe('organization structure', () => {
     const found = (await admin.get('/repository/objects?q=e-Learning%20Center&limit=5')).body;
     expect((found.rows ?? found.items).some((o: any) => o.name === 'e-Learning Center')).toBe(false);
   });
+
+  it('loads the people of the structure into the database without any spreadsheet, and the file wins where it names someone', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    // not named in the test users file: the manager comes with the code
+    const eao = rows.find((r) => r.nameAr === 'مكتب البنية المؤسسية');
+    expect(eao.managerName).toContain('(صالح سعود الشمري)');
+    expect(eao.managerName).toMatch(/^Saleh Saud Al-Shammari/);
+    // named in the file (testmgr): the file's choice stays
+    expect(rows.find((r) => r.nameAr === 'إدارة الأمن السيبراني').managerName).toContain('Test Manager');
+    // the account exists with a bcrypt hash and the demonstration password signs in
+    const c = await h.login('saleh_sa', '123');
+    expect(c.user.role).toBe('architect');
+    const stored = (await h.db.owner(async (q) => (await q.query("select password_hash from users where username = 'saleh_sa'")).rows[0])) as any;
+    expect(stored.password_hash).toMatch(/^\$2[aby]\$/);
+    expect(stored.password_hash).not.toContain('123');
+    // position accounts that the people replaced are never created
+    const users = (await admin.get('/admin/users')).body as any[];
+    expect(users.filter((u) => u.username === 'intellectual' && u.status === 'active')).toHaveLength(0);
+  });
 });
