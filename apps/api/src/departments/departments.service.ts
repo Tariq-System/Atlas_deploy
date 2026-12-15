@@ -51,6 +51,8 @@ export interface DepartmentInput {
   scope?: string;
   directions?: string;
   characteristics?: string;
+  /** A narrative description of the department (120 to 160 words), shown on its page and read when a request is screened. */
+  description?: string;
 }
 
 @Injectable()
@@ -130,7 +132,7 @@ export class DepartmentsService {
     if (!isUuid(id)) throw notFound('department_not_found');
     return this.db.tx(ctx, async (q) => {
       await this.requireVisible(q, ctx, id);
-      const row = (await q.query(`select ${deptCols()}, d.scope_text as scope, d.directions_text as directions, d.characteristics_text as characteristics, d.profile_source as "profileSource" ${DEPT_FROM} where d.id = $1`, [id])).rows[0];
+      const row = (await q.query(`select ${deptCols()}, d.scope_text as scope, d.directions_text as directions, d.characteristics_text as characteristics, d.profile_source as "profileSource", d.description as description ${DEPT_FROM} where d.id = $1`, [id])).rows[0];
       if (!row) throw notFound('department_not_found');
       const canEditProfile = can(ctx.role, 'dept.manage') || row.managerId === ctx.userId;
       const delegates = (await q.query('select u.id, u.name from department_delegates x join users u on u.id = x.user_id where x.department_id = $1 order by u.name', [id])).rows;
@@ -179,6 +181,7 @@ export class DepartmentsService {
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, case when $8 <> '' then now() end, $12) returning id`,
         [ctx.orgId, input.parentId || null, nameAr, nameEn, input.managerId || null, input.advisorId || null, budget, scope, str(input.directions, 1500), str(input.characteristics, 1500), scope ? 'manual' : null, input.secondaryAdvisorId || null],
       );
+      if (input.description) await q.query('update departments set description = $2 where id = $1', [r.rows[0].id, str(input.description, 2500)]);
       await this.audit.log(q, this.auth.actor(ctx), { action: 'department.created', entityType: 'department', entityId: r.rows[0].id, details: { name: nameEn, budget } });
       return { id: r.rows[0].id };
     });
@@ -226,6 +229,7 @@ export class DepartmentsService {
           [id, scope, has('directions') ? str(input.directions, 1500) : d.directions_text, has('characteristics') ? str(input.characteristics, 1500) : d.characteristics_text],
         );
       }
+      if (has('description')) await q.query('update departments set description = $2 where id = $1', [id, str(input.description, 2500)]);
       await this.audit.log(q, this.auth.actor(ctx), {
         action: 'department.updated',
         entityType: 'department',
@@ -270,15 +274,16 @@ export class DepartmentsService {
     return draft;
   }
 
-  async saveProfile(ctx: AuthCtx, id: string, input: { scope?: string; directions?: string; characteristics?: string; source?: string }) {
+  async saveProfile(ctx: AuthCtx, id: string, input: { scope?: string; directions?: string; characteristics?: string; description?: string; source?: string }) {
     if (!isUuid(id)) throw notFound('department_not_found');
     this.requireProfile(input ?? {});
     const scope = str(input.scope, 1500);
     return this.db.tx(ctx, async (q) => {
       await this.requireProfileEditor(q, ctx, id);
       await q.query(
-        `update departments set scope_text = $2, directions_text = $3, characteristics_text = $4, profile_source = $5, profile_updated_at = now() where id = $1`,
-        [id, scope, str(input.directions, 1500), str(input.characteristics, 1500), input.source === 'ai' ? 'ai' : 'manual'],
+        `update departments set scope_text = $2, directions_text = $3, characteristics_text = $4, profile_source = $5, profile_updated_at = now(),
+           description = case when $6::text is null then description else $6::text end where id = $1`,
+        [id, scope, str(input.directions, 1500), str(input.characteristics, 1500), input.source === 'ai' ? 'ai' : 'manual', input.description === undefined ? null : str(input.description, 2500)],
       );
       await this.audit.log(q, this.auth.actor(ctx), { action: 'department.profile_saved', entityType: 'department', entityId: id, details: { source: input.source === 'ai' ? 'ai' : 'manual' } });
       return { ok: true };
@@ -410,7 +415,7 @@ export class DepartmentsService {
     if (previous !== undefined && previous !== null && previous !== '' && !isUuid(previous)) throw badRequest('invalid_previous_request');
 
     const dept = await this.db.tx(ctx, async (q) => {
-      const d = (await q.query('select id, manager_id, advisor_id, secondary_advisor_id, scope_text, directions_text, characteristics_text from departments where id = $1', [departmentId])).rows[0];
+      const d = (await q.query('select id, manager_id, advisor_id, secondary_advisor_id, scope_text, directions_text, characteristics_text, description from departments where id = $1', [departmentId])).rows[0];
       if (!d) throw notFound('department_not_found');
       if (!(await this.isActor(q, departmentId, ctx.userId))) throw forbidden('permission_denied');
       if (!d.scope_text) throw badRequest('profile_required');
@@ -424,7 +429,7 @@ export class DepartmentsService {
 
     // 1) budget: decided by code. 2) fit with the department: decided by the language model (outside the transaction).
     const overBudget = this.firstOver(dept.rows);
-    const review = overBudget ? null : await this.ai.review({ profile: { scope: dept.scope_text, directions: dept.directions_text, characteristics: dept.characteristics_text }, title, description, amount: money, remaining: dept.rows[0].remaining, schedule: dept.rows });
+    const review = overBudget ? null : await this.ai.review({ profile: { scope: dept.scope_text, directions: dept.directions_text, characteristics: dept.characteristics_text, description: dept.description }, title, description, amount: money, remaining: dept.rows[0].remaining, schedule: dept.rows });
 
     return this.db.tx(ctx, async (q) => {
       await q.query('select 1 from departments where id = $1 for update', [departmentId]);

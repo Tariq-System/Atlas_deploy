@@ -8,6 +8,7 @@ export interface Me {
   name: string;
   role: 'administrator' | 'architect' | 'contributor' | 'viewer' | 'auditor';
   mfaEnabled: boolean;
+  mfaFeature?: boolean;
   locale: string;
   orgId: string;
   permissions: string[];

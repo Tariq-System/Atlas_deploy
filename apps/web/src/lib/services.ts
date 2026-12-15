@@ -85,8 +85,8 @@ export const SERVICES: Service[] = [
     href: '/metamodel',
     name: { ar: 'النموذج الوصفي', en: 'Metamodel' },
     summary: {
-      ar: 'القواعد التي تحدد ما يمكن تسجيله: 55 نوع عنصر و130 نوع علاقة و67 منظوراً، مع إمكانية التوسعة.',
-      en: 'The rules for what can be recorded: 55 object types, 130 relationship types and 67 viewpoints, extensible.',
+      ar: 'القواعد التي تحدد ما يمكن تسجيله: 55 نوع عنصر و133 نوع علاقة و67 منظوراً، مع إمكانية التوسعة.',
+      en: 'The rules for what can be recorded: 55 object types, 133 relationship types and 67 viewpoints, extensible.',
     },
     bench: ['S1'],
     status: 'complete',

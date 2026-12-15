@@ -17,7 +17,7 @@ export const RELATION_NAMES: Record<RelationKind, { en: string; ar: string; verb
 
 /**
  * Standard relationship catalogue: "<relation> <source type> <target type>".
- * Each line is one relationship type (130 in total). A relationship can only be
+ * Each line is one relationship type (133 in total). A relationship can only be
  * saved when its (relation, source type, target type) triple appears here
  * (or in an extension template applied to the organization).
  */
@@ -80,6 +80,9 @@ realization technology_function technology_service
 realization technology_process technology_service
 realization node technology_service
 realization resource capability
+realization business_process capability
+realization business_function capability
+realization business_interaction capability
 realization path communication_network
 serving business_service business_process
 serving business_service business_function

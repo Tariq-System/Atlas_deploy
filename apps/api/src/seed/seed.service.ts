@@ -15,6 +15,9 @@ import { Operation, RepositoryOps } from '../repository/repository-ops';
 import { CryptoService } from '../security/crypto.service';
 import { ORG_STRUCTURE } from './org-structure';
 import { ORG_PROFILES } from './org-profiles';
+import { ORG_DESCRIPTIONS } from './org-descriptions';
+import { EA_STAFF, distributeAdvisors } from './org-ea-staff';
+import { ORG_DESCRIPTION_EXTRA } from './org-descriptions-extra';
 import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
 import { RAYAT_DIAGRAMS, RAYAT_EXTRA_DIAGRAMS, RAYAT_EXTRA_OBJECTS, RAYAT_EXTRA_RELS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
 import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
@@ -174,6 +177,8 @@ const DIAGRAMS: { name: string; description: string; viewpoint: string; refs: Re
   },
 ];
 
+const EA_STAFF_USERS = new Set(EA_STAFF.map((x) => x.user));
+
 const DEMO_CHANGE_SETS = ['Add fraud engine to the billing landscape', 'Retire the legacy document registry interface', 'Update Beneficiary portal ownership and cost'];
 const DEMO_TASKS = ['Confirm the owner of the Fraud engine', 'Review hosting of web-billing-01'];
 const DEMO_QUESTIONNAIRE = 'Application ownership check';
@@ -216,6 +221,8 @@ export class SeedService {
       const org = (await q.query('select id from orgs where slug = $1', [this.cfg.defaultOrgSlug])).rows[0];
       if (org) {
         orgId = org.id;
+        // standard types added to the metamodel after this organization was created reach it here (safe to repeat)
+        await this.mm.installStandard(q, orgId!);
       } else {
         orgId = (await q.query("insert into orgs(slug, name_en, name_ar) values ($1, 'TARIQ', 'TARIQ') returning id", [this.cfg.defaultOrgSlug])).rows[0].id;
         created = true;
@@ -228,10 +235,18 @@ export class SeedService {
       }
       // add users that are in the file but not in the database; existing accounts keep their current password
       for (const u of users) {
-        const exists = (await q.query('select 1 from users where lower(username) = lower($1)', [u.username])).rows.length;
-        if (exists) continue;
+        const fp = this.crypto.sha256(this.crypto.sign(`seed-password:${u.username.toLowerCase()}:${u.password}`));
+        const existing = (await q.query('select id, last_login_at, seed_fp, name, role from users where lower(username) = lower($1)', [u.username])).rows[0];
+        if (existing) {
+          // an account nobody has signed in to follows the users file when the file changed (password, name, role); one in use keeps its own
+          if (!existing.last_login_at && (existing.seed_fp !== fp || existing.name !== u.name || existing.role !== u.role)) {
+            await q.query('update users set password_hash = $2, name = $3, role = $4, seed_fp = $5 where id = $1', [existing.id, await bcrypt.hash(u.password, BCRYPT_COST), u.name, u.role, fp]);
+            this.log.log(`user updated from the file: ${u.username}`);
+          }
+          continue;
+        }
         const hash = await bcrypt.hash(u.password, BCRYPT_COST);
-        await q.query('insert into users(org_id, username, name, role, password_hash) values ($1,$2,$3,$4,$5)', [orgId, u.username, u.name, u.role, hash]);
+        await q.query('insert into users(org_id, username, name, role, password_hash, seed_fp) values ($1,$2,$3,$4,$5,$6)', [orgId, u.username, u.name, u.role, hash, fp]);
         this.log.log(`user added: ${u.username} (${u.role})`);
       }
     });
@@ -241,6 +256,7 @@ export class SeedService {
     if (this.cfg.seedDemoData && orgId && users.length) await this.demoDepartments(orgId);
     if (orgId && orgMode) {
       await this.loadOrgStructure(orgId);
+      await this.assignAdvisors(orgId);
       await this.loadItProjects(orgId);
       await this.cleanDemoRepository(orgId);
       await this.unifyBanner(orgId);
@@ -355,6 +371,12 @@ export class SeedService {
       const rootProfile = ORG_PROFILES['tvtc-root'];
       if (rootProfile) await q.query(`update departments set scope_text = $2, directions_text = $3, characteristics_text = $4, profile_source = 'manual', profile_updated_at = now() where id = $1 and scope_text = ''`, [id.get('tvtc-root'), rootProfile.scope, rootProfile.directions, rootProfile.characteristics]);
 
+      // the narrative description of each unit (filled only where empty, so what a unit wrote itself stays)
+      for (const [key, text] of Object.entries(ORG_DESCRIPTIONS)) {
+        const full = [text, ORG_DESCRIPTION_EXTRA[key]].filter(Boolean).join(' ');
+        await q.query("update departments set description = $2 where org_key = $1 and description = ''", [key, full]);
+      }
+
       const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
       if (!admin) return;
       const catalog = await this.mm.loadCatalog(q);
@@ -362,16 +384,27 @@ export class SeedService {
 
       // units that are not in the structure any more (sections removed from the first version) go, with their repository element
       const known = ORG_STRUCTURE.map((u) => u.key);
-      const demoSections = ['إدارة التطبيقات', 'إدارة البنية التحتية'];
+      const demoSections = ['إدارة التطبيقات', 'إدارة البنية التحتية', 'إدارة الخدمات الرقمية'];
       const gone = rows.filter((r) => (r.org_key && String(r.org_key).startsWith('tvtc-') && !known.includes(r.org_key)) || (!r.org_key && demoSections.includes(r.name_ar)));
       let removed = 0;
       for (const g of gone) {
         const used = Number((await q.query('select count(*)::int as n from project_requests where department_id = $1', [g.id])).rows[0].n);
-        if (used) continue;
-        await q.query('update departments set parent_id = null where id = $1', [g.id]);
-        await q.query('delete from department_delegates where department_id = $1', [g.id]);
-        await q.query('update departments set parent_id = null where parent_id = $1', [g.id]);
-        await q.query('delete from departments where id = $1', [g.id]);
+        // a unit of the structure that is gone keeps its requests; a demonstration section keeps them only when one was approved (money was allotted)
+        const demo = !g.org_key || g.org_key === 'tvtc-415'; // tvtc-415: the first version's alias for a demonstration section
+        if (used && !demo) continue;
+        if (used && Number((await q.query("select count(*)::int as n from project_requests where department_id = $1 and status = 'approved'", [g.id])).rows[0].n)) continue;
+        try {
+          await q.query('savepoint sect');
+          if (used) await q.query('delete from project_requests where department_id = $1', [g.id]);
+          await q.query('update departments set parent_id = null where id = $1', [g.id]);
+          await q.query('delete from department_delegates where department_id = $1', [g.id]);
+          await q.query('update departments set parent_id = null where parent_id = $1', [g.id]);
+          await q.query('delete from departments where id = $1', [g.id]);
+          await q.query('release savepoint sect');
+        } catch {
+          await q.query('rollback to savepoint sect');
+          continue;
+        }
         if (g.org_object_id) await make({ op: 'delete_object', targetId: g.org_object_id } as Operation);
         removed += 1;
       }
@@ -388,6 +421,25 @@ export class SeedService {
         if (u.parent && objectOf.get(u.parent)) await make({ op: 'create_relationship', payload: { relation: 'composition', sourceId: objectOf.get(u.parent)!, targetId: o.id } });
       }
       this.log.log(`organization structure loaded: ${ORG_STRUCTURE.length} units${removed ? `, ${removed} removed` : ''}`);
+    });
+  }
+
+  /** Give every unit without advisors a primary and a backup advisor from the Enterprise Architecture Office staff. */
+  private async assignAdvisors(orgId: string): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      const staff = new Map<string, string>((await q.query("select id, lower(username) as u from users where org_id = $1 and status = 'active' and role = 'architect'", [orgId])).rows.map((r: any) => [r.u, r.id]));
+      const units = ORG_STRUCTURE.filter((u) => u.parent).map((u) => u.key);
+      const plan = distributeAdvisors(units, [...staff.keys()].filter((k) => EA_STAFF_USERS.has(k)).sort());
+      if (!plan.size || ![...plan.values()].length) return;
+      let n = 0;
+      for (const [key, who] of plan) {
+        const p = staff.get(who.primary);
+        const b = staff.get(who.backup);
+        if (!p || !b || p === b) continue;
+        const r = await q.query('update departments set advisor_id = coalesce(advisor_id, $2), secondary_advisor_id = coalesce(secondary_advisor_id, $3) where org_key = $1 and (advisor_id is null or secondary_advisor_id is null)', [key, p, b]);
+        n += r.rowCount ?? 0;
+      }
+      if (n) this.log.log(`advisors assigned to ${n} units`);
     });
   }
 
@@ -584,6 +636,11 @@ export class SeedService {
       const catalog = await this.mm.loadCatalog(q);
       const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
       const ar = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
+      // the buildings system is a real system (the first version of the example marked it as planned and inferred)
+      const fm = RAYAT_OBJECTS.find((x) => x.ref === 'fm')!;
+      const rooms = RAYAT_OBJECTS.find((x) => x.ref === 'as_rooms')!;
+      await q.query(`update objects set name = $1, name_ar = $2, description = $3, attributes = attributes || '{"lifecycle":"active"}'::jsonb where type_key = 'application_component' and name = 'Facilities and halls system'`, [fm.en, fm.ar, fm.description]);
+      await q.query(`update objects set name_ar = $1, description = $2, attributes = attributes || '{"lifecycle":"active"}'::jsonb where type_key = 'application_service' and name = $3 and description like '%استنتاج%'`, [rooms.ar, rooms.description, rooms.en]);
       const ids = new Map<string, string>();
       for (const k of [...RAYAT_OBJECTS, ...RAYAT_EXTRA_OBJECTS, ...GOV_OBJECTS]) {
         const found = (await q.query('select id from objects where type_key = $1 and name = $2 limit 1', [k.type, k.en])).rows[0];

@@ -71,7 +71,7 @@ export default function SecurityPage() {
                     })
                 ]
             }),
-            /*#__PURE__*/ _jsx(MfaSection, {}),
+            me.mfaFeature ? /*#__PURE__*/ _jsx(MfaSection, {}) : null,
             /*#__PURE__*/ _jsx(SessionsSection, {}),
             /*#__PURE__*/ _jsx(TokensSection, {}),
             /*#__PURE__*/ _jsx(PasswordSection, {})

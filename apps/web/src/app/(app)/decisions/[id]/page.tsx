@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { TypeBadge } from '@/components/common';
+import { Collapsible } from '@/components/Collapsible';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { useI18n } from '@/i18n';
@@ -207,19 +208,17 @@ export default function DecisionPage() {
       ) : null}
 
       {d.status === 'draft' || d.status === 'in_review' ? (
-        <section className="section" aria-labelledby="h-checks">
-          <h2 id="h-checks">{t('dec.s.checks')}</h2>
+        <Collapsible id="h-checks" title={t('dec.s.checks')}>
           {!blocks.length && !warns.length ? <p className="check-ok">{t('dec.checks.ok')}</p> : null}
           {blocks.length ? <p className="lede">{t('dec.checks.block')}</p> : null}
           <ul className="check-list">
             {blocks.map((c) => <li key={c.code} data-tone="danger">{t(`dec.v.${c.code}`)} <span className="small">({c.rule})</span></li>)}
             {warns.map((c) => <li key={c.code} data-tone="warning">{t(`dec.v.${c.code}`)} <span className="small">({c.rule})</span></li>)}
           </ul>
-        </section>
+        </Collapsible>
       ) : null}
 
-      <section className="section" aria-labelledby="h-main">
-        <h2 id="h-main">{t('dec.s.decision')}</h2>
+      <Collapsible id="h-main" title={t('dec.s.decision')}>
         {edit ? (
           <div className="form-grid">
             <Field label={t('dec.f.title')}>{(id) => <input id={id} className="field" value={form.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />}</Field>
@@ -255,10 +254,9 @@ export default function DecisionPage() {
             <dt>{t('dec.revisit')}</dt><dd>{d.revisitDate ? fmtDate(d.revisitDate) : '-'}</dd>
           </dl>
         )}
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="h-options">
-        <h2 id="h-options">{t('dec.s.options')}</h2>
+      <Collapsible id="h-options" title={t('dec.s.options')}>
         {edit ? (
           <>
             {form.options.map((o, i) => (
@@ -280,10 +278,9 @@ export default function DecisionPage() {
             ))}
           </ol>
         ) : <Empty>{t('dec.opt.none')}</Empty>}
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="h-compare">
-        <h2 id="h-compare">{t('dec.s.comparison')}</h2>
+      <Collapsible id="h-compare" title={t('dec.s.comparison')}>
         <p className="lede">{t('dec.compare.hint')}</p>
         {edit ? (
           <>
@@ -353,10 +350,9 @@ export default function DecisionPage() {
             ) : null}
           </>
         ) : <Empty>{t('dec.compare.none')}</Empty>}
-      </section>
+      </Collapsible>
 
-      <section className="section" aria-labelledby="h-elements">
-        <h2 id="h-elements">{t('dec.s.elements')}</h2>
+      <Collapsible id="h-elements" title={t('dec.s.elements')}>
         {edit ? (
           <>
             <Field label={t('dec.elem.search')}>{(id) => <input id={id} className="field" type="search" value={pick} onChange={(e) => setPick(e.target.value)} placeholder={t('dec.elem.search')} />}</Field>
@@ -380,21 +376,19 @@ export default function DecisionPage() {
             {d.elements.map((o) => <li key={o.id}><Link href={`/repository/${o.id}`}>{loc(o.name, o.nameAr)}</Link> <TypeBadge type={o.typeKey} /></li>)}
           </ul>
         ) : <Empty>{t('dec.elem.none')}</Empty>}
-      </section>
+      </Collapsible>
 
       {!edit && d.status !== 'draft' ? (
-        <section className="section" aria-labelledby="h-approvals">
-          <h2 id="h-approvals">{t('dec.s.approvals')}</h2>
+        <Collapsible id="h-approvals" title={t('dec.s.approvals')}>
           <p className="lede">{t('dec.approvals.need', { have: fmtNumber(d.approvals.length), need: fmtNumber(d.required) })}</p>
           {d.approvals.length ? (
             <ul className="pick-list">{d.approvals.map((a) => <li key={a.userId}>{a.name} · {fmtDate(a.approvedAt)} {a.comment ? <span className="small">{a.comment}</span> : null}</li>)}</ul>
           ) : <Empty>{t('dec.approvals.none')}</Empty>}
-        </section>
+        </Collapsible>
       ) : null}
 
       {!edit ? (
-        <section className="section" aria-labelledby="h-history">
-          <h2 id="h-history">{t('dec.s.history')}</h2>
+        <Collapsible id="h-history" title={t('dec.s.history')}>
           <ol className="timeline">
             {d.events.map((e) => (
               <li key={e.id}>
@@ -403,7 +397,7 @@ export default function DecisionPage() {
               </li>
             ))}
           </ol>
-        </section>
+        </Collapsible>
       ) : null}
 
       {act ? (

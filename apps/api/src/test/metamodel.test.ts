@@ -18,12 +18,12 @@ afterAll(async () => {
   await h?.close();
 });
 
-describe('metamodel (55 object types, 130 relationship types, 67 viewpoints, 45 components)', () => {
+describe('metamodel (55 object types, 133 relationship types, 67 viewpoints, 45 components)', () => {
   it('stores the full standard catalogue for the organization', async () => {
     const o = await viewer.get('/metamodel/overview');
-    expect(o.body).toMatchObject({ objectTypes: 55, relationshipTypes: 130, viewpoints: 67, definitionComponents: 45 });
+    expect(o.body).toMatchObject({ objectTypes: 55, relationshipTypes: 133, viewpoints: 67, definitionComponents: 45 });
     expect((await viewer.get('/metamodel/object-types')).body).toHaveLength(55);
-    expect((await viewer.get('/metamodel/relationship-types')).body).toHaveLength(130);
+    expect((await viewer.get('/metamodel/relationship-types')).body).toHaveLength(133);
     expect((await viewer.get('/metamodel/viewpoints')).body).toHaveLength(67);
     expect((await viewer.get('/metamodel/definition-model')).body).toHaveLength(45);
   });

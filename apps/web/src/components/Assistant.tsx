@@ -147,7 +147,7 @@ const SUGGESTIONS = [
                                 ref: input,
                                 id: "assistant-question",
                                 className: "field",
-                                rows: 2,
+                                rows: 3,
                                 maxLength: 400,
                                 value: question,
                                 placeholder: t('assist.placeholder'),

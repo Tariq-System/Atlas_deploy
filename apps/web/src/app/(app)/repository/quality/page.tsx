@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use client';
 import Link from 'next/link';
+import { Collapsible } from '@/components/Collapsible';
 import { TypeBadge } from '@/components/common';
 import { ErrorBox, Loading, PageHead } from '@/components/ui';
 import { useFetch } from '@/lib/api';
@@ -18,14 +19,48 @@ export default function QualityPage() {
   return (
     <>
       <PageHead eyebrow={t('nav.sec.architecture')} title={t('quality.title')} lede={t('quality.lede')} />
-      <section className="section" aria-labelledby="h-score">
-        <h2 id="h-score">{t('quality.score')}</h2>
+      <Collapsible id="h-score" title={t('quality.score')}>
         <div className="quality-score" data-tone={tone}>
           <strong>{fmtNumber(q.score)}</strong>
           <span>/ {fmtNumber(100)}</span>
           <p>{t('quality.scoreOf', { n: fmtNumber(q.total) })}</p>
         </div>
-      </section>
+      </Collapsible>
+      <Collapsible id="h-method" title={t('quality.method')}>
+        <p className="lede">{t('quality.method.lede')}</p>
+        {(q.methodology ?? []).map((r) => (
+          <div key={r.id} className="method-rule">
+            <h3>{r.id}: {t(`quality.method.${r.id}`)}</h3>
+            <p className="small">{t(`quality.method.${r.id}.hint`)}</p>
+            {r.count === 0 ? (
+              <p className="check-ok">{t('quality.allGood')}</p>
+            ) : (
+              <>
+                <p className="small" data-tone="warning">{t('quality.count', { n: fmtNumber(r.count), rate: fmtNumber(Math.round((1000 * r.count) / Math.max(1, q.total)) / 10) })}</p>
+                <ul className="pick-list">
+                  {r.sample.map((o) => (
+                    <li key={o.id}><Link href={`/repository/${o.id}`}>{loc(o.name, o.nameAr)}</Link> <TypeBadge type={o.typeKey} /></li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        ))}
+      </Collapsible>
+      <Collapsible id="h-diagramSize" title={t('quality.diagramSize')}>
+        <p className="lede">{t('quality.diagramSize.hint', { n: fmtNumber(q.diagramSize?.limit ?? 40) })}</p>
+        {!q.diagramSize || q.diagramSize.count === 0 ? (
+          <p className="check-ok">{t('quality.allGood')}</p>
+        ) : (
+          <ul className="pick-list">
+            {q.diagramSize.sample.map((d) => (
+              <li key={d.id}>
+                <Link href={`/diagrams/${d.id}`}>{d.name}</Link> <span className="small">{t('quality.diagramSize.nodes', { n: fmtNumber(d.nodes) })}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Collapsible>
       {CHECKS.map((k) => {
         const c = q.checks[k];
         return (

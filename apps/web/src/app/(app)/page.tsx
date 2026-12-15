@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ErrorBox, Loading, Metric, PageHead } from '@/components/ui';
 import { Person, StateBadge } from '@/components/common';
 import { HomeHero } from '@/components/HomeHero';
+import { KpiPanel } from '@/components/KpiPanel';
 import { useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
@@ -37,6 +38,7 @@ export default function CommandCentre() {
                 error: stats.error,
                 onRetry: stats.reload
             }),
+            /*#__PURE__*/ _jsx(KpiPanel, {}),
             /*#__PURE__*/ _jsxs("section", {
                 className: "section",
                 "aria-labelledby": "h-repo",
@@ -285,13 +287,13 @@ export default function CommandCentre() {
                                 }),
                                 href: "/admin/isolation"
                             }) : null,
-                            /*#__PURE__*/ _jsx(Metric, {
+                            me.mfaFeature ? /*#__PURE__*/ _jsx(Metric, {
                                 label: t('dash.mfa'),
                                 value: me.mfaEnabled ? t('common.on') : t('common.off'),
                                 tone: me.mfaEnabled ? 'success' : 'warning',
                                 hint: t('dash.mfaHint'),
                                 href: "/security"
-                            })
+                            }) : null
                         ]
                     })
                 ]
@@ -299,13 +301,13 @@ export default function CommandCentre() {
                 className: "section",
                 children: /*#__PURE__*/ _jsx("div", {
                     className: "grid-3",
-                    children: /*#__PURE__*/ _jsx(Metric, {
+                    children: me.mfaFeature ? /*#__PURE__*/ _jsx(Metric, {
                         label: t('dash.mfa'),
                         value: me.mfaEnabled ? t('common.on') : t('common.off'),
                         tone: me.mfaEnabled ? 'success' : 'warning',
                         hint: t('dash.mfaHint'),
                         href: "/security"
-                    })
+                    }) : null
                 })
             })
         ]

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ORG_STRUCTURE } from '../seed/org-structure';
+import * as path from 'node:path';
 import { Client, Harness, startHarness } from './harness';
 
 let h: Harness;
@@ -7,7 +8,8 @@ let admin: Client;
 
 beforeAll(async () => {
   process.env.BUNYAN_ORG_STRUCTURE = 'on';
-  h = await startHarness();
+  // the users file of this test also holds the office staff (the advisors of the units)
+  h = await startHarness({ usersFile: path.resolve(__dirname, './fixtures/users-office.xlsx') });
   admin = await h.login('theeb.alqahtani');
 });
 afterAll(async () => {
@@ -174,5 +176,88 @@ describe('organization structure', () => {
     const id = (banner.rows ?? banner.items).find((o: any) => o.name === 'Banner').id;
     const ofBanner = (await admin.get(`/decisions?element=${id}`)).body;
     expect(ofBanner.total).toBeGreaterThanOrEqual(3);
+  });
+
+  it('gives every unit a narrative description of 120 to 160 words, shown on its page and read by the screening', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const units = rows.filter((r) => r.nameAr !== 'المؤسسة العامة للتدريب التقني والمهني');
+    expect(units.length).toBeGreaterThanOrEqual(49);
+    for (const r of rows) {
+      const d = (await admin.get(`/departments/${r.id}`)).body;
+      const words = String(d.description ?? '').trim().split(/\s+/).filter(Boolean).length;
+      expect(words, `${d.nameAr}: ${words} words`).toBeGreaterThanOrEqual(120);
+      expect(words, `${d.nameAr}: ${words} words`).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it('gives every unit a primary and a backup advisor from the office staff, spread evenly', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const units = rows.filter((r) => r.parentId); // the root has no advisor
+    const load = new Map<string, number>();
+    for (const r of units) {
+      expect(r.advisorId, r.nameAr).toBeTruthy();
+      expect(r.secondaryAdvisorId, r.nameAr).toBeTruthy();
+      expect(r.advisorId).not.toBe(r.secondaryAdvisorId);
+      for (const id of [r.advisorId, r.secondaryAdvisorId]) load.set(id, (load.get(id) ?? 0) + 1);
+    }
+    expect(load.size).toBeGreaterThanOrEqual(13);
+    const counts = [...load.values()];
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(3);
+  });
+
+  it('adds the academic level, training staff and schedules to Rayat and ties them to the HR, financial and buildings systems', async () => {
+    const find = async (name: string) => {
+      const r = (await admin.get(`/repository/objects?q=${encodeURIComponent(name)}&limit=20`)).body;
+      return (r.rows ?? r.items).find((o: any) => o.name === name);
+    };
+    const links = async (name: string) => (await admin.get(`/repository/relationships?objectId=${(await find(name)).id}`)).body as any[];
+    const has = (l: any[], relation: string, other: string) => l.some((x) => x.relation === relation && (x.sourceName === other || x.targetName === other));
+
+    const levels = await find('Academic level (Diploma, Bachelor)');
+    expect(levels.nameAr).toBe('المرحلة العلمية (دبلوم، بكالوريوس)');
+    expect(has(await links('Banner'), 'composition', 'Academic level (Diploma, Bachelor)')).toBe(true);
+
+    const staff = await links('Training staff');
+    expect(has(staff, 'flow', 'HR system')).toBe(true); // employees: their data comes from HR
+    expect(has(staff, 'flow', 'Financial system')).toBe(true); // and their dues go to finance
+    expect(has(staff, 'flow', 'Schedules')).toBe(true);
+
+    const schedules = await links('Schedules');
+    expect(has(schedules, 'flow', 'Academic level (Diploma, Bachelor)')).toBe(true);
+    expect(has(schedules, 'flow', 'Training staff')).toBe(true);
+    expect(has(schedules, 'access', 'Trainee record')).toBe(true);
+    expect(has(schedules, 'flow', 'Buildings management system')).toBe(true); // hall booking
+    const buildings = await links('Buildings management system');
+    expect(has(buildings, 'flow', 'Schedules')).toBe(true);
+    expect(has(buildings, 'flow', 'Banner')).toBe(true);
+    expect((await find('Buildings management system')).nameAr).toBe('نظام إدارة المباني');
+    expect(await find('Facilities and halls system')).toBeUndefined();
+  });
+
+  it('computes the office indicators from the data, and flags a diagram of more than 40 elements', async () => {
+    const k = (await admin.get('/kpis')).body;
+    const by = Object.fromEntries(k.kpis.map((x: any) => [x.key, x]));
+    expect(Object.keys(by).sort()).toEqual(['assetFreshness', 'decisionCycle', 'decisionsDue', 'ownerCoverage', 'requestsClosed']);
+    expect(by.requestsClosed.value).toBe(100); // the 18 approved projects of the IT plan
+    expect(by.requestsClosed.met).toBe(true);
+    expect(by.assetFreshness.value).toBe(100);
+    expect(by.decisionCycle.sample).toBeGreaterThan(0);
+    expect(by.decisionCycle.value).not.toBeNull();
+    const q = (await admin.get('/repository/quality')).body;
+    expect(q.diagramSize.limit).toBe(40);
+    expect(q.diagramSize.sample.some((d: any) => d.name === 'الهيكل التنظيمي للمؤسسة' && d.nodes > 40)).toBe(true);
+  });
+
+  it('checks the methodology rules: capabilities are realized by processes, services serve something, hosting is shown', async () => {
+    const q = (await admin.get('/repository/quality')).body;
+    const rule = Object.fromEntries(q.methodology.map((r: any) => [r.id, r]));
+    expect(rule['B-1'].count).toBe(0); // every capability of the example has a process that realizes it
+    expect(rule['C-2'].count).toBe(0); // every application service serves something
+    expect(rule['D-2'].count).toBeGreaterThan(0); // the hosting of most applications is not documented: the report says so
+    expect(rule['D-2'].sample.every((o: any) => o.typeKey === 'application_component')).toBe(true);
+    const bp = await admin.get('/repository/objects?q=Admission%20and%20registration&limit=5');
+    const cap = (bp.body.rows ?? bp.body.items).find((o: any) => o.name === 'Admission and registration');
+    const links = (await admin.get(`/repository/relationships?objectId=${cap.id}`)).body as any[];
+    expect(links.some((l) => l.relation === 'realization' && l.sourceName === 'Register for courses')).toBe(true);
   });
 });

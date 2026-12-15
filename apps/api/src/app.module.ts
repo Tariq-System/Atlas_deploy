@@ -18,6 +18,8 @@ import { BudgetController } from './departments/budget.controller';
 import { BudgetService } from './departments/budget.service';
 import { DecisionsController } from './decisions/decisions.controller';
 import { DecisionsService } from './decisions/decisions.service';
+import { KpisController } from './kpis/kpis.controller';
+import { KpisService } from './kpis/kpis.service';
 import { DepartmentsController } from './departments/departments.controller';
 import { DepartmentsService } from './departments/departments.service';
 import { DiagramsController } from './diagrams/diagrams.controller';
@@ -59,6 +61,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       BudgetController,
       LicensesController,
       DecisionsController,
+      KpisController,
     ],
     providers: [
       { provide: CONFIG, useValue: config },
@@ -81,6 +84,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       BudgetService,
       LicensesService,
       DecisionsService,
+      KpisService,
       BackupService,
       IsolationService,
       SchedulerService,

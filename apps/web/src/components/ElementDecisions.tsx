@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use client';
 import Link from 'next/link';
+import { Collapsible } from '@/components/Collapsible';
 import { Badge, Loading } from '@/components/ui';
 import { useFetch } from '@/lib/api';
 import { STATUS_TONE } from '@/lib/decisions';
@@ -12,8 +13,7 @@ export function ElementDecisions({ id }) {
   const res = useFetch(`/decisions?element=${id}&limit=20`);
   const rows = res.data?.rows ?? [];
   return (
-    <section className="section" aria-labelledby="h-decisions">
-      <h2 id="h-decisions">{t('dec.ofElement')}</h2>
+    <Collapsible id="h-decisions" title={t('dec.ofElement')}>
       {res.loading && !res.data ? <Loading /> : !rows.length ? (
         <p className="small">{t('dec.ofElement.none')}</p>
       ) : (
@@ -25,6 +25,6 @@ export function ElementDecisions({ id }) {
           ))}
         </ul>
       )}
-    </section>
+    </Collapsible>
   );
 }

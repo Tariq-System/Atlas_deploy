@@ -1533,8 +1533,9 @@ fieldset.plain legend {
   inset-inline-end: 20px;
   inset-block-end: 80px;
   z-index: 70;
-  width: min(380px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 110px));
+  width: min(520px, calc(100vw - 32px));
+  height: min(760px, calc(100vh - 110px));
+  max-height: min(760px, calc(100vh - 110px));
   display: flex;
   flex-direction: column;
   background: var(--surface-1);
@@ -1557,12 +1558,12 @@ fieldset.plain legend {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 120px;
+  min-height: 240px;
 }
 .assistant-empty p {
   margin: 0 0 10px;
   color: var(--text-secondary);
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .assistant-chips {
   display: flex;
@@ -1572,9 +1573,9 @@ fieldset.plain legend {
 }
 .assistant-msg {
   margin: 0;
-  padding: 8px 12px;
+  padding: 9px 13px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.6;
   max-width: 92%;
   white-space: pre-wrap;
@@ -1963,3 +1964,7 @@ main > * { animation: page-in var(--motion-base) var(--motion-ease) both; }
 .timeline { padding-inline-start: 20px; display: grid; gap: 10px; }
 .notice { padding: 10px 14px; border-radius: 8px; background: var(--surface-2); margin-block-end: 12px; }
 @media (max-width: 640px) { .dec-dl { grid-template-columns: 1fr; } }
+
+.dept-desc { white-space: pre-wrap; line-height: 1.9; margin: 0; max-width: 78ch; }
+.method-rule { margin-block-end: 18px; }
+.method-rule h3 { font-size: 15px; margin: 0 0 4px; }

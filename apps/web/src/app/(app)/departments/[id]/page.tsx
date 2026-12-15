@@ -10,6 +10,7 @@ import { RequestStatus } from '@/components/RequestBits';
 import { DelegatesCard } from '@/components/DelegatesCard';
 import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
+import { Collapsible } from '@/components/Collapsible';
 import { useI18n } from '@/i18n';
 export default function DepartmentPage() {
     const { id } = useParams();
@@ -28,6 +29,7 @@ export default function DepartmentPage() {
     const [scope, setScope] = useState('');
     const [directions, setDirections] = useState('');
     const [characteristics, setCharacteristics] = useState('');
+    const [deptDesc, setDeptDesc] = useState('');
     const [source, setSource] = useState('manual');
     const [busy, setBusy] = useState(false);
     const [drafted, setDrafted] = useState(false);
@@ -49,6 +51,7 @@ export default function DepartmentPage() {
         setScope((_d_scope = d.scope) !== null && _d_scope !== void 0 ? _d_scope : '');
         var _d_directions;
         setDirections((_d_directions = d.directions) !== null && _d_directions !== void 0 ? _d_directions : '');
+        setDeptDesc(d.description ?? '');
         var _d_characteristics;
         setCharacteristics((_d_characteristics = d.characteristics) !== null && _d_characteristics !== void 0 ? _d_characteristics : '');
     }, [
@@ -89,6 +92,7 @@ export default function DepartmentPage() {
                     scope,
                     directions,
                     characteristics,
+                    description: deptDesc,
                     source
                 }
             });
@@ -232,6 +236,14 @@ export default function DepartmentPage() {
                     })
                 ]
             }),
+            d.description ? /*#__PURE__*/ _jsx(Collapsible, {
+                id: "desc-h",
+                title: t('dept.description'),
+                children: /*#__PURE__*/ _jsx("p", {
+                    className: "dept-desc",
+                    children: d.description
+                })
+            }) : null,
             /*#__PURE__*/ _jsxs("section", {
                 className: "bunyan-surface",
                 style: {
@@ -288,6 +300,26 @@ export default function DepartmentPage() {
                                 "data-tone": "info",
                                 children: t('dept.profileDraft')
                             }) : null,
+                            /*#__PURE__*/ _jsx(Field, {
+                                label: t('dept.description'),
+                                hint: t('dept.descriptionHint'),
+                                children: (fid)=>/*#__PURE__*/ _jsxs(_Fragment, {
+                                        children: [
+                                            /*#__PURE__*/ _jsx("textarea", {
+                                                id: fid,
+                                                className: "field",
+                                                rows: 7,
+                                                value: deptDesc,
+                                                maxLength: 2500,
+                                                onChange: (e)=>setDeptDesc(e.target.value)
+                                            }),
+                                            /*#__PURE__*/ _jsx(LimitNote, {
+                                                value: deptDesc,
+                                                max: 2500
+                                            })
+                                        ]
+                                    })
+                            }),
                             /*#__PURE__*/ _jsx(Field, {
                                 label: t('dept.scope'),
                                 hint: t('dept.fieldRequired'),

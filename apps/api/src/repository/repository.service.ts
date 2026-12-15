@@ -173,7 +173,21 @@ export class RepositoryService {
         result[k] = { count: n, rate: total ? Math.round((1000 * n) / total) / 10 : 0, sample: n ? await list(where) : [] };
       }
       const problems = Object.values(result).reduce((a, r) => a + r.rate, 0) / 4;
-      return { total, score: total ? Math.max(0, Math.round(100 - problems)) : 0, checks: result };
+      // rules of the office methodology that the repository can check by itself: they do not change the score above
+      const rules = {
+        'B-1': "o.type_key = 'capability' and not exists (select 1 from relationships r where r.target_id = o.id and r.relation = 'realization')",
+        'C-2': "o.type_key = 'application_service' and not exists (select 1 from relationships r where r.source_id = o.id and r.relation = 'serving')",
+        'D-2': "o.type_key = 'application_component' and not exists (select 1 from relationships r join objects s on s.id = r.source_id where r.target_id = o.id and s.type_key in ('technology_service','system_software','node','device','artifact')) and not exists (select 1 from relationships r join objects s on s.id = r.source_id where r.target_id = o.id and r.relation = 'composition' and s.type_key = 'application_component')",
+      } as const;
+      const methodology: { id: string; count: number; sample: any[] }[] = [];
+      for (const [id, where] of Object.entries(rules)) {
+        const c = await count(where);
+        methodology.push({ id, count: c, sample: c ? await list(where) : [] });
+      }
+      // methodology rule M-10: a diagram shows at most 40 elements, larger ones are split
+      const MAX_DIAGRAM_ELEMENTS = 40;
+      const big = (await q.query("select id, name, jsonb_array_length(content->'nodes')::int as nodes from diagrams where jsonb_array_length(coalesce(content->'nodes', '[]'::jsonb)) > $1 order by nodes desc limit 20", [MAX_DIAGRAM_ELEMENTS])).rows;
+      return { total, score: total ? Math.max(0, Math.round(100 - problems)) : 0, checks: result, methodology, diagramSize: { limit: MAX_DIAGRAM_ELEMENTS, count: big.length, sample: big } };
     });
   }
 

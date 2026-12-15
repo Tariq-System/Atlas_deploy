@@ -38,6 +38,8 @@ export interface AppConfig {
   /** Requests per minute and address for the sensitive routes (project submission and similar). */
   sensitiveRateLimitPerMinute: number;
   seedDemoData: boolean;
+  /** Two-factor sign-in (TOTP). Off by default: the feature is kept, switched on with BUNYAN_MFA=on. */
+  mfaEnabled: boolean;
   /** Scheduled maintenance (checkpoints, backups, clean-up). */
   schedulerEnabled: boolean;
   schedulerMinutes: number;
@@ -72,6 +74,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     loginRateLimitPerMinute: num(process.env.BUNYAN_LOGIN_RATE_LIMIT, 10),
     sensitiveRateLimitPerMinute: num(process.env.BUNYAN_SENSITIVE_RATE_LIMIT, 30),
     seedDemoData: process.env.BUNYAN_SEED_DEMO !== 'false',
+    mfaEnabled: process.env.BUNYAN_MFA === 'on',
     schedulerEnabled: process.env.BUNYAN_SCHEDULER !== 'off',
     schedulerMinutes: num(process.env.BUNYAN_SCHEDULER_MINUTES, 15),
     checkpointHours: num(process.env.BUNYAN_CHECKPOINT_HOURS, 24),

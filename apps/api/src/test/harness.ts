@@ -95,7 +95,7 @@ export async function startHarness(config: Partial<AppConfig> = {}): Promise<Har
   const app = await createApp({
     memory: !database.url,
     logger: false,
-    config: { dataDir, usersFile: PASSWORD_FILE, rateLimitPerMinute: 100000, loginRateLimitPerMinute: 100000, sensitiveRateLimitPerMinute: 100000, schedulerEnabled: false, databaseUrl: database.url, ...config },
+    config: { dataDir, usersFile: PASSWORD_FILE, rateLimitPerMinute: 100000, loginRateLimitPerMinute: 100000, sensitiveRateLimitPerMinute: 100000, schedulerEnabled: false, mfaEnabled: true, databaseUrl: database.url, ...config },
   });
   await app.listen(0, '127.0.0.1');
   const url = (await app.getUrl()).replace('[::1]', '127.0.0.1');

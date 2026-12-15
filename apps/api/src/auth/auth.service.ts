@@ -25,6 +25,8 @@ export interface UserView {
   name: string;
   role: Role;
   mfaEnabled: boolean;
+  /** Whether two-factor sign-in is available in this installation (BUNYAN_MFA=on). */
+  mfaFeature: boolean;
   locale: string;
   orgId: string;
   permissions: string[];
@@ -51,6 +53,7 @@ export class AuthService {
       name: u.name,
       role: u.role,
       mfaEnabled: !!u.mfa_enabled,
+      mfaFeature: this.cfg.mfaEnabled,
       locale: u.locale,
       orgId: u.org_id,
       permissions: ROLE_PERMISSIONS[u.role as Role] ?? [],
@@ -105,7 +108,8 @@ export class AuthService {
       }
 
       await q.query('update users set failed_attempts = 0, locked_until = null, last_login_at = now() where id = $1', [user.id]);
-      const mfaRequired = !!user.mfa_enabled;
+      // with two-factor switched off (the default), an account that enrolled earlier signs in with its password only
+      const mfaRequired = this.cfg.mfaEnabled && !!user.mfa_enabled;
       const s = await this.createSession(q, user, { ...client, kind: 'password', pendingMfa: mfaRequired });
       await this.audit.log(q, actor, {
         action: mfaRequired ? 'auth.login_password_ok' : 'auth.login',
@@ -246,6 +250,7 @@ export class AuthService {
   // ------------------------------------------------------------------ MFA
 
   async mfaSetup(ctx: AuthCtx) {
+    if (!this.cfg.mfaEnabled) throw forbidden('mfa_disabled');
     return this.db.tx(ctx, async (q) => {
       const u = (await q.query('select * from users where id = $1', [ctx.userId])).rows[0];
       if (u.mfa_enabled) throw badRequest('mfa_already_enabled');
@@ -256,6 +261,7 @@ export class AuthService {
   }
 
   async mfaEnable(ctx: AuthCtx, code: string) {
+    if (!this.cfg.mfaEnabled) throw forbidden('mfa_disabled');
     return this.db.tx(ctx, async (q) => {
       const u = (await q.query('select * from users where id = $1', [ctx.userId])).rows[0];
       if (!u.mfa_pending_secret) throw badRequest('mfa_setup_required');

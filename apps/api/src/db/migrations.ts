@@ -815,6 +815,13 @@ grant select, insert, update, delete on ${t} to bunyan_app;`,
   .join('\n')}
 `;
 
+/** A narrative description of each department (migration 15): what it is, what it does and how it meets project requests. */
+const departmentDescription = `
+alter table departments add column description text not null default '';
+-- a keyed fingerprint of the password in the users file, so the seed knows whether the file changed for an account nobody has used yet
+alter table users add column seed_fp text;
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -830,4 +837,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 12, name: 'rename_it_department', sql: renameItDepartment },
   { version: 13, name: 'department_org_link', sql: departmentOrgLink },
   { version: 14, name: 'architecture_decisions', sql: decisionRecords },
+  { version: 15, name: 'department_description', sql: departmentDescription },
 ];
