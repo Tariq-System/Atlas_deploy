@@ -16,7 +16,7 @@ import { CryptoService } from '../security/crypto.service';
 import { ORG_STRUCTURE } from './org-structure';
 import { ORG_PROFILES } from './org-profiles';
 import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
-import { RAYAT_DIAGRAMS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
+import { RAYAT_DIAGRAMS, RAYAT_EXTRA_DIAGRAMS, RAYAT_EXTRA_OBJECTS, RAYAT_EXTRA_RELS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
 import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
 import { currentFiscalYear, splitAmount } from '../departments/fiscal';
 
@@ -242,6 +242,7 @@ export class SeedService {
       await this.unifyBanner(orgId);
       await this.loadSample(orgId, 'Banner', RAYAT_OBJECTS, RAYAT_RELS, RAYAT_DIAGRAMS, 'Rayat (Banner) example', []);
       await this.loadSample(orgId, 'Identity and access management', GOV_OBJECTS, GOV_RELS, GOV_DIAGRAMS, 'Cybersecurity and data management example', RAYAT_OBJECTS);
+      await this.addRayatLinks(orgId);
     }
   }
 
@@ -511,6 +512,94 @@ export class SeedService {
     });
   }
 
+  /** Create a sample diagram (once, by name) from element references; `unit:*` stands for every organization unit. */
+  private async createDiagram(q: Q, orgId: string, userId: string, d: { name: string; viewpoint: string; description: string; refs: string[] }, resolve: (ref: string) => string | undefined, units: Map<string, string>): Promise<void> {
+    if ((await q.query('select 1 from diagrams where org_id = $1 and name = $2', [orgId, d.name])).rows.length) return;
+    const { autoLayout } = await import('@bunyan/metamodel');
+    const objectIds = d.refs.flatMap((r) => (r === 'unit:*' ? [...units.values()] : [resolve(r)])).filter(Boolean) as string[];
+    const found = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [objectIds])).rows;
+    const pos = autoLayout(objectIds.map((x) => ({ id: x, width: 190, height: 58 })), found.map((r: any) => ({ source: r.sourceId, target: r.targetId })));
+    const content = { nodes: objectIds.map((x) => ({ objectId: x, x: Math.round(pos[x].x), y: Math.round(pos[x].y) })), edges: found };
+    const row = (await q.query('insert into diagrams(org_id, name, viewpoint_key, description, content, created_by, updated_by) values ($1,$2,$3,$4,$5::jsonb,$6,$6) returning id', [orgId, d.name, d.viewpoint, d.description, json(content), userId])).rows[0];
+    await q.query("insert into diagram_versions(org_id, diagram_id, version, name, content, note, saved_by) values ($1,$2,1,$3,$4::jsonb,'created',$5)", [orgId, row.id, d.name, json(content), userId]);
+  }
+
+  /**
+   * Second look at the Rayat example: adds the elements and links of RAYAT_EXTRA_* that are missing (business objects, the
+   * database chain, services that serve the functions), draws every link that exists between the elements of the sample
+   * diagrams, and gives the three roles an owner. Safe to run on every start: nothing that exists is created twice.
+   */
+  private async addRayatLinks(orgId: string): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      if (!(await q.query("select 1 from objects where type_key = 'application_component' and name = 'Banner'")).rows.length) return;
+      const units = new Map<string, string>((await q.query('select org_key, org_object_id from departments where org_key is not null and org_object_id is not null')).rows.map((r: any) => [r.org_key, r.org_object_id]));
+      const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      if (!admin) return;
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+      const ar = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
+      const ids = new Map<string, string>();
+      for (const k of [...RAYAT_OBJECTS, ...RAYAT_EXTRA_OBJECTS, ...GOV_OBJECTS]) {
+        const found = (await q.query('select id from objects where type_key = $1 and name = $2 limit 1', [k.type, k.en])).rows[0];
+        if (found) ids.set(k.ref, found.id);
+      }
+      let addedObjects = 0;
+      let addedLinks = 0;
+      for (const o of RAYAT_EXTRA_OBJECTS) {
+        if (ids.has(o.ref)) continue;
+        const attributes: Record<string, unknown> = { ...(o.unit ? { owner: ar.get(o.unit) } : {}), ...(o.attrs ?? {}) };
+        ids.set(o.ref, (await make({ op: 'create_object', payload: { typeKey: o.type, name: o.en, nameAr: o.ar, description: o.description, attributes } })).id);
+        addedObjects += 1;
+      }
+      const resolve = (ref: string) => (ref.startsWith('unit:') ? units.get(ref.slice(5)) : ids.get(ref));
+      for (const [relation, from, to] of RAYAT_EXTRA_RELS) {
+        const s = resolve(from);
+        const t = resolve(to);
+        if (!s || !t || s === t) continue;
+        if ((await q.query('select 1 from relationships where relation = $1 and source_id = $2 and target_id = $3', [relation, s, t])).rows.length) continue;
+        try {
+          await q.query('savepoint rel');
+          await make({ op: 'create_relationship', payload: { relation, sourceId: s, targetId: t } });
+          await q.query('release savepoint rel');
+          addedLinks += 1;
+        } catch (e: any) {
+          await q.query('rollback to savepoint rel');
+          this.log.warn(`relationship skipped: ${relation} ${from} -> ${to}: ${e?.message ?? e}`);
+        }
+      }
+      // roles without an owner
+      for (const [en, unit] of [['Trainee', 'tvtc-30'], ['Trainer', 'tvtc-29'], ['Training unit officer', 'tvtc-30']] as const) {
+        await q.query("update objects set attributes = attributes || $2::jsonb where type_key = 'business_role' and name = $1 and coalesce(attributes->>'owner','') = ''", [en, json({ owner: ar.get(unit) })]);
+      }
+      for (const d of RAYAT_EXTRA_DIAGRAMS) await this.createDiagram(q, orgId, admin.id, d, resolve, units);
+      // the sample diagrams show every link that exists between their elements
+      let redrawn = 0;
+      for (const d of [...RAYAT_DIAGRAMS, ...GOV_DIAGRAMS, ...RAYAT_EXTRA_DIAGRAMS]) {
+        const row = (await q.query('select id, content from diagrams where org_id = $1 and name = $2', [orgId, d.name])).rows[0];
+        if (!row) continue;
+        const c = typeof row.content === 'string' ? JSON.parse(row.content) : row.content;
+        const nodes: any[] = [...(c.nodes ?? [])];
+        const present = new Set(nodes.map((n) => n.objectId));
+        const lowest = nodes.reduce((m, n) => Math.max(m, Number(n.y) || 0), 0);
+        let extra = 0;
+        for (const r of d.refs) {
+          const id = r === 'unit:*' ? undefined : resolve(r);
+          if (id && !present.has(id)) {
+            nodes.push({ objectId: id, x: (extra % 5) * 230, y: lowest + 130 + Math.floor(extra / 5) * 90 });
+            present.add(id);
+            extra += 1;
+          }
+        }
+        const edges = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [[...present]])).rows;
+        if (extra || edges.length !== (c.edges ?? []).length) {
+          await q.query('update diagrams set content = $2::jsonb where id = $1', [row.id, json({ ...c, nodes, edges })]);
+          redrawn += 1;
+        }
+      }
+      if (addedObjects || addedLinks || redrawn) this.log.log(`Rayat example completed: ${addedObjects} elements, ${addedLinks} links added, ${redrawn} diagrams redrawn`);
+    });
+  }
+
   /**
    * Load a sample: elements with their owner units, the links between them and diagrams. `known` lists elements of an earlier
    * sample that the links may refer to. Runs once: it is skipped when the guard element already exists.
@@ -562,16 +651,7 @@ export class SeedService {
           this.log.warn(`relationship skipped: ${relation} ${from} -> ${to}: ${e?.message ?? e}`);
         }
       }
-      const { autoLayout } = await import('@bunyan/metamodel');
-      for (const d of diagrams) {
-        if ((await q.query('select 1 from diagrams where org_id = $1 and name = $2', [orgId, d.name])).rows.length) continue;
-        const objectIds = d.refs.flatMap((r) => (r === 'unit:*' ? [...units.values()] : [resolve(r)])).filter(Boolean) as string[];
-        const found = (await q.query('select relation, source_id as "sourceId", target_id as "targetId" from relationships where source_id = any($1::uuid[]) and target_id = any($1::uuid[])', [objectIds])).rows;
-        const pos = autoLayout(objectIds.map((x) => ({ id: x, width: 190, height: 58 })), found.map((r: any) => ({ source: r.sourceId, target: r.targetId })));
-        const content = { nodes: objectIds.map((x) => ({ objectId: x, x: Math.round(pos[x].x), y: Math.round(pos[x].y) })), edges: found };
-        const row = (await q.query('insert into diagrams(org_id, name, viewpoint_key, description, content, created_by, updated_by) values ($1,$2,$3,$4,$5::jsonb,$6,$6) returning id', [orgId, d.name, d.viewpoint, d.description, json(content), admin.id])).rows[0];
-        await q.query("insert into diagram_versions(org_id, diagram_id, version, name, content, note, saved_by) values ($1,$2,1,$3,$4::jsonb,'created',$5)", [orgId, row.id, d.name, json(content), admin.id]);
-      }
+      for (const d of diagrams) await this.createDiagram(q, orgId, admin.id, d, resolve, units);
       this.log.log(`${label} loaded: ${objects.length} elements${skipped ? `, ${skipped} links skipped` : ''}`);
     });
   }

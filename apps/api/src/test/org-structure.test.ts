@@ -107,4 +107,61 @@ describe('organization structure', () => {
     expect(quality.total).toBeGreaterThan(0);
     expect(quality.checks.isolated.count).toBe(0);
   });
+
+  it('ties the trainee data to Rayat, to its database and to the functions that use it', async () => {
+    const one = async (name: string) => {
+      const r = (await admin.get(`/repository/objects?q=${encodeURIComponent(name)}&limit=20`)).body;
+      return (r.rows ?? r.items).find((o: any) => o.name === name);
+    };
+    const links = async (name: string) => (await admin.get(`/repository/relationships?objectId=${(await one(name)).id}`)).body as any[];
+    const has = (l: any[], relation: string, other: string) => l.some((x) => x.relation === relation && (x.sourceName === other || x.targetName === other));
+
+    const record = await links('Trainee record');
+    expect(has(record, 'access', 'Banner')).toBe(true); // the system uses the record
+    expect(has(record, 'realization', 'Rayat database schema')).toBe(true); // stored in the database
+    expect(has(record, 'association', 'Course registration')).toBe(true);
+    expect(has(record, 'realization', 'Trainee file')).toBe(true);
+
+    const registration = await links('Course registration');
+    expect(has(registration, 'association', 'Trainee record')).toBe(true);
+    expect(has(registration, 'access', 'Banner')).toBe(true);
+    expect(has(registration, 'realization', 'Rayat database schema')).toBe(true);
+
+    const affairs = await links('Trainee affairs');
+    expect(has(affairs, 'serving', 'Registration service')).toBe(true); // Rayat serves the function
+    expect(has(affairs, 'access', 'Trainee file')).toBe(true);
+    expect(has(affairs, 'realization', 'Course registration service')).toBe(true);
+
+    const database = await links('Database service');
+    expect(has(database, 'serving', 'Banner')).toBe(true);
+    expect(has(database, 'realization', 'Store and serve Rayat data')).toBe(true);
+    expect(has(await links('Rayat database schema'), 'access', 'Store and serve Rayat data')).toBe(true);
+
+    const finance = await links('Financial system');
+    expect(has(finance, 'access', 'Trainee financial account')).toBe(true);
+    expect(has(finance, 'flow', 'Banner')).toBe(true);
+    const posting = await links('Financial posting service');
+    expect(has(posting, 'serving', 'Collect fees')).toBe(true); // collecting fees posts to the financial system
+    expect(has(await links('Collect fees'), 'access', 'Trainee fee account')).toBe(true);
+    expect(has(await links('Trainee financial account'), 'association', 'Trainee record')).toBe(true);
+  });
+
+  it('draws in every sample diagram the links that exist between its elements, and leaves no element without an owner', async () => {
+    const quality = (await admin.get('/repository/quality')).body;
+    expect(quality.checks.isolated.count).toBe(0);
+    expect(quality.checks.noOwner.count).toBe(0);
+    const list = (await admin.get('/diagrams')).body;
+    const rows = (list.rows ?? list) as any[];
+    expect(rows.some((d) => d.name === 'بيانات المتدرب والرسوم في رايات')).toBe(true);
+    for (const d of rows.filter((x) => /رايات|الأمن السيبراني/.test(x.name))) {
+      const full = (await admin.get(`/diagrams/${d.id}`)).body;
+      const c = full.content ?? full.diagram?.content ?? full;
+      const linked = new Set<string>();
+      for (const e of c.edges) {
+        linked.add(e.sourceId);
+        linked.add(e.targetId);
+      }
+      for (const n of c.nodes) expect(linked.has(n.objectId), `${d.name}: ${n.objectId}`).toBe(true);
+    }
+  });
 });

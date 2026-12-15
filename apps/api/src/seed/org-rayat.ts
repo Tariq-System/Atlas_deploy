@@ -206,3 +206,62 @@ export const RAYAT_DIAGRAMS: { name: string; viewpoint: string; description: str
     refs: ['unit:tvtc-30', 'unit:tvtc-9046', 'bf_trainee', 'bf_finance', 'bp_register', 'bp_collect', 'bs_registration', 'bs_payment', 'as_registration', 'as_payment', 'rayat', 'sadad', 'fin', 'do_trainee', 'do_account', 'ts_db', 'db'],
   },
 ];
+
+/**
+ * Second look at the example: elements and links that tie the trainee data to its database, to Rayat and to the functions that
+ * use it. Added on top of the first example, so databases that already hold the example receive them too (see `addRayatLinks`).
+ * The database chain follows the metamodel: data object <- artifact <- technology function (assigned to the database node) -> database service.
+ */
+export const RAYAT_EXTRA_OBJECTS: RObj[] = [
+  o('bo_trainee', 'business_object', 'Trainee file', 'ملف المتدرب', 'ما تحتفظ به المؤسسة عن المتدرب من بياناته الأساسية وحالته الأكاديمية، ويتجسد في سجل المتدرب بنظام رايات.', 'tvtc-30', { classification: 'confidential' }),
+  o('bo_registration', 'business_object', 'Course enrolment', 'قيد المقرر', 'ارتباط المتدرب بشعبة في مقرر، ويتجسد في تسجيل المقرر بنظام رايات.', 'tvtc-30', { classification: 'internal' }),
+  o('bo_account', 'business_object', 'Trainee fee account', 'حساب رسوم المتدرب', 'الرسوم المستحقة والمدفوعات والإعفاءات والاسترداد، ويتجسد في الحساب المالي للمتدرب.', 'tvtc-9046', { classification: 'confidential' }),
+  o('art_schema', 'artifact', 'Rayat database schema', 'مخطط قاعدة بيانات رايات', 'الجداول التي تُخزَّن فيها كيانات البيانات في قاعدة بيانات رايات المركزية. استنتاج: تفاصيل المخطط الفعلية غير موثقة في المصدر.', 'tvtc-58'),
+  o('tf_store', 'technology_function', 'Store and serve Rayat data', 'تخزين بيانات رايات وإتاحتها', 'وظيفة قاعدة البيانات المركزية: تخزين البيانات واستعلامها وحفظها، وهي ما تقدمه خدمة قاعدة البيانات للتطبيق.', 'tvtc-58'),
+];
+
+export const RAYAT_EXTRA_RELS: Rel[] = [
+  // data -> database
+  ['assignment', 'db', 'tf_store'],
+  ['realization', 'tf_store', 'ts_db'],
+  ['access', 'tf_store', 'art_schema'],
+  ...['do_trainee', 'do_account', 'do_registration', 'do_grade', 'do_attendance', 'do_section', 'do_contract', 'do_trainer'].map((d): Rel => ['realization', 'art_schema', d]),
+  // data object -> business object
+  ['realization', 'do_trainee', 'bo_trainee'],
+  ['realization', 'do_registration', 'bo_registration'],
+  ['realization', 'do_account', 'bo_account'],
+  ['association', 'bo_trainee', 'bo_registration'],
+  ['association', 'bo_trainee', 'bo_account'],
+  ['association', 'do_trainee', 'do_account'],
+  ['association', 'do_registration', 'do_section'],
+  ['association', 'do_registration', 'do_grade'],
+  ['association', 'do_registration', 'do_attendance'],
+  // functions and processes use the business objects
+  ['access', 'bf_trainee', 'bo_trainee'],
+  ['access', 'bf_trainee', 'bo_registration'],
+  ['access', 'bf_finance', 'bo_account'],
+  ['access', 'bp_register', 'bo_registration'],
+  ['access', 'bp_register', 'bo_trainee'],
+  ['access', 'bp_request', 'bo_trainee'],
+  ['access', 'bp_graduate', 'bo_trainee'],
+  ['access', 'bp_collect', 'bo_account'],
+  ['access', 'bp_refund', 'bo_account'],
+  // functions realize the services; the systems serve the functions and the processes
+  ['realization', 'bf_trainee', 'bs_registration'],
+  ['realization', 'bf_trainee', 'bs_requests'],
+  ['realization', 'bf_finance', 'bs_payment'],
+  ['realization', 'bf_trainer', 'bs_trainer'],
+  ['serving', 'as_registration', 'bf_trainee'],
+  ['serving', 'as_requests', 'bf_trainee'],
+  ['serving', 'as_posting', 'bp_collect'],
+  ['serving', 'as_posting', 'bp_refund'],
+];
+
+export const RAYAT_EXTRA_DIAGRAMS: { name: string; viewpoint: string; description: string; refs: string[] }[] = [
+  {
+    name: 'بيانات المتدرب والرسوم في رايات',
+    viewpoint: 'layered',
+    description: 'من شؤون المتدربين والمالية إلى ملف المتدرب وحسابه، ثم سجلاتهما في رايات، فمخطط قاعدة البيانات وخدمتها. اضغط على عنصر لإبراز ما يرتبط به.',
+    refs: ['bf_trainee', 'bf_finance', 'bp_register', 'bp_collect', 'bo_trainee', 'bo_registration', 'bo_account', 'do_trainee', 'do_registration', 'do_account', 'rayat', 'fin', 'as_registration', 'as_payment', 'as_posting', 'art_schema', 'tf_store', 'db', 'ts_db'],
+  },
+];

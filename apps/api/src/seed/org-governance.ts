@@ -57,6 +57,6 @@ export const GOV_DIAGRAMS: { name: string; viewpoint: string; description: strin
     name: 'الأمن السيبراني وإدارة البيانات',
     viewpoint: 'application_communication',
     description: 'ما تقدمه إدارة الأمن السيبراني ومكتب إدارة البيانات لرايات وأنظمة الموارد البشرية والمالية. اضغط على نظام لإبراز ما يتصل به.',
-    refs: ['unit:tvtc-446', 'unit:tvtc-445', 'rayat', 'hr', 'fin', 'bi', 'iam', 'soc', 'dcat', 'as_auth', 'as_monitor', 'as_catalog'],
+    refs: ['unit:tvtc-446', 'unit:tvtc-445', 'bf_security', 'bf_data', 'rayat', 'hr', 'fin', 'bi', 'iam', 'soc', 'dcat', 'as_auth', 'as_monitor', 'as_catalog'],
   },
 ];
