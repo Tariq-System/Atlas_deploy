@@ -51,8 +51,9 @@ describe('organization structure', () => {
 
   it('adopts the demo department instead of duplicating it, and links each unit to the repository', async () => {
     const rows = (await admin.get('/departments')).body.rows as any[];
-    // the demo sections are gone: only general departments and units at the same level remain
-    expect(rows.filter((r) => ['إدارة التطبيقات', 'إدارة البنية التحتية'].includes(r.nameAr))).toHaveLength(0);
+    // the demo section is gone; one whose name is now a unit of the structure was adopted, not duplicated
+    expect(rows.filter((r) => r.nameAr === 'إدارة التطبيقات')).toHaveLength(0);
+    expect(rows.filter((r) => r.nameAr === 'إدارة البنية التحتية')).toHaveLength(1);
     expect(rows).toHaveLength(ORG_STRUCTURE.length);
     expect(rows.every((r) => r.orgObjectId)).toBe(true);
     const units = (await admin.get('/repository/objects?type=organization_unit&limit=500')).body;
@@ -181,7 +182,7 @@ describe('organization structure', () => {
   it('gives every unit a narrative description of 120 to 160 words, shown on its page and read by the screening', async () => {
     const rows = (await admin.get('/departments')).body.rows as any[];
     const units = rows.filter((r) => r.nameAr !== 'المؤسسة العامة للتدريب التقني والمهني');
-    expect(units.length).toBeGreaterThanOrEqual(49);
+    expect(units.length).toBe(ORG_STRUCTURE.length - 1);
     for (const r of rows) {
       const d = (await admin.get(`/departments/${r.id}`)).body;
       const words = String(d.description ?? '').trim().split(/\s+/).filter(Boolean).length;
@@ -194,11 +195,12 @@ describe('organization structure', () => {
     const rows = (await admin.get('/departments')).body.rows as any[];
     const units = rows.filter((r) => r.parentId); // the root has no advisor
     const load = new Map<string, number>();
+    const isStaff = (n: string) => /Enterprise Architect$/.test(n ?? '');
     for (const r of units) {
       expect(r.advisorId, r.nameAr).toBeTruthy();
       expect(r.secondaryAdvisorId, r.nameAr).toBeTruthy();
       expect(r.advisorId).not.toBe(r.secondaryAdvisorId);
-      for (const id of [r.advisorId, r.secondaryAdvisorId]) load.set(id, (load.get(id) ?? 0) + 1);
+      for (const [id, name] of [[r.advisorId, r.advisorName], [r.secondaryAdvisorId, r.secondaryAdvisorName]]) if (isStaff(name)) load.set(id, (load.get(id) ?? 0) + 1);
     }
     expect(load.size).toBeGreaterThanOrEqual(13);
     const counts = [...load.values()];
@@ -234,7 +236,7 @@ describe('organization structure', () => {
     expect(await find('Facilities and halls system')).toBeUndefined();
   });
 
-  it('computes the office indicators from the data, and flags a diagram of more than 40 elements', async () => {
+  it('computes the office indicators from the data, and checks that no diagram holds more than 40 elements', async () => {
     const k = (await admin.get('/kpis')).body;
     const by = Object.fromEntries(k.kpis.map((x: any) => [x.key, x]));
     expect(Object.keys(by).sort()).toEqual(['assetFreshness', 'decisionCycle', 'decisionsDue', 'ownerCoverage', 'requestsClosed']);
@@ -245,7 +247,7 @@ describe('organization structure', () => {
     expect(by.decisionCycle.value).not.toBeNull();
     const q = (await admin.get('/repository/quality')).body;
     expect(q.diagramSize.limit).toBe(40);
-    expect(q.diagramSize.sample.some((d: any) => d.name === 'الهيكل التنظيمي للمؤسسة' && d.nodes > 40)).toBe(true);
+    expect(q.diagramSize.count).toBe(0); // the organization diagram (39 units) and the others stay within 40 elements
   });
 
   it('checks the methodology rules: capabilities are realized by processes, services serve something, hosting is shown', async () => {
@@ -259,5 +261,51 @@ describe('organization structure', () => {
     const cap = (bp.body.rows ?? bp.body.items).find((o: any) => o.name === 'Admission and registration');
     const links = (await admin.get(`/repository/relationships?objectId=${cap.id}`)).body as any[];
     expect(links.some((l) => l.relation === 'realization' && l.sourceName === 'Register for courses')).toBe(true);
+  });
+
+  it('holds the simplified structure: the listed units, the ones Rayat depends on, all directly under the corporation or their general department', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    expect(rows).toHaveLength(39);
+    const byName = new Map(rows.map((r) => [r.nameAr, r]));
+    const root = rows.find((r) => !r.parentId);
+    for (const gone of ['الإدارة العامة للمراجعة الداخلية', 'الإدارة العامة للتعاون الدولي', 'نائب المحافظ للتدريب', 'نائب المحافظ للخدمات المساندة', 'مكتب المستشارين']) expect(byName.has(gone), gone).toBe(false);
+    for (const kept of ['الإدارة العامة للشؤون المالية', 'الإدارة العامة للموارد البشرية', 'الإدارة العامة للمرافق', 'الإدارة العامة للتدرب الإلكتروني']) expect(byName.get(kept)?.parentId, kept).toBe(root.id); // Rayat depends on them
+    const it = byName.get('الإدارة العامة لتقنية المعلومات');
+    for (const sub of ['إدارة البنية التحتية', 'إدارة الخدمات الرقمية', 'إدارة دعم تجربة المستفيدين']) expect(byName.get(sub)?.parentId, sub).toBe(it.id);
+    expect(byName.get('مكتب البنية المؤسسية')?.parentId).toBe(root.id);
+    expect(rows.filter((r) => r.nameAr === 'إدارة التحول الرقمي')).toHaveLength(1); // listed twice in the source: one unit
+  });
+
+  it('sets the manager of a unit from the users file (column manages)', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const cyber = rows.find((r) => r.nameAr === 'إدارة الأمن السيبراني');
+    expect(cyber.managerName).toBe('Test Manager (مدير تجريبي), Manager of Cybersecurity Department');
+    const infra = rows.find((r) => r.nameAr === 'إدارة البنية التحتية');
+    expect(infra.managerName).toContain('Infra Manager');
+  });
+
+  it('writes names as "English (العربي), title" so the interface shows each language', async () => {
+    const users = (await admin.get('/admin/users')).body as any[];
+    const noura = users.find((u) => u.username === 'noura');
+    expect(noura.name).toBe('Noura Abdullah (نورة عبد الله), Enterprise Architect');
+    expect(noura.role).toBe('architect');
+  });
+
+  it('names the e-learning unit one way everywhere: the department, the repository element and the texts', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const unit = rows.find((r) => r.nameAr === 'الإدارة العامة للتدرب الإلكتروني');
+    expect(unit.nameEn).toBe('General Department of e-Learning');
+    expect(unit.unitKind).toBe('general_department');
+    expect(rows.some((r) => /مركز التدرب الإلكتروني/.test(r.nameAr))).toBe(false);
+    const el = (await admin.get(`/repository/objects/${unit.orgObjectId}`)).body;
+    expect(el.nameAr ?? el.object?.nameAr).toBe('الإدارة العامة للتدرب الإلكتروني');
+    for (const r of rows) {
+      const d = (await admin.get(`/departments/${r.id}`)).body;
+      expect(`${d.description} ${d.scope} ${d.directions} ${d.characteristics}`, r.nameAr).not.toContain('مركز التدرب الإلكتروني');
+    }
+    // the element's owner is its present parent (the corporation), not a unit that was removed
+    expect((el.attributes ?? el.object?.attributes).owner).toBe('المؤسسة العامة للتدريب التقني والمهني');
+    const found = (await admin.get('/repository/objects?q=e-Learning%20Center&limit=5')).body;
+    expect((found.rows ?? found.items).some((o: any) => o.name === 'e-Learning Center')).toBe(false);
   });
 });
