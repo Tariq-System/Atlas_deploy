@@ -239,7 +239,8 @@ export class SeedService {
       await this.loadOrgStructure(orgId);
       await this.loadItProjects(orgId);
       await this.cleanDemoRepository(orgId);
-      await this.loadSample(orgId, 'Rayat', RAYAT_OBJECTS, RAYAT_RELS, RAYAT_DIAGRAMS, 'Rayat example', []);
+      await this.unifyBanner(orgId);
+      await this.loadSample(orgId, 'Banner', RAYAT_OBJECTS, RAYAT_RELS, RAYAT_DIAGRAMS, 'Rayat (Banner) example', []);
       await this.loadSample(orgId, 'Identity and access management', GOV_OBJECTS, GOV_RELS, GOV_DIAGRAMS, 'Cybersecurity and data management example', RAYAT_OBJECTS);
     }
   }
@@ -441,6 +442,72 @@ export class SeedService {
       await q.query('delete from questionnaires where org_id = $1 and title = $2', [orgId, DEMO_QUESTIONNAIRE]);
       await q.query('delete from tasks where org_id = $1 and (title = any($2::text[]) or title = $3)', [orgId, DEMO_TASKS, DEMO_QUESTIONNAIRE]);
       if (objects || diagrams || sets) this.log.log(`demo repository content removed: ${objects} elements, ${diagrams} diagrams, ${sets} change sets`);
+    });
+  }
+
+  /**
+   * Rayat and Banner are one system (Banner is its technical name, Rayat its name in the corporation). The first version of the
+   * example held them as two elements: keep the Rayat element under the name Banner / رايات, move the links of the second
+   * element to it (dropping the ones that would become duplicates or loops), and delete the second element.
+   */
+  private async unifyBanner(orgId: string): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      const rayat = (await q.query("select id, name from objects where type_key = 'application_component' and name in ('Rayat', 'Banner') order by name desc limit 1")).rows[0];
+      if (!rayat) return;
+      const banner = (await q.query("select id, attributes from objects where type_key = 'application_component' and name = 'Ellucian Banner' limit 1")).rows[0];
+      const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      if (!admin) return;
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+      let moved = 0;
+      let dropped = 0;
+      const needsMerge = rayat.name === 'Rayat' || Boolean(banner);
+      if (banner) {
+        const rels = (await q.query('select id, source_id, target_id from relationships where source_id = $1 or target_id = $1', [banner.id])).rows;
+        for (const r of rels) {
+          const s = r.source_id === banner.id ? rayat.id : r.source_id;
+          const t = r.target_id === banner.id ? rayat.id : r.target_id;
+          if (s === t) {
+            await q.query('delete from relationships where id = $1', [r.id]);
+            dropped += 1;
+            continue;
+          }
+          try {
+            await q.query('savepoint mv');
+            await q.query('update relationships set source_id = $2, target_id = $3 where id = $1', [r.id, s, t]);
+            await q.query('release savepoint mv');
+            moved += 1;
+          } catch {
+            await q.query('rollback to savepoint mv');
+            await q.query('delete from relationships where id = $1', [r.id]);
+            dropped += 1;
+          }
+        }
+        await make({ op: 'delete_object', targetId: banner.id } as Operation);
+      }
+      const merged = RAYAT_OBJECTS.find((x) => x.ref === 'rayat')!;
+      if (needsMerge) await make({ op: 'update_object', targetId: rayat.id, payload: { name: merged.en, nameAr: merged.ar, description: merged.description, attributes: { vendor: 'Ellucian', version: 'Banner 9' } } });
+      await q.query("update objects set name = 'Central Rayat database', name_ar = 'قاعدة بيانات رايات المركزية' where name = 'Central Banner database'");
+      await q.query("update objects set description = 'يقدمها رايات (بانر).' where description = 'يقدمها بانر.'");
+      await q.query("update objects set description = 'تخدم رايات.' where description = 'تخدم بانر ورايات.'");
+      await q.query("update objects set description = 'خدمة ذاتية أو عبر شاشات النظام.' where description = 'خدمة ذاتية أو عبر شاشات بانر.'");
+      // diagrams: point the old element's node and links at the unified one, and drop nodes and links of elements that no longer exist
+      const alive = new Set<string>((await q.query('select id from objects')).rows.map((r: any) => r.id));
+      const diagrams = (await q.query('select id, content from diagrams where org_id = $1', [orgId])).rows;
+      for (const d of diagrams) {
+        const c = typeof d.content === 'string' ? JSON.parse(d.content) : d.content;
+        const swap = (id: string) => (banner && id === banner.id ? rayat.id : id);
+        const seen = new Set<string>();
+        const nodes = (c.nodes ?? []).map((n: any) => ({ ...n, objectId: swap(n.objectId) })).filter((n: any) => alive.has(n.objectId) && !seen.has(n.objectId) && seen.add(n.objectId));
+        const keys = new Set<string>();
+        const edges = (c.edges ?? [])
+          .map((e: any) => ({ ...e, sourceId: swap(e.sourceId), targetId: swap(e.targetId) }))
+          .filter((e: any) => e.sourceId !== e.targetId && seen.has(e.sourceId) && seen.has(e.targetId) && !keys.has(`${e.relation}|${e.sourceId}|${e.targetId}`) && keys.add(`${e.relation}|${e.sourceId}|${e.targetId}`));
+        if (nodes.length !== (c.nodes ?? []).length || edges.length !== (c.edges ?? []).length || JSON.stringify(c).includes(banner?.id ?? '\u0000')) {
+          await q.query('update diagrams set content = $2::jsonb where id = $1', [d.id, json({ ...c, nodes, edges })]);
+        }
+      }
+      if (needsMerge) this.log.log(`Rayat and Banner unified into one element: ${moved} links moved${dropped ? `, ${dropped} duplicates dropped` : ''}`);
     });
   }
 

@@ -38,7 +38,7 @@ export const RAYAT_OBJECTS: RObj[] = [
   o('role_trainee', 'business_role', 'Trainee', 'المتدرب', 'الفئة الأساسية التي يخدمها رايات.'),
   o('role_trainer', 'business_role', 'Trainer', 'المدرب', 'يدخل الحضور والدرجات عبر الويب.'),
   o('role_officer', 'business_role', 'Training unit officer', 'موظف الوحدة التدريبية', 'شؤون المتدربين وشؤون المدربين وخدمة المجتمع بالوحدة.'),
-  o('bp_register', 'business_process', 'Register for courses', 'تسجيل المقررات', 'خدمة ذاتية أو عبر شاشات بانر.', 'tvtc-30'),
+  o('bp_register', 'business_process', 'Register for courses', 'تسجيل المقررات', 'خدمة ذاتية أو عبر شاشات النظام.', 'tvtc-30'),
   o('bp_schedule', 'business_process', 'Build section schedules', 'إعداد جداول الشعب', 'فُصلت الجدولة عن التسجيل ولكل وحدة جداولها.', 'tvtc-30'),
   o('bp_attendance', 'business_process', 'Record attendance and absence', 'إدخال الحضور والغياب', 'يدخله المدرب مباشرة عبر الإنترنت.', 'tvtc-29'),
   o('bp_grades', 'business_process', 'Enter grades', 'رصد الدرجات', 'احتساب النهائي آلياً.', 'tvtc-29'),
@@ -51,8 +51,7 @@ export const RAYAT_OBJECTS: RObj[] = [
   o('bs_requests', 'business_service', 'Trainee e-requests service', 'خدمة الطلبات الإلكترونية للمتدرب', 'خدمة للمتدرب.', 'tvtc-30'),
   o('bs_trainer', 'business_service', 'Attendance and grades service for trainers', 'خدمة الحضور والدرجات للمدرب', 'خدمة للمدرب.', 'tvtc-29'),
   // applications
-  o('rayat', 'application_component', 'Rayat', 'نظام رايات', 'نظام المعلومات الطلابي الموحد في المؤسسة. بُني على منصة بانر ويخدم المتدرب والمدرب والموظف الإداري. موقعه rayat.tvtc.gov.sa.', 'tvtc-30', { lifecycle: 'active', criticality: 'high', vendor: 'المؤسسة العامة للتدريب التقني والمهني / Ellucian' }),
-  o('banner', 'application_component', 'Ellucian Banner', 'منصة بانر', 'المنصة التي يقوم عليها رايات، ويُشار إليها بنسخ XE و9.', 'tvtc-30', { lifecycle: 'active', criticality: 'high', vendor: 'Ellucian', version: 'Banner 9' }),
+  o('rayat', 'application_component', 'Banner', 'رايات', 'نظام المعلومات الطلابي الموحد في المؤسسة: اسمه التقني Banner (منصة Ellucian، بنسخ XE و9) واسمه المعتمد في المؤسسة رايات، وهما نظام واحد. يخدم المتدرب والمدرب والموظف الإداري، وموقعه rayat.tvtc.gov.sa.', 'tvtc-30', { lifecycle: 'active', criticality: 'high', vendor: 'Ellucian', version: 'Banner 9' }),
   o('oss', 'application_component', 'OSS (One Stop Service)', 'خدمة النافذة الواحدة (OSS)', 'أداة تطوير الطلبات الإلكترونية دون المساس ببرمجة المنصة.', 'tvtc-30', { lifecycle: 'active', criticality: 'medium' }),
   o('mduu', 'application_component', 'MDUU (Mass Data Update Utility)', 'أداة التحديث الجماعي للبيانات (MDUU)', 'تحديث جماعي لسجلات المتدربين ينفذه مستخدم الوحدة.', 'tvtc-30', { lifecycle: 'active', criticality: 'medium' }),
   o('argos', 'application_component', 'Argos reporting', 'أرغوس للتقارير', 'إعداد تقارير رايات وتحديثها.', 'tvtc-30', { lifecycle: 'active', criticality: 'medium' }),
@@ -68,7 +67,7 @@ export const RAYAT_OBJECTS: RObj[] = [
   o('ta', 'application_component', 'Training authority system', 'نظام هيئة التدريب', 'تكامل بيانات قائم مع تحديات جارية (محضر 2020).', 'tvtc-30', { lifecycle: 'active', criticality: 'medium' }),
   o('fm', 'application_component', 'Facilities and halls system', 'نظام إدارة المباني والقاعات', 'استنتاج: غير مذكور في ملف رايات، ويقترحه المشروع لإسناد القاعات والمعامل إلى الجداول. يحتاج تأكيد وجوده ومالكه.', 'tvtc-338', { lifecycle: 'planned', criticality: 'medium' }),
   // application services
-  o('as_registration', 'application_service', 'Registration service', 'خدمة التسجيل', 'يقدمها بانر.', 'tvtc-30', { lifecycle: 'active' }),
+  o('as_registration', 'application_service', 'Registration service', 'خدمة التسجيل', 'يقدمها رايات (بانر).', 'tvtc-30', { lifecycle: 'active' }),
   o('as_requests', 'application_service', 'e-Requests service', 'خدمة الطلبات الإلكترونية', 'تقدمها OSS.', 'tvtc-30', { lifecycle: 'active' }),
   o('as_payment', 'application_service', 'Payment service', 'خدمة السداد', 'تقدمها رايات.', 'tvtc-9046', { lifecycle: 'active' }),
   o('as_reports', 'application_service', 'Reporting service', 'خدمة التقارير', 'يقدمها أرغوس.', 'tvtc-30', { lifecycle: 'active' }),
@@ -86,8 +85,8 @@ export const RAYAT_OBJECTS: RObj[] = [
   o('do_contract', 'data_object', 'Exemption and contract', 'الإعفاء والعقد', 'إعفاءات الرسوم والعقود مع المؤسسات.', 'tvtc-53', { classification: 'internal' }),
   o('do_trainer', 'data_object', 'Trainer record', 'سجل المدرب', 'بيانات المدرب ونصابه.', 'tvtc-29', { classification: 'confidential' }),
   // technology
-  o('db', 'node', 'Central Banner database', 'قاعدة بيانات بانر المركزية', 'قاعدة بيانات مركزية واحدة (طرفها Oracle). الطوبولوجيا والاعتماديات غير موثقة في المصدر.', 'tvtc-58', { lifecycle: 'active', criticality: 'high', vendor: 'Oracle' }),
-  o('ts_db', 'technology_service', 'Database service', 'خدمة قاعدة البيانات', 'تخدم بانر ورايات.', 'tvtc-58'),
+  o('db', 'node', 'Central Rayat database', 'قاعدة بيانات رايات المركزية', 'قاعدة بيانات مركزية واحدة (طرفها Oracle). الطوبولوجيا والاعتماديات غير موثقة في المصدر.', 'tvtc-58', { lifecycle: 'active', criticality: 'high', vendor: 'Oracle' }),
+  o('ts_db', 'technology_service', 'Database service', 'خدمة قاعدة البيانات', 'تخدم رايات.', 'tvtc-58'),
 ];
 
 type Rel = [relation: string, from: string, to: string];
@@ -129,14 +128,13 @@ export const RAYAT_RELS: Rel[] = [
   ['serving', 'bs_payment', 'role_trainee'],
   ['serving', 'bs_requests', 'role_trainee'],
   ['serving', 'bs_trainer', 'role_trainer'],
-  // Rayat is made of Banner and the local tools
-  ['composition', 'rayat', 'banner'],
+  // Rayat (Banner) and the local tools built on it
   ['composition', 'rayat', 'oss'],
   ['composition', 'rayat', 'mduu'],
   ['composition', 'rayat', 'argos'],
   ['composition', 'rayat', 'mobile'],
   // application services
-  ['realization', 'banner', 'as_registration'],
+  ['realization', 'rayat', 'as_registration'],
   ['realization', 'oss', 'as_requests'],
   ['realization', 'rayat', 'as_payment'],
   ['realization', 'argos', 'as_reports'],
@@ -170,7 +168,7 @@ export const RAYAT_RELS: Rel[] = [
   ['flow', 'rayat', 'ta'],
   ['flow', 'rayat', 'crm'],
   // data access
-  ...['do_trainee', 'do_account', 'do_registration', 'do_grade', 'do_attendance', 'do_section', 'do_contract', 'do_trainer'].map((d): Rel => ['access', 'banner', d]),
+  ...['do_trainee', 'do_account', 'do_registration', 'do_grade', 'do_attendance', 'do_section', 'do_contract', 'do_trainer'].map((d): Rel => ['access', 'rayat', d]),
   ['access', 'mduu', 'do_trainee'],
   ['access', 'argos', 'do_trainee'],
   ['access', 'argos', 'do_registration'],
@@ -184,7 +182,7 @@ export const RAYAT_RELS: Rel[] = [
   ['association', 'do_account', 'do_contract'],
   // technology
   ['realization', 'db', 'ts_db'],
-  ['serving', 'ts_db', 'banner'],
+  ['serving', 'ts_db', 'rayat'],
 ];
 
 /** Diagrams made of the example: references of the objects, or `unit:*` for every organization unit. */
@@ -199,12 +197,12 @@ export const RAYAT_DIAGRAMS: { name: string; viewpoint: string; description: str
     name: 'مشهد تكامل رايات',
     viewpoint: 'application_communication',
     description: 'الأنظمة المتكاملة مع رايات واتجاه تبادل البيانات. اضغط على نظام لإبراز ما يتصل به.',
-    refs: ['rayat', 'banner', 'oss', 'mduu', 'argos', 'mobile', 'unitime', 'blackboard', 'ugate', 'sadad', 'hr', 'fin', 'crm', 'bi', 'ta', 'fm'],
+    refs: ['rayat', 'oss', 'mduu', 'argos', 'mobile', 'unitime', 'blackboard', 'ugate', 'sadad', 'hr', 'fin', 'crm', 'bi', 'ta', 'fm'],
   },
   {
     name: 'رايات من الأعمال إلى التقنية',
     viewpoint: 'layered',
     description: 'من الوحدة المالكة والخدمة إلى العملية والتطبيق والبيانات والقاعدة. اضغط على عنصر لإبراز سلسلته.',
-    refs: ['unit:tvtc-30', 'unit:tvtc-9046', 'bf_trainee', 'bf_finance', 'bp_register', 'bp_collect', 'bs_registration', 'bs_payment', 'as_registration', 'as_payment', 'rayat', 'banner', 'sadad', 'fin', 'do_trainee', 'do_account', 'ts_db', 'db'],
+    refs: ['unit:tvtc-30', 'unit:tvtc-9046', 'bf_trainee', 'bf_finance', 'bp_register', 'bp_collect', 'bs_registration', 'bs_payment', 'as_registration', 'as_payment', 'rayat', 'sadad', 'fin', 'do_trainee', 'do_account', 'ts_db', 'db'],
   },
 ];

@@ -77,8 +77,11 @@ describe('organization structure', () => {
   });
 
   it('loads the Rayat example with its diagrams', async () => {
-    const apps = (await admin.get('/repository/objects?q=Rayat&limit=20')).body;
-    expect(apps.total).toBeGreaterThanOrEqual(1);
+    const apps = (await admin.get('/repository/objects?q=Banner&limit=20')).body;
+    expect(apps.total).toBe(1); // Rayat and Banner are one element, never two
+    expect((apps.rows ?? apps.items)[0].nameAr).toBe('رايات');
+    const ell = (await admin.get('/repository/objects?q=Ellucian&limit=10')).body;
+    expect((ell.rows ?? ell.items).some((o: any) => o.name === 'Ellucian Banner')).toBe(false);
     const diagrams = (await admin.get('/diagrams')).body;
     const list = diagrams.rows ?? diagrams;
     expect(list.some((d: any) => d.name === 'مشهد تكامل رايات')).toBe(true);
