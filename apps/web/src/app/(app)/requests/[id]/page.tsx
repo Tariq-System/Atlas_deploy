@@ -8,6 +8,7 @@ import { Badge, Button, Dialog, ErrorBox, Field, Icon, Loading, PageHead, useErr
 import { Person } from '@/components/common';
 import { ReasonText, RequestStatus } from '@/components/RequestBits';
 import { api, useFetch } from '@/lib/api';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useI18n } from '@/i18n';
 export default function RequestPage() {
     const { id } = useParams();
@@ -552,14 +553,10 @@ export default function RequestPage() {
                         }),
                         /*#__PURE__*/ _jsx(Field, {
                             label: t('req.amount'),
-                            children: (fid)=>/*#__PURE__*/ _jsx("input", {
+                            children: (fid)=>/*#__PURE__*/ _jsx(MoneyInput, {
                                     id: fid,
-                                    className: "field",
-                                    type: "number",
-                                    min: 0,
-                                    step: "0.01",
                                     value: payAmount,
-                                    onChange: (e)=>setPayAmount(e.target.value)
+                                    onChange: setPayAmount
                                 })
                         }),
                         /*#__PURE__*/ _jsx(Field, {
@@ -628,13 +625,10 @@ export default function RequestPage() {
                         }),
                         mode === 'clarify' ? /*#__PURE__*/ _jsx(Field, {
                             label: t('req.newAmount'),
-                            children: (fid)=>/*#__PURE__*/ _jsx("input", {
+                            children: (fid)=>/*#__PURE__*/ _jsx(MoneyInput, {
                                     id: fid,
-                                    className: "field",
-                                    type: "number",
-                                    min: 0,
                                     value: amount,
-                                    onChange: (e)=>setAmount(e.target.value)
+                                    onChange: setAmount
                                 })
                         }) : null
                     ]

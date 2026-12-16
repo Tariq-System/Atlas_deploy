@@ -8,6 +8,7 @@ import { LayerBadge, TypeBadge } from '@/components/common';
 import { api, useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useMe } from '@/lib/me';
+import { LayerLegend } from '@/components/LayerLegend';
 import { useI18n } from '@/i18n';
 const LAYERS = [
     'motivation',
@@ -190,6 +191,7 @@ export default function MetamodelPage() {
                     }) : null
                 ]
             }),
+            /*#__PURE__*/ _jsx(LayerLegend, {}),
             /*#__PURE__*/ _jsxs("div", {
                 className: "bunyan-surface table-scroll",
                 children: [
@@ -432,7 +434,8 @@ function TypeDialog(param) {
                                     children: t("layer.".concat(l))
                                 }, l))
                         })
-                })
+                }),
+                /*#__PURE__*/ _jsx(LayerLegend, {})
             ]
         })
     });

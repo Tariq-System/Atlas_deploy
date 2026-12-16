@@ -22,7 +22,7 @@ export function ImpactPanel({ id }) {
       <p className="lede">{t('impact.lede')}</p>
       <div className="impact-bar">
         <label htmlFor="impact-depth">{t('impact.depth')}</label>
-        <select id="impact-depth" value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
+        <select id="impact-depth" className="field" value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
           {[1, 2, 3, 4].map((d) => (
             <option key={d} value={d}>{fmtNumber(d)}</option>
           ))}

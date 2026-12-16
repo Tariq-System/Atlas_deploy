@@ -7,6 +7,7 @@ import { Badge, Button, Dialog, Empty, ErrorBox, Field, LimitNote, Icon, Loading
 import { Person } from '@/components/common';
 import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useI18n } from '@/i18n';
 export default function DepartmentsPage() {
     var _editing_nameAr, _editing_nameEn, _editing_scope, _editing_directions, _editing_characteristics;
@@ -80,6 +81,7 @@ export default function DepartmentsPage() {
             advisorId: editing.advisorId || null,
             secondaryAdvisorId: editing.secondaryAdvisorId || null,
             budget: Number((_editing_budget = editing.budget) !== null && _editing_budget !== void 0 ? _editing_budget : 0),
+            description: editing.description ?? '',
             scope: (_editing_scope = editing.scope) !== null && _editing_scope !== void 0 ? _editing_scope : '',
             directions: (_editing_directions = editing.directions) !== null && _editing_directions !== void 0 ? _editing_directions : '',
             characteristics: (_editing_characteristics = editing.characteristics) !== null && _editing_characteristics !== void 0 ? _editing_characteristics : ''
@@ -116,7 +118,11 @@ export default function DepartmentsPage() {
     /** Open the edit dialog with the full profile of the department. */ async function edit(d) {
         try {
             const full = await api("/departments/".concat(d.id));
-            setEditing(full);
+            // the box holds the annual budget, not the amount of the year on screen (a year can have its own amount)
+            setEditing({
+                ...full,
+                budget: full.annualBudget ?? full.budget
+            });
         } catch (err) {
             onError(err);
         }
@@ -283,11 +289,19 @@ export default function DepartmentsPage() {
                                                         }) : null
                                                     ]
                                                 }),
-                                                /*#__PURE__*/ _jsx("td", {
-                                                    children: fmtNumber(d.budget)
+                                                /*#__PURE__*/ _jsxs("td", {
+                                                    children: [
+                                                        fmtNumber(d.hasChildren ? d.rollupBudget : d.budget),
+                                                        d.hasChildren ? /*#__PURE__*/ _jsx("div", {
+                                                            className: "small muted",
+                                                            children: t('dept.rollupNote', {
+                                                                n: d.branchUnits
+                                                            })
+                                                        }) : null
+                                                    ]
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
-                                                    children: fmtNumber(d.remaining)
+                                                    children: fmtNumber(d.hasChildren ? d.rollupRemaining : d.remaining)
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
                                                     children: d.hasProfile ? /*#__PURE__*/ _jsx(Badge, {
@@ -493,15 +507,11 @@ export default function DepartmentsPage() {
                             label: t('dept.budget'),
                             children: (id)=>{
                                 var _editing_budget;
-                                return /*#__PURE__*/ _jsx("input", {
+                                return /*#__PURE__*/ _jsx(MoneyInput, {
                                     id: id,
-                                    className: "field",
-                                    type: "number",
-                                    min: 0,
-                                    step: "1000",
                                     value: (_editing_budget = editing.budget) !== null && _editing_budget !== void 0 ? _editing_budget : 0,
-                                    onChange: (e)=>set({
-                                            budget: Number(e.target.value)
+                                    onChange: (v)=>set({
+                                            budget: Number(v || 0)
                                         })
                                 });
                             }
@@ -509,6 +519,28 @@ export default function DepartmentsPage() {
                         /*#__PURE__*/ _jsx("p", {
                             className: "small muted",
                             children: t('dept.profileForAi')
+                        }),
+                        /*#__PURE__*/ _jsx(Field, {
+                            label: t('dept.description'),
+                            hint: t('dept.descriptionHint'),
+                            children: (id)=>/*#__PURE__*/ _jsxs(_Fragment, {
+                                    children: [
+                                        /*#__PURE__*/ _jsx("textarea", {
+                                            id: id,
+                                            className: "field",
+                                            rows: 6,
+                                            value: editing.description ?? '',
+                                            maxLength: 2500,
+                                            onChange: (e)=>set({
+                                                    description: e.target.value
+                                                })
+                                        }),
+                                        /*#__PURE__*/ _jsx(LimitNote, {
+                                            value: editing.description ?? '',
+                                            max: 2500
+                                        })
+                                    ]
+                                })
                         }),
                         /*#__PURE__*/ _jsx(Field, {
                             label: t('dept.scope'),

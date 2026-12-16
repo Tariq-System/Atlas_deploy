@@ -37,7 +37,7 @@ export class GovernanceController {
     return this.gov.summary(ctx);
   }
 
-  @Authenticated()
+  @RequirePermission('repo.read')
   @Get('inbox')
   inbox(@Auth() ctx: AuthCtx) {
     return this.gov.inbox(ctx);

@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';
 import { isUuid, str } from '../common/util';
+import { compareNames } from '../common/names';
 import { DbService, Q, json } from '../db/db.service';
 import { badRequest, conflict, notFound } from '../errors';
 
@@ -141,9 +142,24 @@ export class DiagramsService {
     };
   }
 
+  /** Diagrams with the same or a similar name, so that the same diagram is not created twice. */
+  async checkName(ctx: AuthCtx, nameValue: unknown, excludeId?: string) {
+    const name = str(nameValue, 200);
+    const rows: any[] = await this.db.tx(ctx, async (q) => (await q.query('select id, name, viewpoint_key as "viewpointKey" from diagrams')).rows);
+    const matches = rows
+      .filter((r) => r.id !== excludeId)
+      .map((r) => ({ id: r.id, name: r.name, viewpointKey: r.viewpointKey, match: compareNames(name, r.name) }))
+      .filter((r) => r.match)
+      .sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || a.name.localeCompare(b.name))
+      .slice(0, 8);
+    return { matches };
+  }
+
   async create(ctx: AuthCtx, input: { name?: string; description?: string; viewpointKey?: string; objectIds?: string[] }) {
     const name = str(input?.name, 200);
     if (!name) throw badRequest('name_required');
+    const same = (await this.checkName(ctx, name)).matches.find((m) => m.match === 'exact');
+    if (same) throw conflict('duplicate_diagram', { id: same.id, name: same.name });
     return this.db.tx(ctx, async (q) => {
       if (input.viewpointKey && !(await q.query('select 1 from viewpoints where key = $1', [input.viewpointKey])).rows.length) throw badRequest('unknown_viewpoint');
       let content: DiagramContent = { nodes: [], edges: [] };

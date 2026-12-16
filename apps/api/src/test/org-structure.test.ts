@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ORG_STRUCTURE } from '../seed/org-structure';
 import * as path from 'node:path';
+import { SeedService } from '../seed/seed.service';
 import { Client, Harness, startHarness } from './harness';
 
 let h: Harness;
@@ -9,7 +10,7 @@ let admin: Client;
 beforeAll(async () => {
   process.env.BUNYAN_ORG_STRUCTURE = 'on';
   // the users file of this test also holds the office staff (the advisors of the units)
-  h = await startHarness({ usersFile: path.resolve(__dirname, './fixtures/users-office.xlsx') });
+  h = await startHarness({ structureEditors: null, usersFile: path.resolve(__dirname, './fixtures/users-office.xlsx') });
   admin = await h.login('theeb.alqahtani');
 });
 afterAll(async () => {
@@ -149,6 +150,37 @@ describe('organization structure', () => {
     expect(has(await links('Trainee financial account'), 'association', 'Trainee record')).toBe(true);
   });
 
+  it('shows the financial system of the design document, tied to Rayat, the HR system and the budget system', async () => {
+    const one = async (name: string) => {
+      const r = (await admin.get(`/repository/objects?q=${encodeURIComponent(name)}&limit=20`)).body;
+      return (r.rows ?? r.items).find((o: any) => o.name === name);
+    };
+    const links = async (name: string) => (await admin.get(`/repository/relationships?objectId=${(await one(name)).id}`)).body as any[];
+    const has = (l: any[], relation: string, other: string) => l.some((x) => x.relation === relation && (x.sourceName === other || x.targetName === other));
+    // one financial system, the one Rayat already named: never a second copy
+    const fins = (await admin.get('/repository/objects?q=Financial%20system&limit=20')).body;
+    expect((fins.rows ?? fins.items).filter((o: any) => o.name === 'Financial system')).toHaveLength(1);
+    const fin = await links('Financial system');
+    for (const sender of ['Employee rewards system', 'Deductions system', 'Overtime system', 'Community service system', 'Petty cash system', 'Contracts and tenders system', 'Projects system', 'Procurement and warehouses system', 'Budget and financial planning system', 'Trainee and graduate rewards', 'HR system', 'Banner']) {
+      expect(has(fin, 'flow', sender), sender).toBe(true);
+    }
+    expect(has(fin, 'composition', 'Chart of accounts')).toBe(true);
+    // the trainee rewards are a component of Rayat, fed by its data and sent to the financial system
+    const rewards = await links('Trainee and graduate rewards');
+    expect(has(rewards, 'composition', 'Banner')).toBe(true);
+    expect(has(rewards, 'flow', 'Financial system')).toBe(true);
+    expect(has(rewards, 'access', 'Trainee record')).toBe(true);
+    // budgets feed the other systems, and the actual spending comes back
+    const budget = await links('Budget and financial planning system');
+    expect(has(budget, 'flow', 'Financial system')).toBe(true);
+    expect(has(budget, 'flow', 'Contracts and tenders system')).toBe(true);
+    expect(has(budget, 'flow', 'Banner')).toBe(true);
+    const diagrams = (await admin.get('/diagrams')).body;
+    const names = (diagrams.rows ?? diagrams).map((d: any) => d.name);
+    expect(names).toContain('النظام المالي: مشهد التكامل مع الأنظمة');
+    expect(names).toContain('مكافآت وبدلات المتدربين بين رايات والنظام المالي');
+  });
+
   it('draws in every sample diagram the links that exist between its elements, and leaves no element without an owner', async () => {
     const quality = (await admin.get('/repository/quality')).body;
     expect(quality.checks.isolated.count).toBe(0);
@@ -205,6 +237,50 @@ describe('organization structure', () => {
     expect(load.size).toBeGreaterThanOrEqual(13);
     const counts = [...load.values()];
     expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(3);
+  });
+
+  it('lists for each member of the office the departments they oversee directly and as an assistant, with the counts', async () => {
+    const rows = (await admin.get('/departments')).body.rows as any[];
+    const board = (await admin.get('/supervision')).body;
+    // every member of the office who advises something is counted, and the counts add up to the units that have advisors
+    expect(board.members.length).toBeGreaterThanOrEqual(13);
+    expect(board.members.reduce((n: number, m: any) => n + m.direct, 0)).toBe(rows.filter((r) => r.advisorId).length);
+    expect(board.members.reduce((n: number, m: any) => n + m.assistant, 0)).toBe(rows.filter((r) => r.secondaryAdvisorId).length);
+    // each member's counts are the units they are the primary or the backup advisor of
+    for (const m of board.members) {
+      expect(m.direct, m.username).toBe(rows.filter((r) => r.advisorId === m.id).length);
+      expect(m.assistant, m.username).toBe(rows.filter((r) => r.secondaryAdvisorId === m.id).length);
+    }
+  });
+
+  it('shows a department manager only the department he or she manages: no repository, no governance, no other departments', async () => {
+    const m = await h.login('abdulrahman_f', '123');
+    const me = (await m.get('/auth/me')).body;
+    expect(me.role).toBe('department_manager');
+    expect(me.permissions.sort()).toEqual(['dept.request', 'dept.view']);
+    // the repository, the diagrams, the governance and the metamodel are closed
+    for (const path of ['/repository/objects', '/diagrams', '/governance/inbox', '/decisions', '/metamodel/overview']) {
+      expect([403, 404], path).toContain((await m.get(path)).status);
+    }
+    expect((await m.get('/repository/objects')).status).toBe(403);
+    expect((await m.get('/diagrams')).status).toBe(403);
+    expect((await m.get('/governance/inbox')).status).toBe(403);
+    // the departments: his or hers and what is below it, nothing else
+    const all = (await admin.get('/departments')).body.rows as any[];
+    const rows = (await m.get('/departments')).body.rows as any[];
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect(rows.length).toBeLessThan(all.length);
+    const mine = rows.find((r) => r.managerId === me.id);
+    expect(mine).toBeTruthy();
+    const other = all.find((r) => !rows.some((x) => x.id === r.id));
+    expect((await m.get(`/departments/${other.id}`)).status).toBe(404);
+    expect((await m.get(`/departments/${mine.id}`)).status).toBe(200);
+    // the project requests: only those of the visible departments
+    const reqs = (await m.get('/requests?scope=all')).body;
+    for (const r of reqs.rows ?? []) expect(rows.some((x) => x.id === r.departmentId), r.title).toBe(true);
+    // he cannot create or change departments, and has no advisory tools
+    expect((await m.post('/departments', { nameAr: 'إدارة', nameEn: 'Dept' })).status).toBe(403);
+    expect((await m.get('/directory/users')).status).toBe(403);
   });
 
   it('adds the academic level, training staff and schedules to Rayat and ties them to the HR, financial and buildings systems', async () => {
@@ -344,5 +420,24 @@ describe('organization structure', () => {
     // two people share a first name with someone else: the newcomer takes the father's initial
     const c = await h.login('abdulrahman_f', '123');
     expect(c.user.role).toBe('department_manager');
+  });
+  it('puts the named people in the Enterprise Architecture Office once: Enterprise Architect role and delegates of the office', async () => {
+    const wanted = [
+      { username: 'dawood', name: 'Dawood Al-Dawood', role: 'contributor' },
+      { username: 'ahmad', name: 'Dr- Ahmad Abdulrahman', role: 'viewer' },
+      { username: 'ghazi', name: 'Ghazi Al-Hussein', role: 'auditor' },
+    ];
+    for (const u of wanted) expect((await admin.post('/admin/users', { ...u, password: 'Office-Test#2026' })).status).toBeLessThan(300);
+    await h.app.get(SeedService).run();
+    const users = (await admin.get('/admin/users')).body as any[];
+    for (const u of wanted) expect(users.find((x) => x.username === u.username).role).toBe('architect');
+    const office = ((await admin.get('/departments')).body.rows as any[]).find((r) => r.nameEn === 'Enterprise Architecture Office');
+    const delegates = ((await admin.get(`/departments/${office.id}`)).body.delegates as any[]).map((d) => d.name);
+    for (const u of wanted) expect(delegates).toContain(u.name);
+    // an administrator who changes a role afterwards is not overruled by the next start
+    const ghazi = users.find((x) => x.username === 'ghazi');
+    expect((await admin.patch(`/admin/users/${ghazi.id}`, { role: 'auditor' })).status).toBeLessThan(300);
+    await h.app.get(SeedService).run();
+    expect(((await admin.get('/admin/users')).body as any[]).find((x) => x.username === 'ghazi').role).toBe('auditor');
   });
 });

@@ -16,12 +16,13 @@ import { CryptoService } from '../security/crypto.service';
 import { ORG_STRUCTURE } from './org-structure';
 import { ORG_PROFILES } from './org-profiles';
 import { ORG_DESCRIPTIONS } from './org-descriptions';
-import { EA_STAFF, distributeAdvisors } from './org-ea-staff';
+import { EA_OFFICE_KEY, EA_OFFICE_MEMBERS, EA_STAFF, distributeAdvisors } from './org-ea-staff';
 import { ORG_DESCRIPTION_EXTRA } from './org-descriptions-extra';
 import { NEW_UNIT_DESCRIPTIONS, NEW_UNIT_PROFILES } from './org-new-units';
 import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
 import { RAYAT_DIAGRAMS, RAYAT_EXTRA_DIAGRAMS, RAYAT_EXTRA_OBJECTS, RAYAT_EXTRA_RELS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
 import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
+import { FIN_CORE_DESCRIPTION, FIN_DIAGRAMS, FIN_OBJECTS, FIN_RELS } from './org-finance';
 import { SAMPLE_DECISIONS } from './org-decisions';
 import { DEMO_PASSWORD, LEGACY_POSITION_ACCOUNTS, ORG_PEOPLE } from './org-people';
 import { DecisionsService } from '../decisions/decisions.service';
@@ -281,12 +282,14 @@ export class SeedService {
       await this.applyRenames(orgId);
       await this.assignManagers(orgId, users);
       await this.assignAdvisors(orgId);
+      await this.assignOfficeMembers(orgId);
       await this.loadItProjects(orgId);
       await this.cleanDemoRepository(orgId);
       await this.unifyBanner(orgId);
       await this.loadSample(orgId, 'Banner', RAYAT_OBJECTS, RAYAT_RELS, RAYAT_DIAGRAMS, 'Rayat (Banner) example', []);
       await this.loadSample(orgId, 'Identity and access management', GOV_OBJECTS, GOV_RELS, GOV_DIAGRAMS, 'Cybersecurity and data management example', RAYAT_OBJECTS);
       await this.addRayatLinks(orgId);
+      await this.addFinanceSystem(orgId);
       await this.loadDecisionsSample(orgId);
     }
   }
@@ -514,6 +517,28 @@ export class SeedService {
         n += r.rowCount ?? 0;
       }
       if (n) this.log.log(`managers set from the users file: ${n}`);
+    });
+  }
+
+  /**
+   * Put the named people in the Enterprise Architecture Office: their role becomes Enterprise Architect and they become delegates of the
+   * office, so it is in their list and they can act for it. Done once for each person (the audit log holds the mark), so a later
+   * change by an administrator stays.
+   */
+  private async assignOfficeMembers(orgId: string): Promise<void> {
+    await this.db.owner(async (q) => {
+      const office = (await q.query('select id from departments where org_id = $1 and org_key = $2', [orgId, EA_OFFICE_KEY])).rows[0];
+      if (!office) return;
+      for (const m of EA_OFFICE_MEMBERS) {
+        const u = (await q.query("select id, role, name from users where org_id = $1 and lower(username) = lower($2) and status = 'active'", [orgId, m.user])).rows[0];
+        if (!u) continue;
+        const done = (await q.query("select 1 from audit_log where org_id = $1 and action = 'seed.ea_office_member' and entity_id = $2 limit 1", [orgId, m.user])).rows.length;
+        if (done) continue;
+        if (u.role !== 'architect') await q.query("update users set role = 'architect' where id = $1", [u.id]);
+        await q.query('insert into department_delegates(org_id, department_id, user_id) values ($1,$2,$3) on conflict (department_id, user_id) do nothing', [orgId, office.id, u.id]);
+        await this.audit.log(q, { orgId, name: 'system' } as any, { action: 'seed.ea_office_member', entityType: 'user', entityId: m.user, details: { from: u.role, to: 'architect', office: EA_OFFICE_KEY } });
+        this.log.log(`office member set: ${m.user} (${u.role} -> architect)`);
+      }
     });
   }
 
@@ -795,6 +820,64 @@ export class SeedService {
         }
       }
       if (addedObjects || addedLinks || redrawn) this.log.log(`Rayat example completed: ${addedObjects} elements, ${addedLinks} links added, ${redrawn} diagrams redrawn`);
+    });
+  }
+
+  /**
+   * The financial system of the corporation (design document of the Digital Transformation Office): the systems around it, their
+   * links, the entities and the diagrams. It joins the Rayat example instead of repeating it: Rayat, the HR system, SADAD and the
+   * financial system itself are the elements the Rayat example created. Safe to run on every start: nothing that exists is
+   * created twice, and the diagrams are made once.
+   */
+  private async addFinanceSystem(orgId: string): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      if (!(await q.query("select 1 from objects where type_key = 'application_component' and name = 'Banner'")).rows.length) return;
+      const units = new Map<string, string>((await q.query('select org_key, org_object_id from departments where org_key is not null and org_object_id is not null')).rows.map((r: any) => [r.org_key, r.org_object_id]));
+      const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      if (!admin) return;
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+      const ar = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
+      const ids = new Map<string, string>();
+      for (const k of [...RAYAT_OBJECTS, ...RAYAT_EXTRA_OBJECTS, ...FIN_OBJECTS]) {
+        const found = (await q.query('select id from objects where type_key = $1 and name = $2 limit 1', [k.type, k.en])).rows[0];
+        if (found) ids.set(k.ref, found.id);
+      }
+      let addedObjects = 0;
+      let addedLinks = 0;
+      // the financial system the Rayat example named: it becomes the core system of the document
+      const core = ids.get('fin');
+      if (core) {
+        const row = (await q.query('select description, attributes from objects where id = $1', [core])).rows[0];
+        if (row && row.description !== FIN_CORE_DESCRIPTION) await make({ op: 'update_object', targetId: core, payload: { description: FIN_CORE_DESCRIPTION } });
+      }
+      for (const o of FIN_OBJECTS) {
+        if (ids.has(o.ref)) continue;
+        const attributes: Record<string, unknown> = { ...(o.unit ? { owner: ar.get(o.unit) } : {}), ...(o.attrs ?? {}) };
+        ids.set(o.ref, (await make({ op: 'create_object', payload: { typeKey: o.type, name: o.en, nameAr: o.ar, description: o.description, attributes } })).id);
+        addedObjects += 1;
+      }
+      const resolve = (ref: string) => (ref.startsWith('unit:') ? units.get(ref.slice(5)) : ids.get(ref));
+      for (const [relation, from, to] of FIN_RELS) {
+        const s = resolve(from);
+        const t = resolve(to);
+        if (!s || !t || s === t) {
+          this.log.warn(`financial link skipped, element missing: ${relation} ${from} -> ${to}`);
+          continue;
+        }
+        if ((await q.query('select 1 from relationships where relation = $1 and source_id = $2 and target_id = $3', [relation, s, t])).rows.length) continue;
+        try {
+          await q.query('savepoint rel');
+          await make({ op: 'create_relationship', payload: { relation, sourceId: s, targetId: t } });
+          await q.query('release savepoint rel');
+          addedLinks += 1;
+        } catch (e: any) {
+          await q.query('rollback to savepoint rel');
+          this.log.warn(`relationship skipped: ${relation} ${from} -> ${to}: ${e?.message ?? e}`);
+        }
+      }
+      for (const d of FIN_DIAGRAMS) await this.createDiagram(q, orgId, admin.id, d, resolve, units);
+      if (addedObjects || addedLinks) this.log.log(`financial system example added: ${addedObjects} elements, ${addedLinks} links`);
     });
   }
 

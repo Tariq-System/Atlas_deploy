@@ -77,12 +77,17 @@ export class LicensesService {
   // -------------------------------------------------------------- access
 
   private canManage(ctx: AuthCtx, managerId: string | null | undefined, departmentId: string | null | undefined): boolean {
-    if (can(ctx.role, 'dept.manage')) return true;
+    if (this.auth.allows(ctx.role, ctx.username, 'dept.manage')) return true;
     return !!departmentId && managerId === ctx.userId;
   }
 
+  /** Licences are followed by the whole advisory office, not by the one who advises a given department. */
+  private async scope(q: Q, ctx: AuthCtx): Promise<Set<string> | null> {
+    return ctx.role === 'architect' ? null : this.departments.visibleIds(q, ctx);
+  }
+
   private async visible(q: Q, ctx: AuthCtx, departmentId: string | null): Promise<boolean> {
-    const ids = await this.departments.visibleIds(q, ctx);
+    const ids = await this.scope(q, ctx);
     if (!ids) return true;
     return !!departmentId && ids.has(departmentId);
   }
@@ -91,7 +96,7 @@ export class LicensesService {
 
   async list(ctx: AuthCtx, f: { department?: string; filter?: string }) {
     return this.db.tx(ctx, async (q) => {
-      const ids = await this.departments.visibleIds(q, ctx);
+      const ids = await this.scope(q, ctx);
       const params: any[] = [];
       const where: string[] = [];
       if (f.department && isUuid(f.department)) {

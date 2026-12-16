@@ -65,7 +65,7 @@ export class AuthGuard implements CanActivate {
     }
 
     const needed = this.reflector.getAllAndOverride<Permission | '*' | undefined>(PERMISSION_KEY, [handler, cls]);
-    if (needed && needed !== '*' && !can(ctx.role, needed)) {
+    if (needed && needed !== '*' && !this.auth.allows(ctx.role, ctx.username, needed)) {
       throw forbidden('permission_denied', { permission: needed });
     }
     req.auth = ctx;

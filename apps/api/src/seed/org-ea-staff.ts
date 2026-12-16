@@ -52,3 +52,16 @@ export function distributeAdvisors(unitKeys: string[], staff: string[] = EA_STAF
   for (const [k, v] of out) if (v.primary === v.backup) out.set(k, { ...v, backup: order[(order.indexOf(v.primary) + 1) % order.length] });
   return out;
 }
+
+/**
+ * People who belong to the Enterprise Architecture Office besides its head and the staff above: they hold the role
+ * Enterprise Architect and act for the office (they are its delegates). They are accounts of the users file, so the
+ * loader finds them by username; each is set up once, and what an administrator changes afterwards is left alone.
+ */
+export const EA_OFFICE_KEY = 'tvtc-x-eao';
+export const EA_OFFICE_MEMBERS: { user: string; en: string }[] = [
+  { user: 'dawood', en: 'Dawood Al-Dawood' },
+  { user: 'ahmad', en: 'Dr- Ahmad Abdulrahman' },
+  { user: 'ghazi', en: 'Ghazi Al-Hussein' },
+  { user: 'theeb', en: 'Theeb Al-Qahtani' },
+];

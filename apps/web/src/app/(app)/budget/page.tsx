@@ -32,13 +32,16 @@ export default function BudgetPage() {
     const [dept, setDept] = useState('');
     const period = useFetch("/budget/period?from=".concat(range.from, "&to=").concat(range.to));
     const detailYear = Number(year) >= range.from && Number(year) <= range.to ? year : String(range.from);
+    // the cards and the department table show ONE fiscal year; the sum of several years is shown apart, under its own name
+    const overview = useFetch("/budget/overview?year=".concat(detailYear));
     const timeline = useFetch("/budget/timeline?year=".concat(detailYear).concat(dept ? "&department=".concat(dept) : ''));
     const month = (m)=>new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-GB', {
             month: 'long'
         }).format(new Date(2000, m - 1, 1));
     var _timeline_data_months;
     const maxMonth = Math.max(1, ...((_timeline_data_months = (_timeline_data = timeline.data) === null || _timeline_data === void 0 ? void 0 : _timeline_data.months) !== null && _timeline_data_months !== void 0 ? _timeline_data_months : []).map((m)=>m.spent));
-    const totals = (_period_data = period.data) === null || _period_data === void 0 ? void 0 : _period_data.totals;
+    const totals = overview.data?.totals;
+    const periodTotals = (_period_data = period.data) === null || _period_data === void 0 ? void 0 : _period_data.totals;
     const q = "from=".concat(range.from, "&to=").concat(range.to);
     const yearsInRange = Array.from({
         length: range.to - range.from + 1
@@ -95,6 +98,26 @@ export default function BudgetPage() {
                 onRetry: period.reload
             }),
             period.loading && !period.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
+            /*#__PURE__*/ _jsx(ErrorBox, {
+                error: overview.error,
+                onRetry: overview.reload
+            }),
+            /*#__PURE__*/ _jsx("div", {
+                className: "year-range",
+                children: /*#__PURE__*/ _jsx(Field, {
+                    label: t('budget.viewYear'),
+                    children: (id)=>/*#__PURE__*/ _jsx("select", {
+                            id: id,
+                            className: "field",
+                            value: detailYear,
+                            onChange: (e)=>setYear(e.target.value),
+                            children: yearsInRange.map((y)=>/*#__PURE__*/ _jsx("option", {
+                                    value: y,
+                                    children: y
+                                }, y))
+                        })
+                })
+            }),
             totals ? /*#__PURE__*/ _jsxs("div", {
                 className: "grid-3",
                 style: {
@@ -104,7 +127,9 @@ export default function BudgetPage() {
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('dept.budget'),
                         value: fmtNumber(totals.budget),
-                        hint: "".concat(t('budget.totalRange'), " ").concat(range.from, "–").concat(range.to)
+                        hint: t('budget.cardsFor', {
+                            year: detailYear
+                        })
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('budget.committed'),
@@ -113,15 +138,31 @@ export default function BudgetPage() {
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('budget.spent'),
-                        value: fmtNumber(totals.spent)
+                        value: fmtNumber(totals.spent),
+                        hint: t('budget.spentHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('dept.remaining'),
                         value: fmtNumber(totals.remaining),
+                        hint: t('budget.remainingHint'),
                         tone: totals.remaining < 0 ? 'danger' : undefined
                     })
                 ]
             }) : null,
+            /*#__PURE__*/ _jsxs("details", {
+                className: "small muted",
+                style: {
+                    marginBottom: 12
+                },
+                children: [
+                    /*#__PURE__*/ _jsx("summary", {
+                        children: t('budget.howTitle')
+                    }),
+                    /*#__PURE__*/ _jsx("p", {
+                        children: t('budget.howCalculated')
+                    })
+                ]
+            }),
             /*#__PURE__*/ _jsx("h2", {
                 children: t('budget.perYear')
             }),
@@ -228,13 +269,42 @@ export default function BudgetPage() {
                                         ]
                                     }, y.year);
                                 })
-                            })
+                            }),
+                            periodTotals ? /*#__PURE__*/ _jsx("tfoot", {
+                                children: /*#__PURE__*/ _jsxs("tr", {
+                                    children: [
+                                        /*#__PURE__*/ _jsx("th", {
+                                            scope: "row",
+                                            children: t('budget.periodRow', {
+                                                from: range.from,
+                                                to: range.to
+                                            })
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: fmtNumber(periodTotals.budget)
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: fmtNumber(periodTotals.committed)
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: fmtNumber(periodTotals.spent)
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {
+                                            children: fmtNumber(periodTotals.remaining)
+                                        }),
+                                        /*#__PURE__*/ _jsx("td", {}),
+                                        /*#__PURE__*/ _jsx("td", {})
+                                    ]
+                                })
+                            }) : null
                         ]
                     })
                 }) : null
             }),
             /*#__PURE__*/ _jsx("h2", {
-                children: t('budget.perDepartment')
+                children: t('budget.perDepartment', {
+                    year: detailYear
+                })
             }),
             /*#__PURE__*/ _jsxs("div", {
                 className: "bunyan-surface",
@@ -242,10 +312,10 @@ export default function BudgetPage() {
                     marginBottom: 20
                 },
                 children: [
-                    period.data && period.data.departments.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
+                    overview.data && overview.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
                         children: t('dept.empty')
                     }) : null,
-                    period.data && period.data.departments.length > 0 ? /*#__PURE__*/ _jsx("div", {
+                    overview.data && overview.data.rows.length > 0 ? /*#__PURE__*/ _jsx("div", {
                         className: "table-scroll",
                         children: /*#__PURE__*/ _jsxs("table", {
                             className: "data-table",
@@ -285,24 +355,34 @@ export default function BudgetPage() {
                                     })
                                 }),
                                 /*#__PURE__*/ _jsx("tbody", {
-                                    children: period.data.departments.map((r)=>{
-                                        const use = pct(r.committed, r.budget);
+                                    children: overview.data.rows.map((r)=>{
+                                        // a unit with units below it shows the total of its whole branch (the corporation shows all the departments)
+                                        const v = r.hasChildren ? { budget: r.rollupBudget, committed: r.rollupCommitted, spent: r.rollupSpent, remaining: r.rollupRemaining } : r;
+                                        const use = pct(v.committed, v.budget);
                                         return /*#__PURE__*/ _jsxs("tr", {
                                             children: [
-                                                /*#__PURE__*/ _jsx("td", {
-                                                    children: /*#__PURE__*/ _jsx(Link, {
-                                                        href: "/departments/".concat(r.id),
-                                                        children: loc(r.nameEn, r.nameAr)
-                                                    })
+                                                /*#__PURE__*/ _jsxs("td", {
+                                                    children: [
+                                                        /*#__PURE__*/ _jsx(Link, {
+                                                            href: "/departments/".concat(r.id),
+                                                            children: loc(r.nameEn, r.nameAr)
+                                                        }),
+                                                        r.hasChildren ? /*#__PURE__*/ _jsx("div", {
+                                                            className: "small muted",
+                                                            children: t('dept.rollupNote', {
+                                                                n: r.branchUnits
+                                                            })
+                                                        }) : null
+                                                    ]
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
-                                                    children: fmtNumber(r.budget)
+                                                    children: fmtNumber(v.budget)
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
-                                                    children: fmtNumber(r.committed)
+                                                    children: fmtNumber(v.committed)
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
-                                                    children: fmtNumber(r.spent)
+                                                    children: fmtNumber(v.spent)
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
                                                     children: r.remaining < 0 ? /*#__PURE__*/ _jsx(Badge, {

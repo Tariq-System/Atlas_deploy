@@ -52,10 +52,19 @@ export class RepositoryController {
     return this.repo.get(ctx, id);
   }
 
+  /** Same or similar names, and the opinion of the language model on the description: advice shown while the form is filled. */
+  @RequirePermission('repo.write')
+  @HttpCode(200)
+  @Post('objects/check')
+  check(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.repo.check(ctx, body ?? {});
+  }
+
   @RequirePermission('repo.write')
   @Post('objects')
   async create(@Auth() ctx: AuthCtx, @Body() body: any, @Res({ passthrough: true }) res: Response) {
     const { changeSetId, ...payload } = body ?? {};
+    await this.repo.assertNoExactDuplicate(ctx, payload);
     return reply(res, await this.repo.write(ctx, { op: 'create_object', payload }, changeSetId), true);
   }
 

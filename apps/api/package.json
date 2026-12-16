@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "dev": "tsx watch src/main.ts",
     "seed": "node dist/seed-cli.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "import:licenses": "node dist/licenses-import-cli.js"
   },
   "dependencies": {
     "@bunyan/metamodel": "*",

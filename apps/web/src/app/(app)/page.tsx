@@ -8,8 +8,10 @@ import { HomeHero } from '@/components/HomeHero';
 import { KpiPanel } from '@/components/KpiPanel';
 import { useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
+import { DepartmentHome } from '@/components/DepartmentHome';
+import { EaDashboard } from '@/components/EaDashboard';
 import { useI18n } from '@/i18n';
-export default function CommandCentre() {
+function CommandCentre() {
     var _summary_data, _summary_data1, _summary_data2, _summary_data3, _stats_data, _stats_data1, _stats_data2, _stats_data3, _stats_data4, _stats_data5, _overview_data, _overview_data1, _overview_data2, _overview_data3, _overview_data4, _overview_data5, _overview_data6, _overview_data7, _inbox_data, _inbox_data1, _summary_data4, _tasks_data, _inbox_data2, _tasks_data1;
     const { t, fmtNumber, fmtDateTime } = useI18n();
     const { me, can } = useMe();
@@ -27,6 +29,7 @@ export default function CommandCentre() {
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsx(HomeHero, {}),
+            can('dept.advise') || me.role === 'administrator' ? /*#__PURE__*/ _jsx(EaDashboard, {}) : null,
             /*#__PURE__*/ _jsx(PageHead, {
                 eyebrow: t('dash.eyebrow'),
                 title: t('dash.title'),
@@ -312,4 +315,10 @@ export default function CommandCentre() {
             })
         ]
     });
+}
+
+/** A user without access to the repository (a department manager) gets the home page of the department only. */
+export default function Home() {
+    const { can } = useMe();
+    return can('repo.read') ? /*#__PURE__*/ _jsx(CommandCentre, {}) : /*#__PURE__*/ _jsx(DepartmentHome, {});
 }

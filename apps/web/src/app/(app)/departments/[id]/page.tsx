@@ -11,6 +11,7 @@ import { DelegatesCard } from '@/components/DelegatesCard';
 import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { Collapsible } from '@/components/Collapsible';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useI18n } from '@/i18n';
 export default function DepartmentPage() {
     const { id } = useParams();
@@ -25,7 +26,6 @@ export default function DepartmentPage() {
     const [yearEdit, setYearEdit] = useState(null);
     const [years, setYears] = useState('1');
     const [startYear, setStartYear] = useState(String(new Date().getFullYear()));
-    const [text, setText] = useState('');
     const [scope, setScope] = useState('');
     const [directions, setDirections] = useState('');
     const [characteristics, setCharacteristics] = useState('');
@@ -69,7 +69,7 @@ export default function DepartmentPage() {
             const draft = await api("/departments/".concat(id, "/profile/analyze"), {
                 method: 'POST',
                 body: {
-                    text
+                    text: deptDesc
                 }
             });
             setScope(draft.scope);
@@ -189,15 +189,19 @@ export default function DepartmentPage() {
                 children: [
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('dept.budget'),
-                        value: fmtNumber(d.budget),
-                        hint: t('budget.fiscalYear', {
+                        value: fmtNumber(d.hasChildren ? d.rollupBudget : d.budget),
+                        hint: d.hasChildren ? t('budget.fiscalYear', {
+                            year: d.fiscalYear
+                        }) + ' · ' + t('dept.rollupNote', {
+                            n: d.branchUnits
+                        }) : t('budget.fiscalYear', {
                             year: d.fiscalYear
                         })
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('dept.remaining'),
-                        value: fmtNumber(d.remaining),
-                        tone: d.remaining <= 0 ? 'danger' : undefined
+                        value: fmtNumber(d.hasChildren ? d.rollupRemaining : d.remaining),
+                        tone: (d.hasChildren ? d.rollupRemaining : d.remaining) <= 0 ? 'danger' : undefined
                     }),
                     /*#__PURE__*/ _jsx("div", {
                         className: "bunyan-surface",
@@ -236,8 +240,9 @@ export default function DepartmentPage() {
                     })
                 ]
             }),
-            d.description ? /*#__PURE__*/ _jsx(Collapsible, {
+            d.description && !d.canEditProfile ? /*#__PURE__*/ _jsx(Collapsible, {
                 id: "desc-h",
+                boxed: true,
                 title: t('dept.description'),
                 children: /*#__PURE__*/ _jsx("p", {
                     className: "dept-desc",
@@ -270,31 +275,6 @@ export default function DepartmentPage() {
                                 className: "small muted",
                                 children: t('dept.profileLede')
                             }),
-                            /*#__PURE__*/ _jsx(Field, {
-                                label: t('dept.profileText'),
-                                children: (fid)=>/*#__PURE__*/ _jsx("textarea", {
-                                        id: fid,
-                                        className: "field",
-                                        rows: 4,
-                                        value: text,
-                                        maxLength: 6000,
-                                        onChange: (e)=>setText(e.target.value)
-                                    })
-                            }),
-                            /*#__PURE__*/ _jsxs("div", {
-                                className: "row",
-                                children: [
-                                    /*#__PURE__*/ _jsx(Button, {
-                                        onClick: analyze,
-                                        disabled: busy || text.trim().length < 20 || !d.aiEnabled,
-                                        children: busy ? t('dept.analyzing') : t('dept.analyze')
-                                    }),
-                                    !d.aiEnabled ? /*#__PURE__*/ _jsx("span", {
-                                        className: "small muted",
-                                        children: t('dept.aiOff')
-                                    }) : null
-                                ]
-                            }),
                             drafted ? /*#__PURE__*/ _jsx("p", {
                                 className: "banner",
                                 "data-tone": "info",
@@ -319,6 +299,20 @@ export default function DepartmentPage() {
                                             })
                                         ]
                                     })
+                            }),
+                            /*#__PURE__*/ _jsxs("div", {
+                                className: "row",
+                                children: [
+                                    /*#__PURE__*/ _jsx(Button, {
+                                        onClick: analyze,
+                                        disabled: busy || deptDesc.trim().length < 20 || !d.aiEnabled,
+                                        children: busy ? t('dept.analyzing') : t('dept.analyze')
+                                    }),
+                                    !d.aiEnabled ? /*#__PURE__*/ _jsx("span", {
+                                        className: "small muted",
+                                        children: t('dept.aiOff')
+                                    }) : null
+                                ]
                             }),
                             /*#__PURE__*/ _jsx(Field, {
                                 label: t('dept.scope'),
@@ -646,15 +640,12 @@ export default function DepartmentPage() {
                     children: /*#__PURE__*/ _jsx(Field, {
                         label: t('dept.budget'),
                         hint: t('budget.annualHint'),
-                        children: (fid)=>/*#__PURE__*/ _jsx("input", {
+                        children: (fid)=>/*#__PURE__*/ _jsx(MoneyInput, {
                                 id: fid,
-                                className: "field",
-                                type: "number",
-                                min: 0,
                                 value: yearEdit.amount,
-                                onChange: (e)=>setYearEdit({
+                                onChange: (v)=>setYearEdit({
                                         ...yearEdit,
-                                        amount: e.target.value
+                                        amount: v
                                     })
                             })
                     })
@@ -701,14 +692,10 @@ export default function DepartmentPage() {
                         }),
                         /*#__PURE__*/ _jsx(Field, {
                             label: t('req.amount'),
-                            children: (fid)=>/*#__PURE__*/ _jsx("input", {
+                            children: (fid)=>/*#__PURE__*/ _jsx(MoneyInput, {
                                     id: fid,
-                                    className: "field",
-                                    type: "number",
-                                    min: 0,
-                                    step: "1",
                                     value: amount,
-                                    onChange: (e)=>setAmount(e.target.value)
+                                    onChange: setAmount
                                 })
                         }),
                         /*#__PURE__*/ _jsxs("div", {

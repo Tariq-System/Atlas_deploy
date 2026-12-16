@@ -3,7 +3,9 @@ import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';
 import { clampInt, isUuid } from '../common/util';
 import { DbService, Q } from '../db/db.service';
-import { badRequest, notFound } from '../errors';
+import { badRequest, conflict, notFound } from '../errors';
+import { AiService } from '../departments/ai.service';
+import { compareNames, sharedWords } from '../common/names';
 import { GovernanceService } from '../governance/governance.service';
 import { MetamodelService } from '../metamodel/metamodel.service';
 import { Operation, RepositoryOps } from './repository-ops';
@@ -23,7 +25,52 @@ export class RepositoryService {
     private readonly gov: GovernanceService,
     private readonly mm: MetamodelService,
     private readonly auth: AuthService,
+    private readonly ai: AiService,
   ) {}
+
+  // -------------------------------------------------------- duplicate checks
+
+  /** Elements with the same or a similar name (English or Arabic), and, when a description is given, the opinion of the language model. */
+  async check(ctx: AuthCtx, input: { typeKey?: string; name?: string; nameAr?: string; description?: string; excludeId?: string }) {
+    const name = String(input?.name ?? '').trim().slice(0, 200);
+    const nameAr = String(input?.nameAr ?? '').trim().slice(0, 200);
+    const description = String(input?.description ?? '').trim().slice(0, 2000);
+    const exclude = input?.excludeId && isUuid(input.excludeId) ? input.excludeId : null;
+    const rows: any[] = await this.db.tx(ctx, async (q) => (await q.query(`select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.description, o.status from objects o ${exclude ? 'where o.id <> $1' : ''} limit 5000`, exclude ? [exclude] : [])).rows);
+    const matches: { id: string; typeKey: string; name: string; nameAr: string | null; match: 'exact' | 'similar'; sameType: boolean }[] = [];
+    for (const o of rows) {
+      const m = [compareNames(name, o.name), compareNames(nameAr, o.nameAr), compareNames(name, o.nameAr), compareNames(nameAr, o.name)].reduce<'exact' | 'similar' | null>((best, x) => (best === 'exact' || x === 'exact' ? 'exact' : x ?? best), null);
+      if (m) matches.push({ id: o.id, typeKey: o.typeKey, name: o.name, nameAr: o.nameAr, match: m, sameType: o.typeKey === input?.typeKey });
+    }
+    matches.sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || Number(b.sameType) - Number(a.sameType) || a.name.localeCompare(b.name));
+    let review: { verdict: string; reason: string; related: { id: string; name: string; nameAr: string | null; typeKey: string } | null } | null = null;
+    if (description.length >= 20 && name && this.ai.enabled) {
+      // the elements that share the most words with the new one (names count double), same type first
+      const text = `${name} ${nameAr} ${name} ${nameAr} ${description}`;
+      const ranked = rows
+        .map((o) => ({ o, s: sharedWords(text, `${o.name} ${o.nameAr ?? ''} ${o.name} ${o.nameAr ?? ''} ${o.description ?? ''}`) + (o.typeKey === input?.typeKey ? 1 : 0) }))
+        .filter((x) => x.s > 1)
+        .sort((a, b) => b.s - a.s)
+        .slice(0, 25);
+      if (ranked.length) {
+        const existing = ranked.map((x, i) => ({ index: i + 1, type: x.o.typeKey, name: x.o.name, nameAr: x.o.nameAr ?? undefined, description: x.o.description ?? '' }));
+        const r = await this.ai.reviewObject({ type: input?.typeKey ?? '', name, nameAr, description, existing });
+        if (r) {
+          const rel = r.related ? ranked[r.related - 1]?.o : null;
+          review = { verdict: r.verdict, reason: r.reason, related: rel ? { id: rel.id, name: rel.name, nameAr: rel.nameAr, typeKey: rel.typeKey } : null };
+        }
+      }
+    }
+    return { matches: matches.slice(0, 8), ai: review, aiEnabled: this.ai.enabled };
+  }
+
+  /** Creating an element with the name of an existing element of the same type is refused. */
+  async assertNoExactDuplicate(ctx: AuthCtx, payload: any) {
+    const typeKey = payload?.typeKey;
+    const { matches } = await this.check(ctx, { typeKey, name: payload?.name, nameAr: payload?.nameAr });
+    const hit = matches.find((m) => m.match === 'exact' && m.typeKey === typeKey);
+    if (hit) throw conflict('duplicate_object', { id: hit.id, name: hit.name });
+  }
 
   // ---------------------------------------------------------------- reads
 

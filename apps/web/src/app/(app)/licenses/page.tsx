@@ -6,6 +6,7 @@ import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, Metric, P
 import { YearRange, defaultRange } from '@/components/YearRange';
 import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useI18n } from '@/i18n';
 const KINDS = [
     'license',
@@ -767,15 +768,11 @@ export default function LicensesPage() {
                                 }),
                                 /*#__PURE__*/ _jsx(Field, {
                                     label: t('lic.cost'),
-                                    children: (id)=>/*#__PURE__*/ _jsx("input", {
+                                    children: (id)=>/*#__PURE__*/ _jsx(MoneyInput, {
                                             id: id,
-                                            className: "field",
-                                            type: "number",
-                                            min: 0,
-                                            step: "0.01",
                                             value: form.cost,
-                                            onChange: (e)=>set({
-                                                    cost: e.target.value
+                                            onChange: (v)=>set({
+                                                    cost: v
                                                 })
                                         })
                                 })

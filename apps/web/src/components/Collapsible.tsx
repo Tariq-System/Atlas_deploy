@@ -8,16 +8,19 @@ export function Collapsible({
   title,
   children,
   defaultOpen = true,
+  boxed = false,
 }: {
   id: string;
   title: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
+  /** Draw the section inside a surface box, like the other cards of a page. */
+  boxed?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const body = useId();
   return (
-    <section className="section fold" data-open={open} aria-labelledby={id}>
+    <section className={boxed ? 'section fold bunyan-surface fold-boxed' : 'section fold'} data-open={open} aria-labelledby={id}>
       <h2 id={id} className="fold-head">
         <button type="button" className="fold-btn" aria-expanded={open} aria-controls={body} onClick={() => setOpen((v) => !v)}>
           <span>{title}</span>

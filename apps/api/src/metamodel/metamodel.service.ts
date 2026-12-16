@@ -29,6 +29,9 @@ export interface Catalog {
 
 const KEY_RE = /^[a-z][a-z0-9_]{1,48}$/;
 
+/** Attributes added to the standard catalogue after the first installations: they are copied into types that already exist. */
+const ADDED_LATER = ['sourcing'];
+
 @Injectable()
 export class MetamodelService {
   constructor(
@@ -45,6 +48,14 @@ export class MetamodelService {
          values ($1,$2,$3,$4,$5,$6,$7::jsonb,true,'standard') on conflict do nothing`,
         [orgId, t.key, t.layer, t.en, t.ar, t.archimate, json(t.attributes)],
       );
+    }
+    // types already stored get the attributes that the standard catalogue gained since (matched by key; nothing is removed or changed)
+    for (const t of OBJECT_TYPES) {
+      const row = (await q.query('select attributes from object_types where org_id = $1 and key = $2 and is_standard', [orgId, t.key])).rows[0];
+      if (!row || !Array.isArray(row.attributes)) continue;
+      const have = new Set(row.attributes.map((a: any) => a?.key));
+      const missing = t.attributes.filter((a) => ADDED_LATER.includes(a.key) && !have.has(a.key));
+      if (missing.length) await q.query('update object_types set attributes = $3::jsonb where org_id = $1 and key = $2', [orgId, t.key, json([...row.attributes, ...missing])]);
     }
     for (const r of RELATIONSHIP_TYPES) {
       await q.query(

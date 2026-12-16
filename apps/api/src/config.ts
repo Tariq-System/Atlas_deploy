@@ -48,6 +48,8 @@ export interface AppConfig {
   backupHours: number;
   backupKeep: number;
   /** Language model used to review project requests (Ollama-compatible chat API). */
+  /** Usernames that may add objects, relationships and departments. `null` = every role keeps what its role allows. */
+  structureEditors: string[] | null;
   aiEnabled: boolean;
   aiUrl: string;
   aiModel: string;
@@ -80,6 +82,11 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     checkpointHours: num(process.env.BUNYAN_CHECKPOINT_HOURS, 24),
     backupHours: num(process.env.BUNYAN_BACKUP_HOURS, 24),
     backupKeep: num(process.env.BUNYAN_BACKUP_KEEP, 7),
+    structureEditors: process.env.BUNYAN_STRUCTURE_EDITORS
+      ? process.env.BUNYAN_STRUCTURE_EDITORS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
+      : process.env.BUNYAN_ORG_STRUCTURE === 'off'
+        ? null
+        : ['tariq', 'dawood', 'ghazi', 'theeb'],
     aiEnabled: Boolean(process.env.BUNYAN_AI_KEY || process.env.BUNYAN_AI_URL),
     aiUrl: (process.env.BUNYAN_AI_URL ?? 'https://ollama.com').replace(/\/+$/, ''),
     aiModel: process.env.BUNYAN_AI_MODEL ?? 'gemma4:31b',

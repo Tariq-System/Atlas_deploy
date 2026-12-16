@@ -8,7 +8,7 @@ import { BudgetService } from './budget.service';
 export class BudgetController {
   constructor(private readonly budget: BudgetService) {}
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('departments/:id/budgets')
   budgets(@Auth() ctx: AuthCtx, @Param('id') id: string) {
     return this.budget.listBudgets(ctx, id);
@@ -26,19 +26,19 @@ export class BudgetController {
     return this.budget.clearYearBudget(ctx, id, year);
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('budget/overview')
   overview(@Auth() ctx: AuthCtx, @Query('year') year?: string) {
     return this.budget.overview(ctx, year);
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('budget/period')
   period(@Auth() ctx: AuthCtx, @Query('from') from?: string, @Query('to') to?: string) {
     return this.budget.periodOverview(ctx, from, to);
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('budget/report')
   async report(@Auth() ctx: AuthCtx, @Res() res: Response, @Query('from') from?: string, @Query('to') to?: string, @Query('type') type?: string) {
     const out = await this.budget.report(ctx, from, to, type);
@@ -47,7 +47,7 @@ export class BudgetController {
     res.send(out.csv);
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('budget/timeline')
   timeline(@Auth() ctx: AuthCtx, @Query('year') year?: string, @Query('department') department?: string) {
     return this.budget.timeline(ctx, year, department);

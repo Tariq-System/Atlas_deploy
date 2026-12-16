@@ -9,6 +9,7 @@ import { DbService, Q } from '../db/db.service';
 import { badRequest, conflict, forbidden, notFound } from '../errors';
 import { DepartmentsService } from './departments.service';
 import { currentFiscalYear, yearBudgetSql, yearCommittedSql, yearSpentSql } from './fiscal';
+import { rollups } from './rollup';
 
 const MAX_MONEY = 1e12;
 const EXECUTION_NEXT: Record<string, string[]> = {
@@ -173,8 +174,11 @@ export class BudgetService {
                   (select count(*)::int from request_allocations a join project_requests r on r.id = a.request_id where r.department_id = d.id and r.status = 'approved' and a.fiscal_year = ${year} and r.execution_status = 'in_progress') as running
            from departments d order by d.name_en`,
         )
-      ).rows.filter((r: any) => !ids || ids.has(r.id));
-      const out = rows.map((r: any) => ({ ...r, remaining: r.budget - r.committed }));
+      ).rows;
+      // branch sums are computed over the whole tree, then the rows the reader may see are kept
+      const withRemaining = rows.map((r: any) => ({ ...r, remaining: r.budget - r.committed }));
+      const roll = rollups(withRemaining);
+      const out = withRemaining.filter((r: any) => !ids || ids.has(r.id)).map((r: any) => ({ ...r, ...roll.get(r.id) }));
       const sum = (k: string) => out.reduce((s: number, r: any) => s + Number(r[k]), 0);
       return { year, rows: out, totals: { budget: sum('budget'), committed: sum('committed'), spent: sum('spent'), remaining: sum('remaining'), projects: sum('projects') } };
     });
@@ -233,7 +237,7 @@ export class BudgetService {
     if (!r) throw notFound('request_not_found');
     const ids = await this.departments.visibleIds(q, ctx);
     if (ids && !ids.has(r.department_id)) throw notFound('request_not_found');
-    if (r.manager_id !== ctx.userId && !can(ctx.role, 'dept.manage')) throw forbidden('permission_denied');
+    if (r.manager_id !== ctx.userId && !this.auth.allows(ctx.role, ctx.username, 'dept.manage')) throw forbidden('permission_denied');
     if (r.status !== 'approved') throw conflict('wrong_state');
     return r;
   }

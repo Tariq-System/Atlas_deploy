@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use client';
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { api, useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
@@ -112,6 +113,87 @@ export function ObjectFormDialog(param) {
     const policy = useFetch('/governance/policy');
     const drafts = useFetch(fixedChangeSetId ? null : '/governance/change-sets?mine=true&status=draft');
     const type = getType(typeKey);
+    // the departments (organization units of the repository): the owner of an element is chosen from them
+    const units = useFetch('/repository/objects?type=organization_unit&limit=500');
+    // same or similar names, found while the names are typed
+    const [nameCheck, setNameCheck] = useState(null);
+    useEffect(()=>{
+        const n = name.trim();
+        const a = nameAr.trim();
+        if (!n && !a) {
+            setNameCheck(null);
+            return;
+        }
+        let live = true;
+        const timer = setTimeout(async ()=>{
+            try {
+                const r = await api('/repository/objects/check', {
+                    method: 'POST',
+                    body: {
+                        typeKey,
+                        name: n,
+                        nameAr: a,
+                        excludeId: object?.id
+                    }
+                });
+                if (live) setNameCheck(r);
+            } catch  {}
+        }, 350);
+        return ()=>{
+            live = false;
+            clearTimeout(timer);
+        };
+    }, [
+        name,
+        nameAr,
+        typeKey
+    ]);
+    // the language model compares the description with the existing elements (repeat, overlap, conflict)
+    const [aiCheck, setAiCheck] = useState(null);
+    const [aiBusy, setAiBusy] = useState(false);
+    const [ack, setAck] = useState(false);
+    useEffect(()=>{
+        setAck(false);
+        const n = name.trim();
+        const d = description.trim();
+        if (!n || d.length < 20) {
+            setAiCheck(null);
+            setAiBusy(false);
+            return;
+        }
+        let live = true;
+        const timer = setTimeout(async ()=>{
+            setAiBusy(true);
+            try {
+                const r = await api('/repository/objects/check', {
+                    method: 'POST',
+                    body: {
+                        typeKey,
+                        name: n,
+                        nameAr: nameAr.trim(),
+                        description: d,
+                        excludeId: object?.id
+                    }
+                });
+                if (live) setAiCheck(r.ai);
+            } catch  {
+                if (live) setAiCheck(null);
+            } finally{
+                if (live) setAiBusy(false);
+            }
+        }, 1500);
+        return ()=>{
+            live = false;
+            clearTimeout(timer);
+        };
+    }, [
+        name,
+        nameAr,
+        description,
+        typeKey
+    ]);
+    const exactSame = (nameCheck?.matches ?? []).find((m)=>m.match === 'exact' && m.sameType);
+    const needsAck = mode === 'create' && !!aiCheck && aiCheck.verdict !== 'ok';
     const governed = useMemo(()=>!!policy.data && (policy.data.governedTypes.includes('*') || policy.data.governedTypes.includes(typeKey)), [
         policy.data,
         typeKey
@@ -177,7 +259,7 @@ export function ObjectFormDialog(param) {
             form: "object-form",
             className: "bunyan-btn",
             "data-variant": "primary",
-            disabled: busy || !name.trim(),
+            disabled: busy || !name.trim() || mode === 'create' && !!exactSame || needsAck && !ack,
             children: mode === 'create' ? t('common.create') : t('common.save')
         }),
         children: /*#__PURE__*/ _jsxs("form", {
@@ -235,6 +317,38 @@ export function ObjectFormDialog(param) {
                         })
                     ]
                 }),
+                nameCheck && nameCheck.matches.length ? /*#__PURE__*/ _jsxs("div", {
+                    className: "banner",
+                    "data-tone": nameCheck.matches.some((m)=>m.match === 'exact') ? 'danger' : 'warning',
+                    role: "status",
+                    children: [
+                        /*#__PURE__*/ _jsx("p", {
+                            children: /*#__PURE__*/ _jsx("strong", {
+                                children: nameCheck.matches.some((m)=>m.match === 'exact') ? t('repo.dup.exact') : t('repo.dup.similar')
+                            })
+                        }),
+                        /*#__PURE__*/ _jsx("ul", {
+                            className: "plain-list",
+                            children: nameCheck.matches.map((m)=>/*#__PURE__*/ _jsxs("li", {
+                                    children: [
+                                        /*#__PURE__*/ _jsx(Link, {
+                                            href: "/repository/".concat(m.id),
+                                            target: "_blank",
+                                            children: loc(m.name, m.nameAr)
+                                        }),
+                                        ' · ',
+                                        /*#__PURE__*/ _jsx("span", {
+                                            className: "small muted",
+                                            children: [
+                                                getType(m.typeKey) ? loc(getType(m.typeKey).nameEn, getType(m.typeKey).nameAr) : m.typeKey,
+                                                m.match === 'exact' ? ' · ' + t('repo.dup.sameName') : ''
+                                            ].join('')
+                                        })
+                                    ]
+                                }, m.id))
+                        })
+                    ]
+                }) : null,
                 /*#__PURE__*/ _jsx(Field, {
                     label: t('repo.description'),
                     children: (id)=>/*#__PURE__*/ _jsx("textarea", {
@@ -244,6 +358,50 @@ export function ObjectFormDialog(param) {
                             onChange: (e)=>setDescription(e.target.value)
                         })
                 }),
+                aiBusy ? /*#__PURE__*/ _jsx("p", {
+                    className: "small muted",
+                    role: "status",
+                    children: t('repo.ai.checking')
+                }) : null,
+                !aiBusy && aiCheck ? /*#__PURE__*/ _jsxs("div", {
+                    className: "banner",
+                    "data-tone": aiCheck.verdict === 'ok' ? 'success' : 'warning',
+                    role: "status",
+                    children: [
+                        /*#__PURE__*/ _jsx("p", {
+                            children: /*#__PURE__*/ _jsx("strong", {
+                                children: {
+                                    ok: t('repo.ai.ok'),
+                                    duplicate: t('repo.ai.duplicate'),
+                                    overlap: t('repo.ai.overlap'),
+                                    conflict: t('repo.ai.conflict')
+                                }[aiCheck.verdict]
+                            })
+                        }),
+                        aiCheck.reason ? /*#__PURE__*/ _jsx("p", {
+                            children: aiCheck.reason
+                        }) : null,
+                        aiCheck.related ? /*#__PURE__*/ _jsx("p", {
+                            children: /*#__PURE__*/ _jsx(Link, {
+                                href: "/repository/".concat(aiCheck.related.id),
+                                target: "_blank",
+                                children: loc(aiCheck.related.name, aiCheck.related.nameAr)
+                            })
+                        }) : null,
+                        needsAck ? /*#__PURE__*/ _jsxs("label", {
+                            className: "check-row",
+                            children: [
+                                /*#__PURE__*/ _jsx("input", {
+                                    type: "checkbox",
+                                    checked: ack,
+                                    onChange: (e)=>setAck(e.target.checked)
+                                }),
+                                ' ',
+                                t('repo.ai.ack')
+                            ]
+                        }) : null
+                    ]
+                }) : null,
                 (type === null || type === void 0 ? void 0 : type.attributes.length) ? /*#__PURE__*/ _jsxs("fieldset", {
                     className: "plain",
                     children: [
@@ -253,8 +411,40 @@ export function ObjectFormDialog(param) {
                         /*#__PURE__*/ _jsx("div", {
                             className: "form-grid",
                             children: type.attributes.map((d)=>/*#__PURE__*/ _jsx(Field, {
-                                    label: attrLabel(d),
-                                    children: (id)=>/*#__PURE__*/ _jsx(AttributeInput, {
+                                    // the purpose of the compliance field, in 8 words, between brackets in dark blue
+                                    label: d.key === 'compliance' ? /*#__PURE__*/ _jsxs(_Fragment, {
+                                        children: [
+                                            attrLabel(d),
+                                            ' ',
+                                            /*#__PURE__*/ _jsx("span", {
+                                                className: "field-purpose",
+                                                children: t('repo.compliance.note')
+                                            })
+                                        ]
+                                    }) : attrLabel(d),
+                                    children: (id)=>d.key === 'owner' ? /*#__PURE__*/ _jsxs("select", {
+                                            id: id,
+                                            className: "field",
+                                            value: attrs[d.key] ?? '',
+                                            onChange: (e)=>setAttrs({
+                                                    ...attrs,
+                                                    [d.key]: e.target.value
+                                                }),
+                                            children: [
+                                                /*#__PURE__*/ _jsx("option", {
+                                                    value: "",
+                                                    children: t('repo.owner.pick')
+                                                }),
+                                                attrs[d.key] && !(units.data?.rows ?? []).some((u)=>(u.nameAr || u.name) === attrs[d.key]) ? /*#__PURE__*/ _jsx("option", {
+                                                    value: attrs[d.key],
+                                                    children: attrs[d.key]
+                                                }) : null,
+                                                (units.data?.rows ?? []).map((u)=>/*#__PURE__*/ _jsx("option", {
+                                                        value: u.nameAr || u.name,
+                                                        children: loc(u.name, u.nameAr)
+                                                    }, u.id))
+                                            ]
+                                        }) : /*#__PURE__*/ _jsx(AttributeInput, {
                                             id: id,
                                             def: d,
                                             value: attrs[d.key],

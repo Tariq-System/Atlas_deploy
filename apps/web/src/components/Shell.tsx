@@ -28,7 +28,8 @@ const NAV = [
             {
                 href: '/services',
                 label: 'nav.services',
-                icon: 'grid'
+                icon: 'grid',
+                permission: 'repo.read'
             },
             {
                 href: '/guide',
@@ -39,6 +40,7 @@ const NAV = [
     },
     {
         label: 'nav.sec.architecture',
+        permission: 'repo.read',
         items: [
             {
                 href: '/repository',
@@ -64,6 +66,7 @@ const NAV = [
     },
     {
         label: 'nav.sec.governance',
+        permission: 'repo.read',
         items: [
             {
                 href: '/governance/change-sets',
@@ -117,6 +120,12 @@ const NAV = [
                 icon: 'inbox'
             },
             {
+                href: '/supervision',
+                label: 'nav.supervision',
+                icon: 'users',
+                permission: 'dept.advise'
+            },
+            {
                 href: '/budget',
                 label: 'nav.budget',
                 icon: 'wallet'
@@ -142,12 +151,6 @@ const NAV = [
                 label: 'nav.users',
                 icon: 'users',
                 permission: 'users.manage'
-            },
-            {
-                href: '/admin/identity',
-                label: 'nav.identity',
-                icon: 'user',
-                permission: 'sso.manage'
             },
             {
                 href: '/admin/backups',
@@ -188,7 +191,8 @@ export function Shell(param) {
         });
     }
     const me = useFetch('/auth/me');
-    const inbox = useFetch('/governance/inbox');
+    // a department manager has no repository or governance: nothing to ask for
+    const inbox = useFetch(me.data && me.data.permissions.includes('repo.read') ? '/governance/inbox' : null);
     const main = useRef(null);
     useEffect(()=>setOpen(false), [
         pathname
@@ -215,7 +219,7 @@ export function Shell(param) {
     // when two items match (for example /repository and /repository/quality), the most specific one is the active page
     const best = NAV.flatMap((s)=>s.items).filter(matches).sort((a, b)=>b.href.length - a.href.length)[0];
     const active = (item)=>item === best;
-    const visible = NAV.map((s)=>({
+    const visible = NAV.filter((s)=>!s.permission || user.permissions.includes(s.permission)).map((s)=>({
             ...s,
             items: s.items.filter((i)=>!i.permission || user.permissions.includes(i.permission))
         })).filter((s)=>s.items.length);
@@ -463,7 +467,7 @@ export function Shell(param) {
                         })
                     ]
                 }),
-                /*#__PURE__*/ _jsx(Assistant, {})
+                user.permissions.includes('repo.read') ? /*#__PURE__*/ _jsx(Assistant, {}) : null
             ]
         })
     });

@@ -291,6 +291,32 @@ describe('periods of years and reports', () => {
     expect((await other.get('/budget/period')).body.departments).toHaveLength(0);
   });
 
+  it('keeps the amount that was typed and the arithmetic of one year consistent (budget, committed, spent, remaining)', async () => {
+    const d = await newDept(1_500_000, 'Typed amount');
+    const one = async () => (await admin.get(`/budget/overview?year=${Y}`)).body;
+    let ov = await one();
+    let row = ov.rows.find((r: any) => r.id === d);
+    expect(row).toMatchObject({ budget: 1_500_000, committed: 0, spent: 0, remaining: 1_500_000 }); // not 150 million: one year is not five
+    expect((await admin.get(`/departments/${d}`)).body.budget).toBe(1_500_000);
+    // a project reserves its plan; a payment inside the plan changes spent only; the remaining is budget - committed
+    const project = (await submit(manager, d, { title: 'Typed amount project', amount: 400_000, years: 1, startYear: Y })).body.id;
+    await manager.post(`/requests/${project}/expenses`, { spentOn: `${Y}-03-01`, amount: 125_000 });
+    ov = await one();
+    row = ov.rows.find((r: any) => r.id === d);
+    expect(row).toMatchObject({ budget: 1_500_000, committed: 400_000, spent: 125_000, remaining: 1_100_000 });
+    for (const r of ov.rows) expect(Math.round((r.budget - r.committed) * 100)).toBe(Math.round(r.remaining * 100));
+    for (const k of ['budget', 'committed', 'spent', 'remaining']) expect(Math.round(ov.rows.reduce((s: number, r: any) => s + r[k], 0) * 100)).toBe(Math.round(ov.totals[k] * 100));
+    // the period is the sum of its years; it is never shown as one year
+    const p = (await admin.get(`/budget/period?from=${Y}&to=${Y + 1}`)).body;
+    const pr = p.departments.find((r: any) => r.id === d);
+    expect(pr.budget).toBe(3_000_000);
+    expect(p.years.find((y: any) => y.year === Y).budget).toBe(ov.totals.budget);
+    // a change of the budget is seen at once by the next read
+    expect((await admin.put(`/departments/${d}`, { budget: 2_000_000 })).status).toBe(200);
+    row = (await one()).rows.find((r: any) => r.id === d);
+    expect(row).toMatchObject({ budget: 2_000_000, committed: 400_000, remaining: 1_600_000 });
+  });
+
   it('creates CSV reports that open in Excel, follow the permissions and are audited', async () => {
     const r = await raw(admin, `/budget/report?type=budget&from=${Y}&to=${Y + 1}`);
     expect(r.status).toBe(200);

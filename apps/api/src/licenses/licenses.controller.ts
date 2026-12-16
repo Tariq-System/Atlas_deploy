@@ -8,19 +8,19 @@ import { LicensesService } from './licenses.service';
 export class LicensesController {
   constructor(private readonly licenses: LicensesService) {}
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('licenses')
   list(@Auth() ctx: AuthCtx, @Query('department') department?: string, @Query('filter') filter?: string) {
     return this.licenses.list(ctx, { department, filter });
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('licenses/forecast')
   forecast(@Auth() ctx: AuthCtx, @Query('year') year?: string, @Query('from') from?: string, @Query('to') to?: string) {
     return year !== undefined || (from === undefined && to === undefined) ? this.licenses.forecast(ctx, year) : this.licenses.forecastPeriod(ctx, from, to);
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('licenses/report')
   async report(@Auth() ctx: AuthCtx, @Res() res: Response, @Query('type') type?: string, @Query('from') from?: string, @Query('to') to?: string) {
     const out = await this.licenses.report(ctx, type, from, to);
@@ -29,25 +29,25 @@ export class LicensesController {
     res.send(out.csv);
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Post('licenses')
   create(@Auth() ctx: AuthCtx, @Body() body: any) {
     return this.licenses.create(ctx, body ?? {});
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Put('licenses/:id')
   update(@Auth() ctx: AuthCtx, @Param('id') id: string, @Body() body: any) {
     return this.licenses.update(ctx, id, body ?? {});
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Delete('licenses/:id')
   remove(@Auth() ctx: AuthCtx, @Param('id') id: string) {
     return this.licenses.remove(ctx, id);
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @RateLimit('sensitive')
   @Get('licenses/:id/key')
   key(@Auth() ctx: AuthCtx, @Param('id') id: string) {

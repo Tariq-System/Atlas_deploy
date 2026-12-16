@@ -170,12 +170,9 @@ function Editor(param) {
         t
     ]);
     useEffect(()=>{
-        if (q.trim().length < 1) {
-            setResults([]);
-            return;
-        }
         const h = setTimeout(()=>{
-            api("/repository/objects?q=".concat(encodeURIComponent(q), "&limit=15")).then((r)=>setResults(r.rows)).catch(()=>setResults([]));
+            // with nothing typed the list shows the first objects of the repository, so there is always something to pick
+            api("/repository/objects?q=".concat(encodeURIComponent(q.trim()), "&limit=").concat(q.trim() ? 15 : 30)).then((r)=>setResults(r.rows)).catch(()=>setResults([]));
         }, 250);
         return ()=>clearTimeout(h);
     }, [
@@ -573,9 +570,27 @@ function Editor(param) {
                     }) : null,
                     /*#__PURE__*/ _jsx("div", {
                         className: "diagram-canvas",
+                        style: {
+                            position: 'relative'
+                        },
                         "aria-label": t('diag.canvas'),
                         role: "application",
-                        children: /*#__PURE__*/ _jsxs(ReactFlow, {
+                        children: [
+                            nodes.length === 0 ? /*#__PURE__*/ _jsx("div", {
+                                className: "diagram-empty-hint",
+                                children: /*#__PURE__*/ _jsxs("div", {
+                                    children: [
+                                        /*#__PURE__*/ _jsx("strong", {
+                                            children: t('diag.emptyTitle')
+                                        }),
+                                        /*#__PURE__*/ _jsx("p", {
+                                            className: "small",
+                                            children: t('diag.emptyBody')
+                                        })
+                                    ]
+                                })
+                            }, "empty") : null,
+                            /*#__PURE__*/ _jsxs(ReactFlow, {
                             nodes: view.nodes,
                             edges: view.edges,
                             nodeTypes: nodeTypes,
@@ -604,7 +619,8 @@ function Editor(param) {
                                     zoomable: true
                                 })
                             ]
-                        })
+                            }, "flow")
+                        ]
                     })
                 ]
             }),
@@ -634,6 +650,10 @@ function Editor(param) {
                                         onChange: (e)=>setQ(e.target.value),
                                         placeholder: t('repo.searchPlaceholder')
                                     })
+                            }),
+                            /*#__PURE__*/ _jsx("p", {
+                                className: "small muted",
+                                children: q.trim() ? t('diag.resultsFor') : t('diag.resultsDefault')
                             }),
                             results.length ? /*#__PURE__*/ _jsx("ul", {
                                 className: "palette-list",

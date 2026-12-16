@@ -9,7 +9,13 @@ export class DepartmentsController {
 
   // ------------------------------------------------------------ departments
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
+  @Get('supervision')
+  supervision(@Auth() ctx: AuthCtx) {
+    return this.svc.supervision(ctx);
+  }
+
+  @RequirePermission('dept.view')
   @Get('departments')
   list(@Auth() ctx: AuthCtx) {
     return this.svc.list(ctx);
@@ -21,7 +27,7 @@ export class DepartmentsController {
     return this.svc.create(ctx, body ?? {});
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('departments/:id')
   get(@Auth() ctx: AuthCtx, @Param('id') id: string) {
     return this.svc.get(ctx, id);
@@ -57,7 +63,7 @@ export class DepartmentsController {
 
   // --------------------------------------------------------------- requests
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('requests')
   requests(@Auth() ctx: AuthCtx, @Query('scope') scope?: string, @Query('status') status?: string, @Query('department') department?: string, @Query('limit') limit?: string, @Query('offset') offset?: string) {
     return this.svc.listRequests(ctx, { scope, status, department, limit: Number(limit), offset: Number(offset) });
@@ -82,7 +88,7 @@ export class DepartmentsController {
     return this.svc.setDelegates(ctx, id, body ?? {});
   }
 
-  @RequirePermission('repo.read')
+  @RequirePermission('dept.view')
   @Get('requests/:id')
   request(@Auth() ctx: AuthCtx, @Param('id') id: string) {
     return this.svc.getRequest(ctx, id);

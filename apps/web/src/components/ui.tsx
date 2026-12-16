@@ -1,5 +1,6 @@
 // @ts-nocheck
 'use client';
+import { createPortal } from 'react-dom';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, useI18n } from '@/i18n';
@@ -145,7 +146,7 @@ export function Metric(param) {
     });
 }
 export function PageHead(param) {
-    let { eyebrow, title, lede, actions } = param;
+    let { eyebrow, title, lede, actions, help } = param;
     const { t } = useI18n();
     useEffect(()=>{
         // each page has its own title (screen readers announce it on navigation)
@@ -171,6 +172,14 @@ export function PageHead(param) {
                     lede ? /*#__PURE__*/ _jsx("p", {
                         className: "lede",
                         children: lede
+                    }) : null,
+                    help ? /*#__PURE__*/ _jsx("p", {
+                        className: "small",
+                        children: /*#__PURE__*/ _jsx("a", {
+                            href: "/guide#".concat(help),
+                            className: "help-link",
+                            children: t('guide.howItWorks')
+                        })
                     }) : null
                 ]
             }),
@@ -356,7 +365,7 @@ export function Pager(param) {
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-    return /*#__PURE__*/ _jsx("div", {
+    return createPortal(/*#__PURE__*/ _jsx("div", {
         className: "dialog-backdrop",
         onMouseDown: (e)=>e.target === e.currentTarget && onClose(),
         children: /*#__PURE__*/ _jsxs("div", {
@@ -386,7 +395,7 @@ export function Pager(param) {
                 })
             ]
         })
-    });
+    }), document.body);
 }
 const ToastCtx = /*#__PURE__*/ createContext({
     toast: ()=>undefined

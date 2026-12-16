@@ -47,6 +47,7 @@ export default function RequestsPage() {
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsx(PageHead, {
+                help: "g12",
                 eyebrow: t('nav.sec.departments'),
                 title: t('req.title'),
                 lede: t('req.lede'),

@@ -1,10 +1,11 @@
 // @ts-nocheck
 'use client';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, Button, Dialog, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { displayName, parseName } from '@/lib/people';
+import { EMPTY_USER_FILTER, UsersToolbar, applyUserFilter } from '@/components/UsersToolbar';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
 const ROLES = [
@@ -22,20 +23,54 @@ export default function UsersPage() {
     const onError = useErrorToast();
     const list = useFetch('/admin/users');
     const [creating, setCreating] = useState(false);
+    const [filter, setFilter] = useState(EMPTY_USER_FILTER);
     const [form, setForm] = useState({
         name: '',
         username: '',
         role: 'department_manager',
         password: ''
     });
+    const [nameAr, setNameAr] = useState('');
+    const [nameEn, setNameEn] = useState('');
+    // the stored full name is "English name (الاسم العربي)": the format the whole interface already reads
+    const fullName = nameEn.trim() && nameAr.trim() ? nameEn.trim() + ' (' + nameAr.trim() + ')' : '';
+    // is the user name free? Asked while it is typed
+    const [uname, setUname] = useState(null);
+    useEffect(()=>{
+        const u = form.username.trim();
+        if (!creating || !u) {
+            setUname(null);
+            return;
+        }
+        let live = true;
+        const timer = setTimeout(async ()=>{
+            try {
+                const r = await api('/admin/users/check-username?username=' + encodeURIComponent(u) + '&name=' + encodeURIComponent(nameEn.trim()));
+                if (live) setUname(r);
+            } catch  {}
+        }, 300);
+        return ()=>{
+            live = false;
+            clearTimeout(timer);
+        };
+    }, [
+        form.username,
+        nameEn,
+        creating
+    ]);
     async function create(e) {
         e.preventDefault();
         try {
             await api('/admin/users', {
                 method: 'POST',
-                body: form
+                body: {
+                    ...form,
+                    name: fullName
+                }
             });
             toast(t('users.created'));
+            setNameAr('');
+            setNameEn('');
             setCreating(false);
             setForm({
                 name: '',
@@ -88,7 +123,7 @@ export default function UsersPage() {
                     form: "user-form",
                     className: "bunyan-btn",
                     "data-variant": "primary",
-                    disabled: !form.name.trim() || !form.username.trim() || form.password.length < 12,
+                    disabled: !fullName || !form.username.trim() || !uname || !uname.available || form.password.length < 12,
                     children: t('common.create')
                 }),
                 children: /*#__PURE__*/ _jsxs("form", {
@@ -99,16 +134,30 @@ export default function UsersPage() {
                     autoComplete: "off",
                     children: [
                         /*#__PURE__*/ _jsx(Field, {
-                            label: t('users.fullName'),
+                            label: t('users.fullNameAr'),
                             children: (id)=>/*#__PURE__*/ _jsx("input", {
                                     id: id,
                                     className: "field",
-                                    value: form.name,
-                                    maxLength: 120,
-                                    onChange: (e)=>setForm({
-                                            ...form,
-                                            name: e.target.value
-                                        })
+                                    dir: "rtl",
+                                    value: nameAr,
+                                    maxLength: 60,
+                                    placeholder: t('users.fullNameArHint'),
+                                    onChange: (e)=>setNameAr(e.target.value)
+                                })
+                        }),
+                        /*#__PURE__*/ _jsx(Field, {
+                            label: t('users.fullNameEn'),
+                            hint: fullName ? t('users.storedAs', {
+                                name: fullName
+                            }) : t('users.fullNameHint'),
+                            children: (id)=>/*#__PURE__*/ _jsx("input", {
+                                    id: id,
+                                    className: "field",
+                                    dir: "ltr",
+                                    value: nameEn,
+                                    maxLength: 60,
+                                    placeholder: "Theeb Al-Qahtani",
+                                    onChange: (e)=>setNameEn(e.target.value)
                                 })
                         }),
                         /*#__PURE__*/ _jsx(Field, {
@@ -127,6 +176,19 @@ export default function UsersPage() {
                                         })
                                 })
                         }),
+                        form.username.trim() && uname ? /*#__PURE__*/ _jsx("p", {
+                            className: uname.available ? 'small ok-note' : 'small field-error',
+                            role: "status",
+                            children: uname.available ? t('users.nameFree') : uname.valid ? t('users.nameTaken') : t('users.nameInvalid')
+                        }) : null,
+                        uname && uname.sameName && uname.sameName.length ? /*#__PURE__*/ _jsx("p", {
+                            className: "banner",
+                            "data-tone": "warning",
+                            role: "status",
+                            children: t('users.sameName', {
+                                users: uname.sameName.map((x)=>x.username).join(', ')
+                            })
+                        }) : null,
                         /*#__PURE__*/ _jsx(Field, {
                             label: t('sec.role'),
                             children: (id)=>/*#__PURE__*/ _jsx("select", {
@@ -168,6 +230,13 @@ export default function UsersPage() {
                 onRetry: list.reload
             }),
             list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
+            list.data ? /*#__PURE__*/ _jsx(UsersToolbar, {
+                value: filter,
+                onChange: setFilter,
+                roles: ROLES,
+                shown: applyUserFilter(list.data, filter).length,
+                total: list.data.length
+            }) : null,
             /*#__PURE__*/ _jsx("div", {
                 className: "bunyan-surface table-scroll",
                 children: /*#__PURE__*/ _jsxs("table", {
@@ -220,7 +289,7 @@ export default function UsersPage() {
                             })
                         }),
                         /*#__PURE__*/ _jsx("tbody", {
-                            children: ((_list_data = list.data) !== null && _list_data !== void 0 ? _list_data : []).map((u)=>{
+                            children: applyUserFilter((_list_data = list.data) !== null && _list_data !== void 0 ? _list_data : [], filter).map((u)=>{
                                 const self = u.id === me.id;
                                 return /*#__PURE__*/ _jsxs("tr", {
                                     children: [

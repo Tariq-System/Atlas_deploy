@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'node:crypto';
-import { ROLE_PERMISSIONS, Role } from '@bunyan/metamodel';
+import { Permission, ROLE_PERMISSIONS, Role } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { Actor, AuthCtx } from '../common/auth-context';
 import { AppConfig, CONFIG } from '../config';
@@ -46,6 +46,20 @@ export class AuthService {
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
+  /** What a person may do: the role decides, except that only the named editors add objects, relationships and departments. */
+  permissionsOf(role: Role, username: string): Permission[] {
+    const base = ROLE_PERMISSIONS[role] ?? [];
+    const editors = this.cfg.structureEditors;
+    if (!editors) return base;
+    const STRUCTURE: Permission[] = ['repo.write', 'dept.manage'];
+    if (!editors.includes(String(username).toLowerCase())) return base.filter((p) => !STRUCTURE.includes(p));
+    return role === 'administrator' || role === 'architect' ? [...new Set([...base, ...STRUCTURE])] : base;
+  }
+
+  allows(role: Role, username: string, permission: Permission): boolean {
+    return this.permissionsOf(role, username).includes(permission);
+  }
+
   toView(u: any): UserView {
     return {
       id: u.id,
@@ -56,7 +70,7 @@ export class AuthService {
       mfaFeature: this.cfg.mfaEnabled,
       locale: u.locale,
       orgId: u.org_id,
-      permissions: ROLE_PERMISSIONS[u.role as Role] ?? [],
+      permissions: this.permissionsOf(u.role as Role, u.username),
     };
   }
 

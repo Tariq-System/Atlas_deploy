@@ -20,6 +20,13 @@ export class DiagramsController {
     return this.diagrams.create(ctx, body);
   }
 
+  /** Same or similar diagram names, shown while the name of a new diagram is typed. */
+  @RequirePermission('repo.read')
+  @Get('check-name')
+  checkName(@Auth() ctx: AuthCtx, @Query('name') name?: string, @Query('exclude') exclude?: string) {
+    return this.diagrams.checkName(ctx, name, exclude);
+  }
+
   @RequirePermission('repo.read')
   @Get(':id')
   get(@Auth() ctx: AuthCtx, @Param('id') id: string) {

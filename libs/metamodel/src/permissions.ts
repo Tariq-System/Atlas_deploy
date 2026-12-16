@@ -31,11 +31,12 @@ export const PERMISSIONS = [
   'dept.manage',
   'dept.request',
   'dept.advise',
+  'dept.view',
   'decision.write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-const READ_ALL: Permission[] = ['repo.read'];
+const READ_ALL: Permission[] = ['repo.read', 'dept.view'];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   administrator: [
@@ -74,8 +75,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'decision.write',
   ],
   contributor: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'decision.write', 'task.write', 'questionnaire.respond', 'dept.request'],
-  // a department manager works like a contributor and files the project requests of the department he or she manages
-  department_manager: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'task.write', 'questionnaire.respond', 'dept.request'],
+  // a department manager sees only what belongs to the department he or she manages: no repository, diagrams, governance or
+  // other departments (the department services scope every answer to the manager's own departments)
+  department_manager: ['dept.view', 'dept.request'],
   viewer: [...READ_ALL],
   auditor: [...READ_ALL, 'audit.read', 'isolation.view'],
 };

@@ -24,6 +24,20 @@ export const ATTR_CRITICALITY: AttributeDef = {
 };
 export const ATTR_COST: AttributeDef = { key: 'annual_cost', en: 'Annual cost', ar: 'التكلفة السنوية', type: 'number' };
 export const ATTR_VENDOR: AttributeDef = { key: 'vendor', en: 'Vendor', ar: 'المورّد', type: 'text' };
+/** How the element is supplied: asked for applications, system software and data. */
+export const ATTR_SOURCING: AttributeDef = {
+  key: 'sourcing',
+  en: 'Source (how it is supplied)',
+  ar: 'المصدر (طريقة التوريد)',
+  type: 'enum',
+  options: [
+    opt('local_application', 'Local application', 'تطبيق محلي'),
+    opt('local_database', 'Local database imported from outside', 'قاعدة بيانات محلية مستوردة من الخارج'),
+    opt('external_integration', 'Integration with external systems', 'تكامل مع أنظمة خارجية'),
+    opt('user_entry', 'Entered by a user', 'إدخال بواسطة مستخدم'),
+    opt('file_import', 'Loaded from a file', 'إدخال عن طريق ملف'),
+  ],
+};
 export const ATTR_VERSION: AttributeDef = { key: 'version', en: 'Version', ar: 'الإصدار', type: 'text' };
 export const ATTR_COMPLIANCE: AttributeDef = { key: 'compliance', en: 'Compliance', ar: 'الامتثال', type: 'text' };
 export const ATTR_PRIORITY: AttributeDef = {
@@ -82,18 +96,18 @@ const rows: Row[] = [
   ['contract', 'business', 'Contract', 'عقد', 'Contract', [ATTR_OWNER, ATTR_VENDOR, ATTR_COST, ATTR_TARGET_DATE]],
   ['product', 'business', 'Product', 'منتج', 'Product', [ATTR_OWNER, ATTR_LIFECYCLE]],
   // Application (8)
-  ['application_component', 'application', 'Application component', 'مكوّن تطبيقي', 'Application Component', [...IT, ATTR_VENDOR, ATTR_VERSION, ATTR_COMPLIANCE]],
+  ['application_component', 'application', 'Application component', 'مكوّن تطبيقي', 'Application Component', [...IT, ATTR_VENDOR, ATTR_SOURCING, ATTR_VERSION, ATTR_COMPLIANCE]],
   ['application_collaboration', 'application', 'Application collaboration', 'تعاون تطبيقي', 'Application Collaboration', [ATTR_OWNER]],
   ['application_interface', 'application', 'Application interface', 'واجهة تكامل', 'Application Interface', [ATTR_OWNER, ATTR_LIFECYCLE]],
   ['application_function', 'application', 'Application function', 'وظيفة تطبيقية', 'Application Function', [ATTR_OWNER]],
   ['application_process', 'application', 'Application process', 'عملية تطبيقية', 'Application Process', [ATTR_OWNER]],
   ['application_event', 'application', 'Application event', 'حدث تطبيقي', 'Application Event', [ATTR_OWNER]],
   ['application_service', 'application', 'Application service', 'خدمة تطبيقية', 'Application Service', [ATTR_OWNER, ATTR_LIFECYCLE]],
-  ['data_object', 'application', 'Data object', 'كيان بيانات', 'Data Object', [ATTR_OWNER, ATTR_CLASSIFICATION]],
+  ['data_object', 'application', 'Data object', 'كيان بيانات', 'Data Object', [ATTR_OWNER, ATTR_CLASSIFICATION, ATTR_SOURCING]],
   // Technology (10)
   ['node', 'technology', 'Node', 'عقدة', 'Node', [...IT, ATTR_VENDOR]],
   ['device', 'technology', 'Device', 'جهاز', 'Device', [...IT, ATTR_VENDOR]],
-  ['system_software', 'technology', 'System software', 'برمجية نظام', 'System Software', [...IT, ATTR_VENDOR, ATTR_VERSION]],
+  ['system_software', 'technology', 'System software', 'برمجية نظام', 'System Software', [...IT, ATTR_VENDOR, ATTR_SOURCING, ATTR_VERSION]],
   ['technology_interface', 'technology', 'Technology interface', 'واجهة تقنية', 'Technology Interface', [ATTR_OWNER]],
   ['path', 'technology', 'Path', 'مسار اتصال', 'Path', [ATTR_OWNER]],
   ['communication_network', 'technology', 'Communication network', 'شبكة اتصالات', 'Communication Network', [ATTR_OWNER, ATTR_LIFECYCLE]],

@@ -3,6 +3,7 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { Badge, ErrorBox, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
+import { WorkflowsHelp } from '@/components/WorkflowsHelp';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
 export default function WorkflowsPage() {
@@ -29,10 +30,12 @@ export default function WorkflowsPage() {
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsx(PageHead, {
+                help: "g12",
                 eyebrow: t('nav.sec.governance'),
                 title: t('wf.title'),
                 lede: t('wf.lede')
             }),
+            /*#__PURE__*/ _jsx(WorkflowsHelp, {}),
             /*#__PURE__*/ _jsx(ErrorBox, {
                 error: list.error,
                 onRetry: list.reload

@@ -40,6 +40,7 @@ export default function DecisionsPage() {
   return (
     <>
       <PageHead
+        help="g11"
         eyebrow={t('nav.sec.governance')}
         title={t('dec.title')}
         lede={t('dec.lede')}

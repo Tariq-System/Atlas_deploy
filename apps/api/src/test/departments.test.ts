@@ -7,6 +7,7 @@ let ai: http.Server;
 let aiUrl = '';
 let aiCalls = 0;
 let mode: 'ok' | 'down' = 'ok';
+let lastPrompt = '';
 const LONG_REASON = Array.from({ length: 160 }, (_, i) => `word${i}`).join(' ');
 
 let h: Harness;
@@ -32,9 +33,10 @@ beforeAll(async () => {
       const body = JSON.parse(raw);
       const user: string = body.messages[1].content;
       const system: string = body.messages[0].content;
+      if (!system.includes('extract three fields')) lastPrompt = user;
       let content: string;
       if (system.includes('extract three fields')) content = JSON.stringify({ scope: 'Runs the web applications', directions: 'Digital services', characteristics: 'Software projects only' });
-      else if (user.includes('REJECTME')) content = JSON.stringify({ verdict: 'reject', reason: LONG_REASON });
+      else if ((user.split('<request>')[1] ?? user).includes('REJECTME')) content = JSON.stringify({ verdict: 'reject', reason: LONG_REASON });
       else content = JSON.stringify({ verdict: 'approve', reason: 'The project is a software project that matches the department.' });
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ message: { role: 'assistant', content } }));
     });
@@ -183,6 +185,18 @@ describe('project requests and the automatic decision', () => {
     const detail = (await manager.get(`/requests/${r.body.id}`)).body;
     expect(detail.canConsult).toBe(true);
     expect(detail.events.map((e: any) => e.kind)).toEqual(['submitted', 'auto_rejected']);
+  });
+
+  it('shows the model the other departments and the projects that already exist, to catch overlaps and requests of another department', async () => {
+    const first = await submit(manager, apps.id, { title: 'Citizen portal single window', description: 'Build the single window portal for citizens services.', amount: 0 });
+    expect(first.body.status).toBe('approved');
+    await submit(manager, apps.id, { title: 'Another portal project', description: 'Citizen portal single window again, different title.', amount: 0 });
+    expect(lastPrompt).toContain('<existing_projects>');
+    expect(lastPrompt).toContain('Citizen portal single window');
+    expect(lastPrompt).toContain('<other_departments>');
+    expect(lastPrompt).toContain(infra.nameAr);
+    // the system prompt asks for the three checks
+    expect(lastPrompt).not.toContain('Another portal project\n</existing_projects>');
   });
 
   it('only the manager of a department with a profile can submit', async () => {

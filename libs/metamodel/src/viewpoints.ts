@@ -90,3 +90,25 @@ export const VIEWPOINTS: ViewpointDef[] = [
   vp('operating_model', 'Operating model', 'النموذج التشغيلي', 'business', 'nora', ['organization_unit', 'business_process', 'business_role', 'location']),
   vp('security_architecture', 'Security architecture', 'البنية الأمنية', 'cross', 'nora', ['principle', 'requirement', 'application_component', 'node', 'data_object']),
 ];
+
+/**
+ * The 12 viewpoints offered when a new diagram is created, in the order they are listed. They are the ones an enterprise
+ * architecture office uses most: the ArchiMate overview views (layered, organization, process cooperation, service realization,
+ * application cooperation, technology, motivation), the capability map, the two portfolio and integration views that government
+ * architecture frameworks (NORA, TOGAF) ask for, the information structure and the roadmap. The full catalogue stays in the
+ * metamodel; existing diagrams keep their viewpoint.
+ */
+export const TOP_VIEWPOINT_KEYS: string[] = [
+  'layered',
+  'organization',
+  'business_process_cooperation',
+  'capability_map',
+  'service_realization',
+  'application_cooperation',
+  'application_portfolio',
+  'application_communication',
+  'information_structure',
+  'technology',
+  'motivation',
+  'roadmap',
+];

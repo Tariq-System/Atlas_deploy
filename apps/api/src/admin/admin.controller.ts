@@ -7,6 +7,7 @@ import { AuthCtx, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
 import * as bcrypt from 'bcryptjs';
 import { isUuid, str } from '../common/util';
+import { compareNames, normName } from '../common/names';
 import { DbService } from '../db/db.service';
 import { badRequest, conflict, notFound } from '../errors';
 import { BackupService } from '../security/backup.service';
@@ -41,6 +42,20 @@ export class AdminController {
         )
       ).rows.map((u) => ({ ...u, locked: !!u.lockedUntil && new Date(u.lockedUntil) > new Date() })),
     );
+  }
+
+  /** Is this user name free? Asked while the name is typed in the new-user form. Users with the same full name are listed too. */
+  @RequirePermission('users.manage')
+  @Get('users/check-username')
+  async checkUsername(@Auth() ctx: AuthCtx, @Query('username') usernameValue?: string, @Query('name') nameValue?: string) {
+    const username = str(usernameValue, 60).toLowerCase();
+    const valid = /^[a-z0-9][a-z0-9._-]{2,59}$/.test(username);
+    const name = normName(str(nameValue, 120));
+    return this.db.tx(ctx, async (q) => {
+      const taken = username ? (await q.query('select 1 from users where lower(username) = $1', [username])).rows.length > 0 : false;
+      const sameName = name ? (await q.query('select username, name from users')).rows.filter((u: any) => compareNames(name, u.name) === 'exact').slice(0, 5) : [];
+      return { username, valid, available: valid && !taken, taken, sameName };
+    });
   }
 
   /** Create an account. The administrator gives the user name and the first password to the person, who can change it. */

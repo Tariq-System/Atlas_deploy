@@ -7,8 +7,9 @@ import { clampInt, isUuid, str } from '../common/util';
 import { DbService, Q, json } from '../db/db.service';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../errors';
 import { NotificationsService } from '../notifications/notifications.service';
-import { AiService, ProfileDraft } from './ai.service';
+import { AiService, KnownProject, OtherDepartment, ProfileDraft, pickKnownProjects } from './ai.service';
 import { currentFiscalYear, splitAmount, yearBudgetSql, yearCommittedSql, yearSpentSql } from './fiscal';
+import { rollups } from './rollup';
 
 /** Roles that see every department and request (read only). The others see the departments they manage or advise, and their sub-departments. */
 export const SEE_ALL = ['administrator', 'auditor', 'viewer'];
@@ -89,6 +90,44 @@ export class DepartmentsService {
     if (ids && !ids.has(id)) throw notFound('department_not_found');
   }
 
+  /**
+   * Supervision: the departments the caller advises directly (primary advisor) or as an assistant (backup advisor), and, for
+   * those who advise or manage departments, how many each member of the advisory office carries.
+   */
+  async supervision(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) => {
+      const rows = (
+        await q.query(
+          `select d.id, d.name_ar as "nameAr", d.name_en as "nameEn", d.advisor_id as "advisorId", d.secondary_advisor_id as "secondaryAdvisorId",
+                  m.name as "managerName", p.name_ar as "parentNameAr", p.name_en as "parentNameEn",
+                  (select count(*)::int from project_requests r where r.department_id = d.id and r.status = 'consult') as "openConsults"
+             from departments d left join users m on m.id = d.manager_id left join departments p on p.id = d.parent_id
+            where d.advisor_id = $1 or d.secondary_advisor_id = $1 order by d.name_ar`,
+          [ctx.userId],
+        )
+      ).rows;
+      const view = (r: any) => ({ id: r.id, nameAr: r.nameAr, nameEn: r.nameEn, managerName: r.managerName, parentNameAr: r.parentNameAr, parentNameEn: r.parentNameEn, openConsults: r.openConsults });
+      const direct = rows.filter((r: any) => r.advisorId === ctx.userId).map(view);
+      const assistant = rows.filter((r: any) => r.secondaryAdvisorId === ctx.userId && r.advisorId !== ctx.userId).map(view);
+      let members: any[] | null = null;
+      if (SEE_ALL.includes(ctx.role) || this.auth.allows(ctx.role, ctx.username, 'dept.advise') || this.auth.allows(ctx.role, ctx.username, 'dept.manage')) {
+        members = (
+          await q.query(
+            `select u.id, u.name, u.username,
+                    (select count(*)::int from departments d where d.advisor_id = u.id) as direct,
+                    (select count(*)::int from departments d where d.secondary_advisor_id = u.id) as assistant
+               from users u where u.status = 'active' and u.role = 'architect'
+                and (exists (select 1 from departments d where d.advisor_id = u.id or d.secondary_advisor_id = u.id) or u.id = $1
+                     or exists (select 1 from department_delegates x join departments o on o.id = x.department_id where x.user_id = u.id and o.org_key = 'tvtc-x-eao'))
+              order by (select count(*) from departments d where d.advisor_id = u.id) desc, u.name`,
+            [ctx.userId],
+          )
+        ).rows;
+      }
+      return { direct, assistant, total: direct.length + assistant.length, members };
+    });
+  }
+
   /** The manager of a department and the people an administrator authorised to act for it. */
   private async actors(q: Q, departmentId: string): Promise<string[]> {
     const m = (await q.query('select manager_id from departments where id = $1', [departmentId])).rows[0]?.manager_id;
@@ -123,7 +162,8 @@ export class DepartmentsService {
       const ids = await this.visibleIds(q, ctx);
       const rows = (await q.query(`select ${deptCols()} ${DEPT_FROM} order by d.sort_order, d.name_en`)).rows;
       const mine = new Set((await q.query('select department_id from department_delegates where user_id = $1', [ctx.userId])).rows.map((r: any) => r.department_id));
-      const withFlag = rows.map((r: any) => ({ ...r, canRequest: r.managerId === ctx.userId || mine.has(r.id) }));
+      const roll = rollups(rows);
+      const withFlag = rows.map((r: any) => ({ ...r, ...roll.get(r.id), canRequest: r.managerId === ctx.userId || mine.has(r.id) }));
       return { aiEnabled: this.ai.enabled, rows: ids ? withFlag.filter((r: any) => ids.has(r.id)) : withFlag };
     });
   }
@@ -134,10 +174,13 @@ export class DepartmentsService {
       await this.requireVisible(q, ctx, id);
       const row = (await q.query(`select ${deptCols()}, d.scope_text as scope, d.directions_text as directions, d.characteristics_text as characteristics, d.profile_source as "profileSource", d.description as description ${DEPT_FROM} where d.id = $1`, [id])).rows[0];
       if (!row) throw notFound('department_not_found');
-      const canEditProfile = can(ctx.role, 'dept.manage') || row.managerId === ctx.userId;
+      const canEditProfile = this.auth.allows(ctx.role, ctx.username, 'dept.manage') || row.managerId === ctx.userId;
       const delegates = (await q.query('select u.id, u.name from department_delegates x join users u on u.id = x.user_id where x.department_id = $1 order by u.name', [id])).rows;
       const canRequest = row.managerId === ctx.userId || delegates.some((x: any) => x.id === ctx.userId);
-      return { ...row, aiEnabled: this.ai.enabled, canEditProfile, canRequest, delegates, canSetDelegates: can(ctx.role, 'dept.manage') };
+      const y = currentFiscalYear();
+      const money = (await q.query(`select d.id, d.parent_id as "parentId", (${yearBudgetSql(y)})::float8 as budget, (${yearCommittedSql(y)})::float8 as committed, (${yearSpentSql(y)})::float8 as spent,
+        ((${yearBudgetSql(y)}) - (${yearCommittedSql(y)}))::float8 as remaining from departments d`)).rows;
+      return { ...row, ...rollups(money).get(id), aiEnabled: this.ai.enabled, canEditProfile, canRequest, delegates, canSetDelegates: this.auth.allows(ctx.role, ctx.username, 'dept.manage') };
     });
   }
 
@@ -258,7 +301,7 @@ export class DepartmentsService {
   private async requireProfileEditor(q: Q, ctx: AuthCtx, id: string) {
     const d = (await q.query('select id, manager_id from departments where id = $1', [id])).rows[0];
     if (!d) throw notFound('department_not_found');
-    if (!can(ctx.role, 'dept.manage') && d.manager_id !== ctx.userId) throw forbidden('permission_denied');
+    if (!this.auth.allows(ctx.role, ctx.username, 'dept.manage') && d.manager_id !== ctx.userId) throw forbidden('permission_denied');
     return d;
   }
 
@@ -348,7 +391,7 @@ export class DepartmentsService {
         department: dept,
         allocations,
         expenses,
-        canTrack: r.status === 'approved' && (dept.managerId === ctx.userId || can(ctx.role, 'dept.manage')),
+        canTrack: r.status === 'approved' && (dept.managerId === ctx.userId || this.auth.allows(ctx.role, ctx.username, 'dept.manage')),
         autoDecided: r.decidedBy === 'ai' || r.decidedBy === 'budget',
         events,
         canConsult: isManager && r.status === 'rejected' && !!(dept.advisorId || dept.secondaryAdvisorId),
@@ -391,6 +434,34 @@ export class DepartmentsService {
     if (hit) throw conflict('duplicate_request', { existingId: hit.id });
   }
 
+  /** What the model needs besides the profile: the projects that are alive, and what the other departments do. */
+  private async reviewContext(q: Q, departmentId: string, title: string, description: string, previousId: string | null): Promise<{ name: string; existing: KnownProject[]; others: OtherDepartment[]; subUnits: string[] }> {
+    const name = (await q.query('select name_ar, name_en from departments where id = $1', [departmentId])).rows[0];
+    const projects = (
+      await q.query(
+        `select r.id, r.title, r.description, r.department_id, d.name_ar as dept from project_requests r join departments d on d.id = r.department_id
+         where r.status in ('approved','consult','clarification') order by r.created_at desc limit 600`,
+      )
+    ).rows.filter((r: any) => r.id !== previousId);
+    const existing = pickKnownProjects(
+      projects.map((r: any) => ({ department: r.dept, title: r.title, description: r.description, sameDepartment: r.department_id === departmentId })),
+      title,
+      description,
+    );
+    // the sub-departments of the submitting department are part of it: their work is its work, not "another department"
+    const subs = (
+      await q.query(
+        `with recursive t as (select id, name_ar from departments where parent_id = $1 union select d.id, d.name_ar from departments d join t on d.parent_id = t.id) select id, name_ar from t`,
+        [departmentId],
+      )
+    ).rows;
+    const subIds = new Set(subs.map((r: any) => r.id));
+    const others = (await q.query(`select id, name_ar, scope_text from departments where id <> $1 and scope_text <> '' order by sort_order, name_en`, [departmentId])).rows
+      .filter((r: any) => !subIds.has(r.id))
+      .map((r: any) => ({ name: r.name_ar, scope: r.scope_text }));
+    return { name: name ? `${name.name_ar} (${name.name_en})` : '', existing, others, subUnits: subs.map((r: any) => r.name_ar) };
+  }
+
   /**
    * Submit a project request. The budget is checked in code (not by the model). If it fits, the language model
    * compares the request with the department profile. A rejection is final for this request; the department may
@@ -424,12 +495,13 @@ export class DepartmentsService {
         if (!p || p.department_id !== departmentId || !['rejected', 'final_rejected'].includes(p.status)) throw badRequest('invalid_previous_request');
       }
       await this.assertNotDuplicate(q, departmentId, title, description, money, previous || null);
-      return { ...d, rows: await this.scheduleRemaining(q, departmentId, schedule) };
+      const context = await this.reviewContext(q, departmentId, title, description, previous || null);
+      return { ...d, ...context, rows: await this.scheduleRemaining(q, departmentId, schedule) };
     });
 
     // 1) budget: decided by code. 2) fit with the department: decided by the language model (outside the transaction).
     const overBudget = this.firstOver(dept.rows);
-    const review = overBudget ? null : await this.ai.review({ profile: { scope: dept.scope_text, directions: dept.directions_text, characteristics: dept.characteristics_text, description: dept.description }, title, description, amount: money, remaining: dept.rows[0].remaining, schedule: dept.rows });
+    const review = overBudget ? null : await this.ai.review({ departmentName: dept.name, subUnits: dept.subUnits, existing: dept.existing, others: dept.others, profile: { scope: dept.scope_text, directions: dept.directions_text, characteristics: dept.characteristics_text, description: dept.description }, title, description, amount: money, remaining: dept.rows[0].remaining, schedule: dept.rows });
 
     return this.db.tx(ctx, async (q) => {
       await q.query('select 1 from departments where id = $1 for update', [departmentId]);

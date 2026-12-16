@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { PageHead } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { Collapsible } from '@/components/Collapsible';
+import { GuideExplainers } from '@/components/GuideExplainers';
 
 type Bi = { ar: string; en: string };
 
@@ -157,6 +158,8 @@ export default function GuidePage() {
           ))}
         </ul>
       </Collapsible>
+
+      <GuideExplainers />
     </>
   );
 }

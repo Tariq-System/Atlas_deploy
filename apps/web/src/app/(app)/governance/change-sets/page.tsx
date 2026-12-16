@@ -59,6 +59,7 @@ export default function ChangeSetsPage() {
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsx(PageHead, {
+                help: "g10",
                 eyebrow: t('nav.sec.governance'),
                 title: t('cs.title'),
                 lede: t('cs.lede'),

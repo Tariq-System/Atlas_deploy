@@ -3,7 +3,8 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { TOP_VIEWPOINT_KEYS } from '@bunyan/metamodel';
 import { Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast } from '@/components/ui';
 import { Person } from '@/components/common';
 import { api, useFetch } from '@/lib/api';
@@ -19,6 +20,30 @@ export default function DiagramsPage() {
     const [creating, setCreating] = useState(false);
     const [name, setName] = useState('');
     const [viewpoint, setViewpoint] = useState('');
+    // diagrams with the same or a similar name, found while the name is typed
+    const [nameMatches, setNameMatches] = useState([]);
+    useEffect(()=>{
+        const n = name.trim();
+        if (!creating || !n) {
+            setNameMatches([]);
+            return;
+        }
+        let live = true;
+        const timer = setTimeout(async ()=>{
+            try {
+                const r = await api("/diagrams/check-name?name=".concat(encodeURIComponent(n)));
+                if (live) setNameMatches(r.matches);
+            } catch  {}
+        }, 300);
+        return ()=>{
+            live = false;
+            clearTimeout(timer);
+        };
+    }, [
+        name,
+        creating
+    ]);
+    const sameName = nameMatches.find((m)=>m.match === 'exact');
     async function create(e) {
         e.preventDefault();
         try {
@@ -37,6 +62,7 @@ export default function DiagramsPage() {
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsx(PageHead, {
+                help: "g8",
                 eyebrow: t('nav.sec.architecture'),
                 title: t('diag.title'),
                 lede: t('diag.lede'),
@@ -167,7 +193,7 @@ export default function DiagramsPage() {
                     form: "diagram-form",
                     className: "bunyan-btn",
                     "data-variant": "primary",
-                    disabled: !name.trim(),
+                    disabled: !name.trim() || !!sameName,
                     children: t('common.create')
                 }),
                 children: /*#__PURE__*/ _jsxs("form", {
@@ -186,6 +212,28 @@ export default function DiagramsPage() {
                                     maxLength: 200
                                 })
                         }),
+                        nameMatches.length ? /*#__PURE__*/ _jsxs("div", {
+                            className: "banner",
+                            "data-tone": sameName ? 'danger' : 'warning',
+                            role: "status",
+                            children: [
+                                /*#__PURE__*/ _jsx("p", {
+                                    children: /*#__PURE__*/ _jsx("strong", {
+                                        children: sameName ? t('diag.dup.exact') : t('diag.dup.similar')
+                                    })
+                                }),
+                                /*#__PURE__*/ _jsx("ul", {
+                                    className: "plain-list",
+                                    children: nameMatches.map((m)=>/*#__PURE__*/ _jsx("li", {
+                                            children: /*#__PURE__*/ _jsx(Link, {
+                                                href: "/diagrams/".concat(m.id),
+                                                target: "_blank",
+                                                children: m.name
+                                            })
+                                        }, m.id))
+                                })
+                            ]
+                        }) : null,
                         /*#__PURE__*/ _jsx(Field, {
                             label: t('mm.viewpoint'),
                             hint: t('diag.viewpointHint'),
@@ -201,7 +249,8 @@ export default function DiagramsPage() {
                                             value: "",
                                             children: "—"
                                         }),
-                                        ((_viewpoints_data = viewpoints.data) !== null && _viewpoints_data !== void 0 ? _viewpoints_data : []).map((v)=>/*#__PURE__*/ _jsx("option", {
+                                        // only the 12 most used viewpoints are offered, in the order of TOP_VIEWPOINT_KEYS
+                                        TOP_VIEWPOINT_KEYS.map((k)=>((_viewpoints_data = viewpoints.data) !== null && _viewpoints_data !== void 0 ? _viewpoints_data : []).find((v)=>v.key === k)).filter(Boolean).map((v)=>/*#__PURE__*/ _jsx("option", {
                                                 value: v.key,
                                                 children: loc(v.nameEn, v.nameAr)
                                             }, v.key))
