@@ -17,6 +17,28 @@ export type WriteResult =
   | { routed: false; id: string; kind: 'object' | 'relationship' }
   | { routed: true; changeSetId: string; number?: number; status?: string; seq?: number };
 
+/** Weight of each quality dimension in the score of an element. Attributes carry the most, since a record that is filled in is what makes the repository useful. */
+const QUALITY_WEIGHTS: Record<string, number> = { attributes: 40, connection: 20, owner: 15, description: 15, freshness: 10 };
+
+export type QualityBand = 'critical' | 'poor' | 'fair' | 'good' | 'excellent';
+/** The class of an element or of the whole repository by its score. */
+function qualityBand(score: number): QualityBand {
+  return score < 50 ? 'critical' : score < 70 ? 'poor' : score < 85 ? 'fair' : score < 95 ? 'good' : 'excellent';
+}
+
+export interface QualityElement {
+  id: string;
+  typeKey: string;
+  name: string;
+  nameAr: string | null;
+  score: number;
+  band: QualityBand;
+  attrFilled: number;
+  attrPossible: number;
+  missing: string[];
+  flags: string[];
+}
+
 @Injectable()
 export class RepositoryService {
   constructor(
@@ -283,7 +305,6 @@ export class RepositoryService {
         const n = await count(where);
         result[k] = { count: n, rate: total ? Math.round((1000 * n) / total) / 10 : 0, sample: n ? await list(where) : [] };
       }
-      const problems = (result.isolated.rate + result.noOwner.rate + result.noDescription.rate + result.stale.rate) / 4;
       // rules of the office methodology that the repository can check by itself: they do not change the score above
       const rules = {
         'B-1': "o.type_key = 'capability' and not exists (select 1 from relationships r where r.target_id = o.id and r.relation = 'realization')",
@@ -298,27 +319,107 @@ export class RepositoryService {
       // methodology rule M-10: a diagram shows at most 40 elements, larger ones are split
       const MAX_DIAGRAM_ELEMENTS = 40;
       const big = (await q.query("select id, name, jsonb_array_length(content->'nodes')::int as nodes from diagrams where jsonb_array_length(coalesce(content->'nodes', '[]'::jsonb)) > $1 order by nodes desc limit 20", [MAX_DIAGRAM_ELEMENTS])).rows;
-      // completeness of the attributes of each type: how much of what a type asks for is filled in
+      // ---- the score: every active element gets its own score, and the repository score is their mean ----
       const catalog = await this.mm.loadCatalog(q);
-      const objs = (await q.query("select type_key as \"typeKey\", attributes from objects where status = 'active'")).rows as { typeKey: string; attributes: Record<string, unknown> }[];
-      const perType = new Map<string, { objects: number; filled: number; possible: number; missing: Map<string, number> }>();
-      for (const ob of objs) {
-        const def = catalog.types.get(ob.typeKey);
-        if (!def) continue;
-        const e = perType.get(ob.typeKey) ?? perType.set(ob.typeKey, { objects: 0, filled: 0, possible: 0, missing: new Map() }).get(ob.typeKey)!;
-        e.objects += 1;
-        for (const at of def.attributes as { key: string }[]) {
-          e.possible += 1;
-          const v = ob.attributes?.[at.key];
-          if (v !== undefined && v !== null && v !== '') e.filled += 1;
-          else e.missing.set(at.key, (e.missing.get(at.key) ?? 0) + 1);
+      const rows = (
+        await q.query(
+          `select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.attributes,
+                  coalesce(trim(o.description),'') <> '' as "hasDescription",
+                  o.owner_unit_id is not null as "ownerLinked",
+                  coalesce(o.attributes->>'owner','') as "ownerText",
+                  exists (select 1 from relationships r where r.source_id = o.id or r.target_id = o.id) as "connected",
+                  o.updated_at < now() - interval '365 days' as "stale",
+                  (o.name ~ '^\\s|\\s$|\\s{2,}' or o.name !~ '^[A-Za-z\\u0600-\\u06FF]') as "badName"
+           from objects o where o.status = 'active'`,
+        )
+      ).rows as any[];
+      const EXTERNAL = ['جهة خارجية', 'External party'];
+      const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+      const round1 = (n: number) => Math.round(n * 10) / 10;
+      const dimSums: Record<string, { sum: number; n: number; failing: number }> = {};
+      for (const d of Object.keys(QUALITY_WEIGHTS)) dimSums[d] = { sum: 0, n: 0, failing: 0 };
+      const perType = new Map<string, { objects: number; filled: number; possible: number; scores: number[]; missing: Map<string, number> }>();
+      const elements: QualityElement[] = [];
+      for (const r of rows) {
+        const def = catalog.types.get(r.typeKey);
+        const attrs = ((def?.attributes ?? []) as { key: string }[]).filter((a) => a.key !== 'owner'); // the owner has its own dimension
+        const missing: string[] = [];
+        for (const a of attrs) {
+          const v = r.attributes?.[a.key];
+          if (v === undefined || v === null || v === '') missing.push(a.key);
         }
+        const dims: Record<string, number | null> = {
+          attributes: attrs.length ? (100 * (attrs.length - missing.length)) / attrs.length : null,
+          connection: r.connected ? 100 : 0,
+          owner: r.typeKey === 'organization_unit' ? null : r.ownerLinked ? 100 : r.ownerText && EXTERNAL.includes(r.ownerText) ? 100 : r.ownerText ? 50 : 0,
+          description: r.hasDescription ? 100 : 0,
+          freshness: r.stale ? 0 : 100,
+        };
+        let wSum = 0;
+        let sSum = 0;
+        for (const [d, v] of Object.entries(dims)) {
+          if (v === null) continue;
+          wSum += QUALITY_WEIGHTS[d];
+          sSum += QUALITY_WEIGHTS[d] * v;
+          dimSums[d].sum += v;
+          dimSums[d].n += 1;
+          if (v < 100) dimSums[d].failing += 1;
+        }
+        const score = round1(wSum ? sSum / wSum : 0);
+        const e = perType.get(r.typeKey) ?? perType.set(r.typeKey, { objects: 0, filled: 0, possible: 0, scores: [], missing: new Map() }).get(r.typeKey)!;
+        e.objects += 1;
+        e.filled += attrs.length - missing.length;
+        e.possible += attrs.length;
+        e.scores.push(score);
+        for (const k of missing) e.missing.set(k, (e.missing.get(k) ?? 0) + 1);
+        elements.push({
+          id: r.id,
+          typeKey: r.typeKey,
+          name: r.name,
+          nameAr: r.nameAr,
+          score,
+          band: qualityBand(score),
+          attrFilled: attrs.length - missing.length,
+          attrPossible: attrs.length,
+          missing,
+          flags: [
+            ...(!r.connected ? ['isolated'] : []),
+            ...(dims.owner === 0 ? ['noOwner'] : dims.owner === 50 ? ['ownerNotLinked'] : []),
+            ...(!r.hasDescription ? ['noDescription'] : []),
+            ...(r.stale ? ['stale'] : []),
+            ...(r.badName ? ['namingRule'] : []),
+          ],
+        });
       }
-      const completeness = [...perType.entries()]
-        .map(([typeKey, e]) => ({ typeKey, objects: e.objects, filled: e.filled, possible: e.possible, percent: e.possible ? Math.round((1000 * e.filled) / e.possible) / 10 : 100, missing: [...e.missing.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([key, n]) => ({ key, n })) }))
-        .sort((a, b) => a.percent - b.percent);
-      const filledAll = completeness.reduce((s, c) => s + c.filled, 0);
-      const possibleAll = completeness.reduce((s, c) => s + c.possible, 0);
+      elements.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
+      const overall = round1(mean(elements.map((e) => e.score)));
+      const dimensions = Object.entries(QUALITY_WEIGHTS).map(([key, weight]) => ({
+        key,
+        weight,
+        percent: dimSums[key].n ? round1(dimSums[key].sum / dimSums[key].n) : 100,
+        applicable: dimSums[key].n,
+        failing: dimSums[key].failing,
+      }));
+      const bands: Record<string, number> = { critical: 0, poor: 0, fair: 0, good: 0, excellent: 0 };
+      for (const e of elements) bands[e.band] += 1;
+      const types = [...perType.entries()]
+        .map(([typeKey, e]) => ({
+          typeKey,
+          objects: e.objects,
+          filled: e.filled,
+          possible: e.possible,
+          percent: e.possible ? round1((100 * e.filled) / e.possible) : 100,
+          score: round1(mean(e.scores)),
+          band: qualityBand(mean(e.scores)),
+          missing: [...e.missing.entries()].sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n })),
+        }))
+        .sort((a, b) => a.score - b.score);
+      const attributes = types
+        .flatMap((t) => t.missing.map((m) => ({ typeKey: t.typeKey, key: m.key, missing: m.n, objects: t.objects, percent: round1((100 * m.n) / t.objects) })))
+        .sort((a, b) => b.percent - a.percent || b.missing - a.missing);
+      const filledAll = types.reduce((s, c) => s + c.filled, 0);
+      const possibleAll = types.reduce((s, c) => s + c.possible, 0);
+      const completeness = types.map((t) => ({ typeKey: t.typeKey, objects: t.objects, filled: t.filled, possible: t.possible, percent: t.percent, missing: t.missing.slice(0, 4) }));
       // elements of the same type that carry the same name once spaces, case and diacritics are ignored
       const names = (await q.query("select id, type_key as \"typeKey\", name, name_ar as \"nameAr\" from objects where status = 'active'")).rows as any[];
       const groups = new Map<string, any[]>();
@@ -329,10 +430,16 @@ export class RepositoryService {
       const duplicates = [...groups.values()].filter((g) => g.length > 1);
       return {
         total,
-        score: total ? Math.max(0, Math.round(100 - problems)) : 0,
+        score: total ? overall : 0,
+        grade: qualityBand(overall),
+        dimensions,
+        bands,
+        elements: elements.slice(0, 5000),
+        types,
+        attributes,
         checks: result,
         methodology,
-        completeness: { percent: possibleAll ? Math.round((1000 * filledAll) / possibleAll) / 10 : 100, types: completeness },
+        completeness: { percent: possibleAll ? round1((100 * filledAll) / possibleAll) : 100, types: completeness },
         duplicates: { count: duplicates.length, sample: duplicates.slice(0, 20) },
         diagramSize: { limit: MAX_DIAGRAM_ELEMENTS, count: big.length, sample: big },
       };

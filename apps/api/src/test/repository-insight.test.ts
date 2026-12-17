@@ -66,6 +66,21 @@ describe('repository quality', () => {
     expect(q.checks.noOwner.count).toBeLessThanOrEqual(stats.withoutOwner);
   });
 
+  it('computes the score over every element, so unfilled attributes lower it', async () => {
+    const q = (await admin.get('/repository/quality')).body;
+    expect(q.elements.length).toBe(q.total);
+    const mean = q.elements.reduce((s: number, e: any) => s + e.score, 0) / q.elements.length;
+    expect(Math.abs(q.score - mean)).toBeLessThan(0.06); // the repository score is the mean of the element scores
+    expect(Object.values(q.bands).reduce((s: number, n: any) => s + n, 0)).toBe(q.total);
+    expect(q.elements.map((e: any) => e.score)).toEqual([...q.elements.map((e: any) => e.score)].sort((a: number, b: number) => a - b)); // worst first
+    const attrs = q.dimensions.find((d: any) => d.key === 'attributes');
+    expect(attrs.percent).toBeLessThan(100); // the example leaves attributes empty: the score must say so
+    expect(q.score).toBeLessThan(100);
+    const typeWithGaps = q.types.find((t: any) => t.percent < 100);
+    expect(typeWithGaps.missing.length).toBeGreaterThan(0);
+    expect(q.attributes[0].percent).toBeGreaterThanOrEqual(q.attributes[q.attributes.length - 1].percent);
+  });
+
   it('a new element without an owner, description or links shows up in the list', async () => {
     const created = (await admin.post('/repository/objects', { typeKey: 'goal', name: 'Unowned goal' })).body;
     const q = (await admin.get('/repository/quality')).body;
