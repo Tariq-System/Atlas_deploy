@@ -116,7 +116,7 @@ describe('governed edits are routed to the approval path', () => {
 
 describe('change sets as one unit', () => {
   it('builds a draft with several items and references, submits and applies atomically', async () => {
-    const cs = await noura.post('/governance/change-sets', { title: 'Add records system', description: 'Plan' });
+    const cs = await noura.post('/governance/change-sets', { title: 'Add records system', description: 'Plan for the records system.' });
     const id = cs.body.id;
     const portal = await find(noura, 'Document registry');
     const i1 = await noura.post(`/governance/change-sets/${id}/items`, { op: 'create_object', payload: { typeKey: 'application_component', name: 'Case management', nameAr: 'إدارة القضايا', attributes: { owner: 'Legal', lifecycle: 'planned' } } });
@@ -145,7 +145,7 @@ describe('change sets as one unit', () => {
   });
 
   it('cannot submit an empty change set', async () => {
-    const cs = await noura.post('/governance/change-sets', { title: 'Empty' });
+    const cs = await noura.post('/governance/change-sets', { title: 'Empty', description: 'Made by a test to check the flow.' });
     const res = await noura.post(`/governance/change-sets/${cs.body.id}/transition`, { transition: 'submit' });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('empty_change_set');
@@ -153,14 +153,14 @@ describe('change sets as one unit', () => {
 
   it('applying fails as a whole when an item no longer fits (version conflict) and nothing changes', async () => {
     const o = await find(admin, 'Fraud engine');
-    const cs = await noura.post('/governance/change-sets', { title: 'Conflict' });
+    const cs = await noura.post('/governance/change-sets', { title: 'Conflict', description: 'Made by a test to check the flow.' });
     const id = cs.body.id;
     await noura.post(`/governance/change-sets/${id}/items`, { op: 'create_object', payload: { typeKey: 'goal', name: 'Should not appear' } });
     await noura.post(`/governance/change-sets/${id}/items`, { op: 'update_object', targetId: o.id, payload: { attributes: { owner: 'Conflict owner' } } });
     await noura.post(`/governance/change-sets/${id}/transition`, { transition: 'submit' });
     await sara.post(`/governance/change-sets/${id}/transition`, { transition: 'approve' });
     // somebody else changes the same object first (the fraud engine is governed, so use the direct change path via a second change set)
-    const cs2 = await noura.post('/governance/change-sets', { title: 'Earlier change' });
+    const cs2 = await noura.post('/governance/change-sets', { title: 'Earlier change', description: 'Made by a test to check the flow.' });
     await noura.post(`/governance/change-sets/${cs2.body.id}/items`, { op: 'update_object', targetId: o.id, payload: { attributes: { owner: 'First owner' } } });
     await noura.post(`/governance/change-sets/${cs2.body.id}/transition`, { transition: 'submit' });
     await sara.post(`/governance/change-sets/${cs2.body.id}/transition`, { transition: 'approve' });
@@ -284,7 +284,7 @@ describe('workflow engine', () => {
   });
 
   it('an edit can be added to a chosen draft change set instead of being routed alone', async () => {
-    const cs = await huda.post('/governance/change-sets', { title: 'My batch' });
+    const cs = await huda.post('/governance/change-sets', { title: 'My batch', description: 'Made by a test to check the flow.' });
     const o = await find(admin, 'Fraud engine');
     const r = await huda.put(`/repository/objects/${o.id}`, { attributes: { criticality: 'low' }, changeSetId: cs.body.id });
     expect(r.status).toBe(202);

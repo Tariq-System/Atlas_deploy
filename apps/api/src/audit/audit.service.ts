@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { badRequest, conflict, notFound } from '../errors';
 import { Actor } from '../common/auth-context';
 import { DbService, Q, json } from '../db/db.service';
 import { CryptoService } from '../security/crypto.service';
@@ -148,18 +149,27 @@ export class AuditService {
             or seq <> coalesce(prior_seq, 0) + 1
          order by seq limit 1`,
       );
-      const cps = await q.query<any>('select id, seq::int as seq, hash, signed_at, signature, key_id from audit_checkpoints order by seq');
+      const cps = await q.query<any>(
+        `select c.id, c.seq::int as seq, c.hash, c.signed_at, c.signature, c.key_id, r.reason as retired_reason
+         from audit_checkpoints c left join audit_checkpoint_retirements r on r.checkpoint_id = c.id order by c.seq`,
+      );
       const checkpoints: any[] = [];
       for (const c of cps.rows) {
         const row = await q.query<{ hash: string }>('select hash from audit_log where seq = $1', [c.seq]);
         const message = this.checkpointMessage(orgId, c.seq, c.hash);
         const signatureOk = this.crypto.verify(message, c.signature);
         const matchesChain = row.rows[0]?.hash === c.hash;
-        checkpoints.push({ id: c.id, seq: c.seq, signedAt: c.signed_at, keyId: c.key_id, signatureOk, matchesChain });
+        // a checkpoint that matches the chain but whose signature no longer verifies can be retired by an auditor;
+        // one that disagrees with the chain is evidence of tampering and never can
+        const status = c.retired_reason ? 'retired' : !matchesChain ? 'chain_mismatch' : !signatureOk ? 'bad_signature' : 'ok';
+        checkpoints.push({ id: c.id, seq: c.seq, signedAt: c.signed_at, keyId: c.key_id, signatureOk, matchesChain, status, retiredReason: c.retired_reason ?? null });
       }
       const chainOk = bad.rows.length === 0;
-      const checkpointsOk = checkpoints.every((c) => c.signatureOk && c.matchesChain);
-      const last = checkpoints.length ? checkpoints[checkpoints.length - 1] : null;
+      const failing = checkpoints.filter((c) => c.status === 'chain_mismatch' || c.status === 'bad_signature');
+      const checkpointsOk = failing.length === 0;
+      const live = checkpoints.filter((c) => c.status !== 'retired');
+      const last = live.length ? live[live.length - 1] : null;
+      const firstBadCheckpoint = failing[0] ?? null;
       return {
         ok: chainOk && checkpointsOk,
         chainOk,
@@ -167,12 +177,33 @@ export class AuditService {
         entries: head.rows[0]?.n ?? 0,
         headSeq: head.rows[0]?.seq ?? 0,
         headHash: head.rows[0]?.hash ?? null,
-        firstBadSeq: bad.rows[0]?.seq ?? null,
-        reason: bad.rows[0]?.reason ?? (checkpointsOk ? null : 'checkpoint_mismatch'),
+        firstBadSeq: bad.rows[0]?.seq ?? firstBadCheckpoint?.seq ?? null,
+        firstBadCheckpointId: bad.rows[0] ? null : firstBadCheckpoint?.id ?? null,
+        reason: bad.rows[0]?.reason ?? (checkpointsOk ? null : firstBadCheckpoint?.status === 'chain_mismatch' ? 'checkpoint_mismatch' : 'checkpoint_signature'),
         checkpoints,
         lastCheckpoint: last,
         verifiedAt: new Date().toISOString(),
       };
+    });
+  }
+
+  /**
+   * Retire a checkpoint whose signature does not verify although it matches the chain. The chain itself must be intact
+   * and a later checkpoint must verify, so the log stays anchored. The retirement and its reason are written to the log.
+   */
+  async retireCheckpoint(actor: Actor & { userId: string }, id: string, reason: string) {
+    const why = (reason ?? '').trim();
+    if (why.length < 10) throw badRequest('reason_required');
+    const v = await this.verify(actor.orgId);
+    if (!v.chainOk) throw conflict('chain_not_intact');
+    const target = v.checkpoints.find((c: any) => c.id === id);
+    if (!target) throw notFound();
+    if (target.status !== 'bad_signature') throw conflict('checkpoint_not_retirable');
+    if (!v.checkpoints.some((c: any) => c.status === 'ok' && c.seq > target.seq)) throw conflict('no_later_checkpoint');
+    return this.db.tx({ orgId: actor.orgId }, async (q) => {
+      await q.query('insert into audit_checkpoint_retirements(checkpoint_id, org_id, reason, retired_by) values ($1,$2,$3,$4)', [id, actor.orgId, why, actor.userId]);
+      await this.log(q, actor, { action: 'audit.checkpoint_retired', entityType: 'audit_checkpoint', entityId: id, details: { seq: target.seq, reason: why } });
+      return { ok: true, seq: target.seq };
     });
   }
 

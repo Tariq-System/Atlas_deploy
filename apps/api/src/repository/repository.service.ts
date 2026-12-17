@@ -5,13 +5,13 @@ import { clampInt, isUuid } from '../common/util';
 import { DbService, Q } from '../db/db.service';
 import { badRequest, conflict, notFound } from '../errors';
 import { AiService } from '../departments/ai.service';
-import { compareNames, sharedWords } from '../common/names';
+import { compareNames, normName, sharedWords } from '../common/names';
 import { GovernanceService } from '../governance/governance.service';
 import { MetamodelService } from '../metamodel/metamodel.service';
 import { Operation, RepositoryOps } from './repository-ops';
 
 const OBJ_COLS = `o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.description, o.status, o.attributes, o.version,
-  o.created_at as "createdAt", o.updated_at as "updatedAt", o.created_by as "createdBy", o.updated_by as "updatedBy"`;
+  o.created_at as "createdAt", o.updated_at as "updatedAt", o.created_by as "createdBy", o.updated_by as "updatedBy", o.owner_unit_id as "ownerUnitId"`;
 
 export type WriteResult =
   | { routed: false; id: string; kind: 'object' | 'relationship' }
@@ -37,10 +37,13 @@ export class RepositoryService {
     const description = String(input?.description ?? '').trim().slice(0, 2000);
     const exclude = input?.excludeId && isUuid(input.excludeId) ? input.excludeId : null;
     const rows: any[] = await this.db.tx(ctx, async (q) => (await q.query(`select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.description, o.status from objects o ${exclude ? 'where o.id <> $1' : ''} limit 5000`, exclude ? [exclude] : [])).rows);
-    const matches: { id: string; typeKey: string; name: string; nameAr: string | null; match: 'exact' | 'similar'; sameType: boolean }[] = [];
+    const matches: { id: string; typeKey: string; name: string; nameAr: string | null; match: 'exact' | 'similar'; sameType: boolean; by?: 'description' }[] = [];
+    const descKey = normName(description);
     for (const o of rows) {
       const m = [compareNames(name, o.name), compareNames(nameAr, o.nameAr), compareNames(name, o.nameAr), compareNames(nameAr, o.name)].reduce<'exact' | 'similar' | null>((best, x) => (best === 'exact' || x === 'exact' ? 'exact' : x ?? best), null);
       if (m) matches.push({ id: o.id, typeKey: o.typeKey, name: o.name, nameAr: o.nameAr, match: m, sameType: o.typeKey === input?.typeKey });
+      // the same description word for word (long enough to mean something) is a repeat even under another name
+      else if (descKey.length >= 20 && normName(o.description ?? '') === descKey) matches.push({ id: o.id, typeKey: o.typeKey, name: o.name, nameAr: o.nameAr, match: 'exact', sameType: o.typeKey === input?.typeKey, by: 'description' });
     }
     matches.sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || Number(b.sameType) - Number(a.sameType) || a.name.localeCompare(b.name));
     let review: { verdict: string; reason: string; related: { id: string; name: string; nameAr: string | null; typeKey: string } | null } | null = null;
@@ -67,14 +70,14 @@ export class RepositoryService {
   /** Creating an element with the name of an existing element of the same type is refused. */
   async assertNoExactDuplicate(ctx: AuthCtx, payload: any) {
     const typeKey = payload?.typeKey;
-    const { matches } = await this.check(ctx, { typeKey, name: payload?.name, nameAr: payload?.nameAr });
-    const hit = matches.find((m) => m.match === 'exact' && m.typeKey === typeKey);
-    if (hit) throw conflict('duplicate_object', { id: hit.id, name: hit.name });
+    const { matches } = await this.check(ctx, { typeKey, name: payload?.name, nameAr: payload?.nameAr, description: payload?.description });
+    const hit = matches.find((m) => m.match === 'exact' && (m.typeKey === typeKey || m.by === 'description'));
+    if (hit) throw conflict(hit.by === 'description' ? 'duplicate_description' : 'duplicate_object', { id: hit.id, name: hit.name });
   }
 
   // ---------------------------------------------------------------- reads
 
-  async list(ctx: AuthCtx, f: { type?: string; q?: string; status?: string; limit?: number; offset?: number; ids?: string[] }) {
+  async list(ctx: AuthCtx, f: { type?: string; q?: string; status?: string; owner?: string; layer?: string; limit?: number; offset?: number; ids?: string[] }) {
     const limit = clampInt(f.limit, 50, 1, 500);
     const offset = clampInt(f.offset, 0, 0, 1_000_000);
     return this.db.tx(ctx, async (q) => {
@@ -87,6 +90,18 @@ export class RepositoryService {
       if (f.status) {
         params.push(f.status);
         where.push(`o.status = $${params.length}`);
+      }
+      if (f.owner) {
+        // a dash filters the elements that have no owner at all
+        if (f.owner === '-') where.push("coalesce(o.attributes->>'owner','') = ''");
+        else {
+          params.push(f.owner);
+          where.push(`o.attributes->>'owner' = $${params.length}`);
+        }
+      }
+      if (f.layer) {
+        params.push(f.layer);
+        where.push(`o.type_key in (select key from object_types where layer = $${params.length})`);
       }
       if (f.q) {
         params.push(`%${f.q.replace(/[%_]/g, '\\$&')}%`);
@@ -101,6 +116,13 @@ export class RepositoryService {
       const rows = (await q.query(`select ${OBJ_COLS} from objects o ${w} order by o.type_key, o.name limit ${limit} offset ${offset}`, params)).rows;
       return { total, rows };
     });
+  }
+
+  /** The owners written on elements, with the number of elements each one owns, for the owner filter. */
+  async owners(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) =>
+      (await q.query("select attributes->>'owner' as owner, count(*)::int as n from objects where coalesce(attributes->>'owner','') <> '' group by 1 order by 1")).rows,
+    );
   }
 
   async get(ctx: AuthCtx, id: string) {
@@ -197,7 +219,46 @@ export class RepositoryService {
       for (const n of nodes) byType[n.typeKey] = (byType[n.typeKey] ?? 0) + 1;
       const byDistance: Record<string, number> = {};
       for (const n of nodes) byDistance[String(n.distance)] = (byDistance[String(n.distance)] ?? 0) + 1;
-      return { root, depth, total: nodes.length, truncated: seen.size > 600, byType, byDistance, nodes };
+      const links = edges.filter((e) => seen.has(e.s) && seen.has(e.t)).map((e) => ({ id: e.id, relation: e.relation, source: e.s, target: e.t }));
+      return { root, depth, total: nodes.length, truncated: seen.size > 600, byType, byDistance, nodes, links };
+    });
+  }
+
+  /**
+   * The notice for an element (what deleting or retiring it would cost): what is attached to it, grouped by kind, a level and
+   * the sentences that explain it. Nothing is changed; the figures come from the tables that hold them.
+   */
+  async deletionRisk(ctx: AuthCtx, id: string) {
+    if (!isUuid(id)) throw notFound('object_not_found');
+    return this.db.tx(ctx, async (q) => {
+      const o = (await q.query('select id, type_key as "typeKey", name, name_ar as "nameAr", status, attributes from objects where id = $1', [id])).rows[0];
+      if (!o) throw notFound('object_not_found');
+      const n = async (sql: string) => Number((await q.query(sql, [id])).rows[0].n ?? 0);
+      const outgoing = await n('select count(*)::int as n from relationships where source_id = $1');
+      const incoming = await n('select count(*)::int as n from relationships where target_id = $1');
+      const serves = await n("select count(distinct target_id)::int as n from relationships where source_id = $1 and relation in ('serving','realization','flow','triggering')");
+      const dependsOn = await n("select count(distinct source_id)::int as n from relationships where target_id = $1 and relation in ('serving','realization','flow','triggering')");
+      const diagrams = await n("select count(*)::int as n from diagrams d where d.content->'nodes' @> jsonb_build_array(jsonb_build_object('objectId', $1::text))");
+      const decisions = await n('select count(*)::int as n from decision_elements where object_id = $1');
+      const licenses = await n('select count(*)::int as n from licenses where asset_object_id = $1');
+      const departments = await n('select count(*)::int as n from departments where org_object_id = $1');
+      const children = await n("select count(*)::int as n from relationships where target_id = $1 and relation in ('composition','aggregation')");
+      const pending = await n("select count(*)::int as n from change_set_items i join change_sets c on c.id = i.change_set_id where c.status in ('draft','in_review','approved') and (i.target_id = $1 or i.payload::text like '%' || $1::text || '%')");
+      const facts = { outgoing, incoming, serves, dependsOn, diagrams, decisions, licenses, departments, parts: children, pendingChanges: pending };
+      // each finding is a code the interface turns into a sentence, with its weight
+      const findings: { code: string; n: number; weight: number }[] = [];
+      const add = (code: string, count: number, weight: number) => count > 0 && findings.push({ code, n: count, weight: Math.min(30, weight * count) });
+      add('dependents', serves, 6);
+      add('relationships', outgoing + incoming, 1.5);
+      add('diagrams', diagrams, 4);
+      add('decisions', decisions, 10);
+      add('licenses', licenses, 8);
+      add('departments', departments, 25);
+      add('parts', children, 3);
+      add('pending', pending, 12);
+      const score = Math.min(100, Math.round(findings.reduce((a, f) => a + f.weight, 0)));
+      const level = score >= 60 ? 'high' : score >= 25 ? 'medium' : score > 0 ? 'low' : 'none';
+      return { object: o, level, score, facts, findings };
     });
   }
 
@@ -212,6 +273,9 @@ export class RepositoryService {
         isolated: "not exists (select 1 from relationships r where r.source_id = o.id or r.target_id = o.id)",
         noOwner: "coalesce(o.attributes->>'owner','') = ''",
         noDescription: "coalesce(trim(o.description),'') = ''",
+        // an owner written as text that points at no organization unit (an owner outside the corporation is allowed)
+        ownerNotLinked: "coalesce(o.attributes->>'owner','') <> '' and o.owner_unit_id is null and o.type_key <> 'organization_unit' and o.attributes->>'owner' not in ('جهة خارجية','External party')",
+        namingRule: "(o.name ~ '^\\s|\\s$|\\s{2,}' or o.name !~ '^[A-Za-z\\u0600-\\u06FF]')",
         stale: "o.updated_at < now() - interval '365 days'",
       } as const;
       const result: Record<string, { count: number; rate: number; sample: any[] }> = {};
@@ -219,7 +283,7 @@ export class RepositoryService {
         const n = await count(where);
         result[k] = { count: n, rate: total ? Math.round((1000 * n) / total) / 10 : 0, sample: n ? await list(where) : [] };
       }
-      const problems = Object.values(result).reduce((a, r) => a + r.rate, 0) / 4;
+      const problems = (result.isolated.rate + result.noOwner.rate + result.noDescription.rate + result.stale.rate) / 4;
       // rules of the office methodology that the repository can check by itself: they do not change the score above
       const rules = {
         'B-1': "o.type_key = 'capability' and not exists (select 1 from relationships r where r.target_id = o.id and r.relation = 'realization')",
@@ -234,7 +298,44 @@ export class RepositoryService {
       // methodology rule M-10: a diagram shows at most 40 elements, larger ones are split
       const MAX_DIAGRAM_ELEMENTS = 40;
       const big = (await q.query("select id, name, jsonb_array_length(content->'nodes')::int as nodes from diagrams where jsonb_array_length(coalesce(content->'nodes', '[]'::jsonb)) > $1 order by nodes desc limit 20", [MAX_DIAGRAM_ELEMENTS])).rows;
-      return { total, score: total ? Math.max(0, Math.round(100 - problems)) : 0, checks: result, methodology, diagramSize: { limit: MAX_DIAGRAM_ELEMENTS, count: big.length, sample: big } };
+      // completeness of the attributes of each type: how much of what a type asks for is filled in
+      const catalog = await this.mm.loadCatalog(q);
+      const objs = (await q.query("select type_key as \"typeKey\", attributes from objects where status = 'active'")).rows as { typeKey: string; attributes: Record<string, unknown> }[];
+      const perType = new Map<string, { objects: number; filled: number; possible: number; missing: Map<string, number> }>();
+      for (const ob of objs) {
+        const def = catalog.types.get(ob.typeKey);
+        if (!def) continue;
+        const e = perType.get(ob.typeKey) ?? perType.set(ob.typeKey, { objects: 0, filled: 0, possible: 0, missing: new Map() }).get(ob.typeKey)!;
+        e.objects += 1;
+        for (const at of def.attributes as { key: string }[]) {
+          e.possible += 1;
+          const v = ob.attributes?.[at.key];
+          if (v !== undefined && v !== null && v !== '') e.filled += 1;
+          else e.missing.set(at.key, (e.missing.get(at.key) ?? 0) + 1);
+        }
+      }
+      const completeness = [...perType.entries()]
+        .map(([typeKey, e]) => ({ typeKey, objects: e.objects, filled: e.filled, possible: e.possible, percent: e.possible ? Math.round((1000 * e.filled) / e.possible) / 10 : 100, missing: [...e.missing.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([key, n]) => ({ key, n })) }))
+        .sort((a, b) => a.percent - b.percent);
+      const filledAll = completeness.reduce((s, c) => s + c.filled, 0);
+      const possibleAll = completeness.reduce((s, c) => s + c.possible, 0);
+      // elements of the same type that carry the same name once spaces, case and diacritics are ignored
+      const names = (await q.query("select id, type_key as \"typeKey\", name, name_ar as \"nameAr\" from objects where status = 'active'")).rows as any[];
+      const groups = new Map<string, any[]>();
+      for (const n of names) {
+        const k = `${n.typeKey}|${normName(n.name)}`;
+        (groups.get(k) ?? groups.set(k, []).get(k)!).push(n);
+      }
+      const duplicates = [...groups.values()].filter((g) => g.length > 1);
+      return {
+        total,
+        score: total ? Math.max(0, Math.round(100 - problems)) : 0,
+        checks: result,
+        methodology,
+        completeness: { percent: possibleAll ? Math.round((1000 * filledAll) / possibleAll) / 10 : 100, types: completeness },
+        duplicates: { count: duplicates.length, sample: duplicates.slice(0, 20) },
+        diagramSize: { limit: MAX_DIAGRAM_ELEMENTS, count: big.length, sample: big },
+      };
     });
   }
 

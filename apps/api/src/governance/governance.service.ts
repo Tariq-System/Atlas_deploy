@@ -10,6 +10,7 @@ import {
   availableTransitions,
 } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
+import { normName } from '../common/names';
 import { AuthService } from '../auth/auth.service';
 import { Actor, AuthCtx } from '../common/auth-context';
 import { clampInt, isUuid, str } from '../common/util';
@@ -262,9 +263,39 @@ export class GovernanceService {
   }
 
   async create(ctx: AuthCtx, input: { title?: string; description?: string; source?: string }) {
+    // a change set says what it is for, and the same one is not opened twice
+    if (str(input.description, 2000).length < 10) throw badRequest('purpose_required');
     return this.db.tx(ctx, async (q) => {
+      const key = normName(str(input.title, 200));
+      const open = (await q.query("select number, title from change_sets where status in ('draft','in_review','approved')")).rows.find((r: any) => normName(r.title) === key);
+      if (open) throw conflict('duplicate_change_set', { number: Number(open.number) });
       const id = await this.createDraft(q, this.auth.actor(ctx) as any, { title: input.title ?? '', description: input.description, source: input.source });
       return { id };
+    });
+  }
+
+  /**
+   * Change sets that wait for review longer than the limit are reminded: the author and the reviewers are told, and from the second
+   * reminder the administrators are told too. One reminder per limit period, so nobody is flooded.
+   */
+  async runEscalation(orgId: string, limitDays = 3): Promise<number> {
+    return this.db.tx({ orgId }, async (q) => {
+      const late = (
+        await q.query(
+          `select id, number, title, created_by, escalation_count, floor(extract(epoch from (now() - submitted_at)) / 86400)::int as days from change_sets
+           where status = 'in_review' and submitted_at < now() - ($1::int * interval '1 day') and (escalated_at is null or escalated_at < now() - ($1::int * interval '1 day'))`,
+          [limitDays],
+        )
+      ).rows;
+      for (const c of late) {
+        const roles = c.escalation_count >= 1 ? ['architect', 'administrator'] : ['architect'];
+        const people = (await q.query("select id from users where status = 'active' and role = any($1::text[])", [roles])).rows.map((r: any) => r.id);
+        const kind = c.escalation_count >= 1 ? 'change_set_escalated' : 'change_set_overdue';
+        await this.notifications.notify(q, orgId, [...new Set([c.created_by, ...people])], kind as any, { number: Number(c.number), title: c.title, days: c.days }, `/governance/change-sets/${c.id}`);
+        await q.query('update change_sets set escalated_at = now(), escalation_count = escalation_count + 1 where id = $1', [c.id]);
+        await this.audit.log(q, { orgId, userId: null, name: 'system' } as any, { action: 'change_set.escalated', entityType: 'change_set', entityId: c.id, details: { number: Number(c.number), days: c.days, reminder: c.escalation_count + 1 } });
+      }
+      return late.length;
     });
   }
 

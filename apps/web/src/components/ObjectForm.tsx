@@ -133,6 +133,7 @@ export function ObjectFormDialog(param) {
                         typeKey,
                         name: n,
                         nameAr: a,
+                        description: description.trim(),
                         excludeId: object?.id
                     }
                 });
@@ -192,7 +193,11 @@ export function ObjectFormDialog(param) {
         description,
         typeKey
     ]);
-    const exactSame = (nameCheck?.matches ?? []).find((m)=>m.match === 'exact' && m.sameType);
+    const exactSame = (nameCheck?.matches ?? []).find((m)=>m.match === 'exact' && (m.sameType || m.by === 'description'));
+    // a new element has an English name without spaces that starts with a letter and is not only symbols
+    const nameProblem = mode !== 'create' || !name.trim() ? '' : /\s/.test(name) ? 'spaces' : !/^[A-Za-z]/.test(name) ? 'start' : !/^[A-Za-z][A-Za-z0-9_.-]*$/.test(name) ? 'symbols' : '';
+    const [layerSel, setLayerSel] = useState(getType(typeKey)?.layer ?? '');
+    const layerList = Array.from(new Set(types.map((x)=>x.layer)));
     const needsAck = mode === 'create' && !!aiCheck && aiCheck.verdict !== 'ok';
     const governed = useMemo(()=>!!policy.data && (policy.data.governedTypes.includes('*') || policy.data.governedTypes.includes(typeKey)), [
         policy.data,
@@ -259,7 +264,7 @@ export function ObjectFormDialog(param) {
             form: "object-form",
             className: "bunyan-btn",
             "data-variant": "primary",
-            disabled: busy || !name.trim() || mode === 'create' && !!exactSame || needsAck && !ack,
+            disabled: busy || !name.trim() || !!nameProblem || mode === 'create' && !!exactSame || needsAck && !ack,
             children: mode === 'create' ? t('common.create') : t('common.save')
         }),
         children: /*#__PURE__*/ _jsxs("form", {
@@ -277,8 +282,25 @@ export function ObjectFormDialog(param) {
                     })
                 }) : null,
                 /*#__PURE__*/ _jsxs("div", {
-                    className: "form-grid",
+                    className: "form-grid two",
                     children: [
+                        mode === 'create' ? /*#__PURE__*/ _jsx(Field, {
+                            label: t('repo.layer'),
+                            children: (id)=>/*#__PURE__*/ _jsx("select", {
+                                    id: id,
+                                    className: "field",
+                                    value: layerSel,
+                                    onChange: (e)=>{
+                                        setLayerSel(e.target.value);
+                                        const first = types.find((x)=>x.layer === e.target.value);
+                                        if (first) setTypeKey(first.key);
+                                    },
+                                    children: layerList.map((l)=>/*#__PURE__*/ _jsx("option", {
+                                            value: l,
+                                            children: t("layer.".concat(l))
+                                        }, l))
+                                })
+                        }) : null,
                         mode === 'create' ? /*#__PURE__*/ _jsx(Field, {
                             label: t('repo.type'),
                             children: (id)=>/*#__PURE__*/ _jsx("select", {
@@ -286,14 +308,20 @@ export function ObjectFormDialog(param) {
                                     className: "field",
                                     value: typeKey,
                                     onChange: (e)=>setTypeKey(e.target.value),
-                                    children: types.map((x)=>/*#__PURE__*/ _jsx("option", {
+                                    children: types.filter((x)=>!layerSel || x.layer === layerSel).map((x)=>/*#__PURE__*/ _jsx("option", {
                                             value: x.key,
                                             children: loc(x.nameEn, x.nameAr)
                                         }, x.key))
                                 })
                         }) : null,
+                    ]
+                }),
+                /*#__PURE__*/ _jsxs("div", {
+                    className: "form-grid two",
+                    children: [
                         /*#__PURE__*/ _jsx(Field, {
-                            label: t('repo.name'),
+                            label: t('repo.nameEn'),
+                            hint: mode === 'create' ? nameProblem ? t("repo.nameRule.".concat(nameProblem)) : t('repo.nameRule.hint') : undefined,
                             children: (id)=>/*#__PURE__*/ _jsx("input", {
                                     id: id,
                                     className: "field",
@@ -442,7 +470,11 @@ export function ObjectFormDialog(param) {
                                                 (units.data?.rows ?? []).map((u)=>/*#__PURE__*/ _jsx("option", {
                                                         value: u.nameAr || u.name,
                                                         children: loc(u.name, u.nameAr)
-                                                    }, u.id))
+                                                    }, u.id)),
+                                                /*#__PURE__*/ _jsx("option", {
+                                                    value: t('repo.owner.external'),
+                                                    children: t('repo.owner.external')
+                                                }, "external")
                                             ]
                                         }) : /*#__PURE__*/ _jsx(AttributeInput, {
                                             id: id,

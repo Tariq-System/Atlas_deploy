@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Icon, PageHead } from '@/components/ui';
+import { useFetch } from '@/lib/api';
 import { useI18n } from '@/i18n';
 import { BENCHMARK, DOMAINS, ROADMAP, SERVICES, type Coverage, type DomainKey } from '@/lib/services';
 import { Collapsible } from '@/components/Collapsible';
@@ -12,6 +13,9 @@ export default function ServicesPage() {
   const { t, loc, locale } = useI18n();
   const [domain, setDomain] = useState<DomainKey | 'all'>('all');
   const [open, setOpen] = useState<string | null>(null);
+  // the counts of the metamodel come from the database, so this page and the metamodel page always agree
+  const ov = useFetch<any>('/metamodel/overview');
+  const fill = (text: string) => text.replace('{types}', String(ov.data?.objectTypes ?? '…')).replace('{rels}', String(ov.data?.relationshipTypes ?? '…')).replace('{views}', String(ov.data?.viewpoints ?? '…'));
   const bi = (v: { ar: string; en: string }) => (locale === 'ar' ? v.ar : v.en);
   const list = useMemo(() => SERVICES.filter((s) => domain === 'all' || s.domain === domain), [domain]);
   const count = (c: Coverage) => SERVICES.filter((s) => s.status === c).length;
@@ -64,7 +68,7 @@ export default function ServicesPage() {
                   </div>
                 </div>
               </header>
-              <p>{bi(s.summary)}</p>
+              <p>{fill(bi(s.summary))}</p>
               {s.gap ? (
                 <p className="svc-gap">
                   <Icon name="alert" /> {bi(s.gap)}

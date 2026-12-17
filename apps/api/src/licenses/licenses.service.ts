@@ -110,11 +110,14 @@ export class LicensesService {
         ...r,
         expiryStatus: status(r.daysToExpiry),
         paymentStatus: status(r.daysToPayment),
+        // total cost = seats or units x cost of one payment (a licence without a count is one unit)
+        totalCost: Math.round((r.seats ?? 1) * r.cost * 100) / 100,
         canManage: this.canManage(ctx, r.managerId, r.departmentId),
         managerId: undefined,
       }));
       const summary = {
         total: out.length,
+        totalCost: Math.round(out.reduce((a, r) => a + r.totalCost, 0) * 100) / 100,
         expired: out.filter((r) => r.expiryStatus === 'expired').length,
         within30: out.filter((r) => r.daysToExpiry !== null && r.daysToExpiry >= 0 && r.daysToExpiry <= 30).length,
         within90: out.filter((r) => r.daysToExpiry !== null && r.daysToExpiry >= 0 && r.daysToExpiry <= 90).length,

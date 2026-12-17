@@ -119,7 +119,7 @@ export function Button(param) {
     });
 }
 export function Metric(param) {
-    let { label, value, hint, tone, href } = param;
+    let { label, value, hint, tone, href, onClick } = param;
     const inner = /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsx("p", {
@@ -141,6 +141,11 @@ export function Metric(param) {
         "data-tone": tone,
         children: href ? /*#__PURE__*/ _jsx("a", {
             href: href,
+            children: inner
+        }) : onClick ? /*#__PURE__*/ _jsx("button", {
+            type: "button",
+            className: "bunyan-metric-btn",
+            onClick: onClick,
             children: inner
         }) : inner
     });

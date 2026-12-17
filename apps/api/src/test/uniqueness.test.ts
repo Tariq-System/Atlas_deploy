@@ -116,14 +116,16 @@ describe('the 12 viewpoints offered for a new diagram', () => {
 });
 
 describe('how an element is supplied', () => {
-  it('is a choice of five, on applications, system software and data, and reaches the types stored in the database', async () => {
+  it('is a choice of six, on applications, system software and data, and reaches the types stored in the database', async () => {
     const app = OBJECT_TYPES.find((t) => t.key === 'application_component')!;
     const src = app.attributes.find((a) => a.key === 'sourcing')!;
     expect(src.type).toBe('enum');
-    expect(src.options!.map((o) => o.value)).toEqual(['local_application', 'local_database', 'external_integration', 'user_entry', 'file_import']);
+    expect(src.options!.map((o) => o.value)).toEqual(['local_application', 'local_database', 'external_database', 'external_integration', 'user_entry', 'file_import']);
+    // the stored copy of the type carries the same options (an added option reaches types that were stored earlier)
     const stored = (await admin.get('/metamodel/object-types')).body;
     const rows = Array.isArray(stored) ? stored : stored.rows ?? stored.types;
     const t = rows.find((x: any) => x.key === 'application_component');
     expect(t.attributes.some((a: any) => a.key === 'sourcing')).toBe(true);
+    expect(t.attributes.find((a: any) => a.key === 'sourcing').options.map((o: any) => o.value)).toContain('external_database');
   });
 });

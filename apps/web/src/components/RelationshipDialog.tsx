@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { errorMessage, useI18n } from '@/i18n';
 import { Dialog, Field, useToast } from './ui';
+const ALL_RELATIONS = ['composition', 'aggregation', 'assignment', 'realization', 'serving', 'access', 'influence', 'association', 'triggering', 'flow', 'specialization'];
 /** Add a relationship from or to an object. The metamodel decides which relation kinds are allowed. */ export function RelationshipDialog(param) {
     let { objectId, onClose, onDone } = param;
     const { t, loc } = useI18n();
@@ -193,12 +194,21 @@ import { Dialog, Field, useToast } from './ui';
                                     value: "",
                                     children: "—"
                                 }),
-                                allowed.map((a)=>/*#__PURE__*/ _jsx("option", {
-                                        value: a.relation,
-                                        children: t("rel.".concat(a.relation))
-                                    }, a.relation))
+                                // every kind is listed (composition included); the ones the metamodel does not allow between these two types are greyed out
+                                ALL_RELATIONS.map((rel)=>{
+                                    const ok = allowed.some((a)=>a.relation === rel);
+                                    return /*#__PURE__*/ _jsx("option", {
+                                        value: rel,
+                                        disabled: !ok,
+                                        children: ok ? t("rel.".concat(rel)) : t('rel.notAllowed', { name: t("rel.".concat(rel)) })
+                                    }, rel);
+                                })
                             ]
                         })
+                }) : null,
+                allowed && allowed.length > 0 && !allowed.some((a)=>a.relation === 'composition') ? /*#__PURE__*/ _jsx("p", {
+                    className: "small muted",
+                    children: t('rel.compositionNote')
                 }) : null,
                 error ? /*#__PURE__*/ _jsx("div", {
                     className: "banner",

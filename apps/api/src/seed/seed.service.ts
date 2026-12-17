@@ -23,6 +23,7 @@ import { IT_ANNUAL_BUDGET, IT_PROJECTS } from './org-projects';
 import { RAYAT_DIAGRAMS, RAYAT_EXTRA_DIAGRAMS, RAYAT_EXTRA_OBJECTS, RAYAT_EXTRA_RELS, RAYAT_OBJECTS, RAYAT_RELS, RObj } from './org-rayat';
 import { GOV_DIAGRAMS, GOV_OBJECTS, GOV_RELS } from './org-governance';
 import { FIN_CORE_DESCRIPTION, FIN_DIAGRAMS, FIN_OBJECTS, FIN_RELS } from './org-finance';
+import { STRAT_DIAGRAMS, STRAT_OBJECTS, STRAT_RELS } from './org-strategy';
 import { SAMPLE_DECISIONS } from './org-decisions';
 import { DEMO_PASSWORD, LEGACY_POSITION_ACCOUNTS, ORG_PEOPLE } from './org-people';
 import { DecisionsService } from '../decisions/decisions.service';
@@ -290,6 +291,8 @@ export class SeedService {
       await this.loadSample(orgId, 'Identity and access management', GOV_OBJECTS, GOV_RELS, GOV_DIAGRAMS, 'Cybersecurity and data management example', RAYAT_OBJECTS);
       await this.addRayatLinks(orgId);
       await this.addFinanceSystem(orgId);
+      await this.addStrategyContent(orgId);
+      await this.recordHiddenPages(orgId);
       await this.loadDecisionsSample(orgId);
     }
   }
@@ -881,6 +884,76 @@ export class SeedService {
     });
   }
 
+  /** Pages hidden from the interface at the owner's request are written to the audit log once, so the decision is on record. */
+  private async recordHiddenPages(orgId: string): Promise<void> {
+    const hidden = [
+      { page: '/admin/isolation', reason: 'Requested by the project owner: data isolation is not needed in the interface for now. The database protection itself is unchanged.' },
+      { page: '/admin/identity', reason: 'Requested by the project owner: the project signs in with user names and passwords only.' },
+    ];
+    await this.db.tx({ orgId }, async (q) => {
+      for (const h of hidden) {
+        if ((await q.query("select 1 from audit_log where action = 'ui.page_hidden' and entity_id = $1 limit 1", [h.page])).rows.length) continue;
+        await this.audit.log(q, { orgId, userId: null, name: 'system' } as any, { action: 'ui.page_hidden', entityType: 'page', entityId: h.page, details: { reason: h.reason, requestedBy: 'project owner' } });
+      }
+    });
+  }
+
+  /**
+   * The strategy, motivation, implementation, data and service content (the layers the first samples left empty), joined to the
+   * systems the earlier samples created. Safe to run on every start: an element that exists is not created again, a type that the
+   * organization does not have (a template not applied) is skipped, and the diagrams are made once.
+   */
+  private async addStrategyContent(orgId: string): Promise<void> {
+    await this.db.tx({ orgId }, async (q) => {
+      if (!(await q.query("select 1 from objects where type_key = 'application_component' and name = 'Banner'")).rows.length) return;
+      const units = new Map<string, string>((await q.query('select org_key, org_object_id from departments where org_key is not null and org_object_id is not null')).rows.map((r: any) => [r.org_key, r.org_object_id]));
+      const admin = (await q.query("select id, username from users where org_id = $1 and role = 'administrator' and status = 'active' order by created_at limit 1", [orgId])).rows[0];
+      if (!admin) return;
+      const catalog = await this.mm.loadCatalog(q);
+      const make = async (op: Operation) => this.ops.apply(q, { actor: { orgId, userId: admin.id, name: admin.username } }, await this.ops.validate(q, op, catalog));
+      const ar = new Map(ORG_STRUCTURE.map((u) => [u.key, u.ar]));
+      const ids = new Map<string, string>();
+      for (const k of [...RAYAT_OBJECTS, ...RAYAT_EXTRA_OBJECTS, ...FIN_OBJECTS, ...STRAT_OBJECTS]) {
+        const found = (await q.query('select id from objects where type_key = $1 and name = $2 limit 1', [k.type, k.en])).rows[0];
+        if (found) ids.set(k.ref, found.id);
+      }
+      let addedObjects = 0;
+      let addedLinks = 0;
+      for (const o of STRAT_OBJECTS) {
+        if (ids.has(o.ref)) continue;
+        if (!catalog.types.has(o.type)) continue; // the template that holds this type has not been applied
+        const attributes: Record<string, unknown> = { ...(o.unit ? { owner: ar.get(o.unit) } : {}), ...(o.attrs ?? {}) };
+        try {
+          await q.query('savepoint obj');
+          ids.set(o.ref, (await make({ op: 'create_object', payload: { typeKey: o.type, name: o.en, nameAr: o.ar, description: o.description, attributes } })).id);
+          await q.query('release savepoint obj');
+          addedObjects += 1;
+        } catch (e: any) {
+          await q.query('rollback to savepoint obj');
+          this.log.warn(`element skipped: ${o.en}: ${e?.message ?? e}`);
+        }
+      }
+      const resolve = (ref: string) => (ref.startsWith('unit:') ? units.get(ref.slice(5)) : ids.get(ref));
+      for (const [relation, from, to] of STRAT_RELS) {
+        const s = resolve(from);
+        const t = resolve(to);
+        if (!s || !t || s === t) continue;
+        if ((await q.query('select 1 from relationships where relation = $1 and source_id = $2 and target_id = $3', [relation, s, t])).rows.length) continue;
+        try {
+          await q.query('savepoint rel');
+          await make({ op: 'create_relationship', payload: { relation, sourceId: s, targetId: t } });
+          await q.query('release savepoint rel');
+          addedLinks += 1;
+        } catch (e: any) {
+          await q.query('rollback to savepoint rel');
+          this.log.warn(`relationship skipped: ${relation} ${from} -> ${to}: ${e?.message ?? e}`);
+        }
+      }
+      for (const d of STRAT_DIAGRAMS) await this.createDiagram(q, orgId, admin.id, d, resolve, units);
+      if (addedObjects || addedLinks) this.log.log(`strategy and data content added: ${addedObjects} elements, ${addedLinks} links`);
+    });
+  }
+
   /**
    * Load a sample: elements with their owner units, the links between them and diagrams. `known` lists elements of an earlier
    * sample that the links may refer to. Runs once: it is skipped when the guard element already exists.
@@ -1024,23 +1097,6 @@ export class SeedService {
         await this.notifications.notify(q, orgId, [assignee.userId], 'task_assigned', { title, actor: by.username }, '/tasks');
       }
 
-      // a data quality questionnaire: applications without an owner
-      const qn = (
-        await q.query(`insert into questionnaires(org_id, title, description, target_type, attribute_keys, created_by) values ($1,$2,$3,'application_component','["owner","lifecycle"]'::jsonb,$4) returning id`, [
-          orgId,
-          'Application ownership check',
-          'Applications with a missing owner or lifecycle stage. Confirm the values.',
-          sara.userId,
-        ])
-      ).rows[0];
-      const task = (
-        await q.query(`insert into tasks(org_id, title, description, assignee_id, created_by, related_type, related_id) values ($1,'Application ownership check','Answer the questionnaire.',$2,$3,'questionnaire',$4) returning id`, [orgId, huda.userId, sara.userId, qn.id])
-      ).rows[0];
-      const incomplete = (await q.query("select id, attributes from objects where type_key = 'application_component' order by name")).rows.filter((o) => !o.attributes.owner || !o.attributes.lifecycle);
-      for (const o of incomplete) {
-        await q.query('insert into questionnaire_assignments(org_id, questionnaire_id, object_id, assignee_id, task_id) values ($1,$2,$3,$4,$5)', [orgId, qn.id, o.id, huda.userId, task.id]);
-      }
-      if (incomplete.length) await this.notifications.notify(q, orgId, [huda.userId], 'questionnaire_assigned', { title: 'Application ownership check', count: incomplete.length, actor: sara.username }, `/questionnaires/${qn.id}`);
     });
 
     await this.audit.createCheckpoint({ orgId, userId: theeb.userId, name: theeb.username } as any);

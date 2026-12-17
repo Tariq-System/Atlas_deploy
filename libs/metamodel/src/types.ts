@@ -3,6 +3,7 @@ export type Layer =
   | 'strategy'
   | 'business'
   | 'application'
+  | 'data'
   | 'technology'
   | 'physical'
   | 'implementation'
@@ -13,6 +14,7 @@ export const LAYERS: Layer[] = [
   'strategy',
   'business',
   'application',
+  'data',
   'technology',
   'physical',
   'implementation',
@@ -24,6 +26,7 @@ export const LAYER_NAMES: Record<Layer, { en: string; ar: string }> = {
   strategy: { en: 'Strategy', ar: 'الاستراتيجية' },
   business: { en: 'Business architecture', ar: 'بنية الأعمال' },
   application: { en: 'Application architecture', ar: 'بنية التطبيقات' },
+  data: { en: 'Data architecture', ar: 'بنية البيانات' },
   technology: { en: 'Technology architecture', ar: 'البنية التقنية' },
   physical: { en: 'Physical', ar: 'البنية المادية' },
   implementation: { en: 'Implementation and migration', ar: 'التنفيذ والانتقال' },

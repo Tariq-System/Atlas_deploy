@@ -18,14 +18,14 @@ afterAll(async () => {
   await h?.close();
 });
 
-describe('metamodel (55 object types, 133 relationship types, 67 viewpoints, 45 components)', () => {
+describe('metamodel (57 object types, 138 relationship types, 67 viewpoints, 47 components)', () => {
   it('stores the full standard catalogue for the organization', async () => {
     const o = await viewer.get('/metamodel/overview');
-    expect(o.body).toMatchObject({ objectTypes: 55, relationshipTypes: 133, viewpoints: 67, definitionComponents: 45 });
-    expect((await viewer.get('/metamodel/object-types')).body).toHaveLength(55);
-    expect((await viewer.get('/metamodel/relationship-types')).body).toHaveLength(133);
+    expect(o.body).toMatchObject({ objectTypes: 57, relationshipTypes: 138, viewpoints: 67, definitionComponents: 47 });
+    expect((await viewer.get('/metamodel/object-types')).body).toHaveLength(57);
+    expect((await viewer.get('/metamodel/relationship-types')).body).toHaveLength(138);
     expect((await viewer.get('/metamodel/viewpoints')).body).toHaveLength(67);
-    expect((await viewer.get('/metamodel/definition-model')).body).toHaveLength(45);
+    expect((await viewer.get('/metamodel/definition-model')).body).toHaveLength(47);
   });
 
   it('shows how many objects exist per type and per viewpoint (coverage)', async () => {
@@ -52,7 +52,7 @@ describe('metamodel (55 object types, 133 relationship types, 67 viewpoints, 45 
     const after = (await viewer.get('/metamodel/overview')).body;
     expect(after.objectTypes).toBe(before.objectTypes + 3);
     expect(after.relationshipTypes).toBe(before.relationshipTypes + 5);
-    expect(after.standardObjectTypes).toBe(55);
+    expect(after.standardObjectTypes).toBe(57);
     const types = (await viewer.get('/metamodel/object-types')).body;
     const gs = types.find((t: any) => t.key === 'government_service');
     expect(gs.isStandard).toBe(false);

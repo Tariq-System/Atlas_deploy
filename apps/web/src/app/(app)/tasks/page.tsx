@@ -143,6 +143,10 @@ export default function TasksPage() {
                                             }),
                                             /*#__PURE__*/ _jsx("th", {
                                                 scope: "col",
+                                                children: t('task.createdAt')
+                                            }),
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
                                                 children: t('task.due')
                                             }),
                                             /*#__PURE__*/ _jsx("th", {
@@ -163,10 +167,7 @@ export default function TasksPage() {
                                             children: [
                                                 /*#__PURE__*/ _jsxs("td", {
                                                     children: [
-                                                        task.relatedType === 'questionnaire' && task.relatedId ? /*#__PURE__*/ _jsx(Link, {
-                                                            href: "/questionnaires/".concat(task.relatedId),
-                                                            children: task.title
-                                                        }) : task.title,
+                                                        task.title,
                                                         task.description ? /*#__PURE__*/ _jsx("div", {
                                                             className: "small",
                                                             children: task.description
@@ -182,6 +183,9 @@ export default function TasksPage() {
                                                     children: /*#__PURE__*/ _jsx(Person, {
                                                         name: task.createdByName
                                                     })
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    children: fmtDate(task.createdAt)
                                                 }),
                                                 /*#__PURE__*/ _jsxs("td", {
                                                     children: [
@@ -272,7 +276,7 @@ export default function TasksPage() {
                                             value: "",
                                             children: t('task.me')
                                         }),
-                                        ((_users_data = users.data) !== null && _users_data !== void 0 ? _users_data : []).filter((u)=>u.id !== me.id).map((u)=>/*#__PURE__*/ _jsxs("option", {
+                                        ((_users_data = users.data) !== null && _users_data !== void 0 ? _users_data : []).filter((u)=>u.id !== me.id && (u.role === 'architect' || u.role === 'administrator')).map((u)=>/*#__PURE__*/ _jsxs("option", {
                                                 value: u.id,
                                                 children: [
                                                     u.name.split(',')[0],
@@ -284,6 +288,10 @@ export default function TasksPage() {
                                 });
                             }
                         }) : null,
+                        /*#__PURE__*/ _jsx("p", {
+                            className: "small muted",
+                            children: t('task.eaOnly')
+                        }),
                         /*#__PURE__*/ _jsx(Field, {
                             label: t('task.due'),
                             children: (id)=>/*#__PURE__*/ _jsx("input", {

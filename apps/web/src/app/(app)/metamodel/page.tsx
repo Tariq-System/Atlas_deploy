@@ -1,7 +1,9 @@
 // @ts-nocheck
 'use client';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { Fragment, Suspense, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
+import { ObjectFormDialog } from '@/components/ObjectForm';
+import { MetricDetail } from '@/components/MetricDetail';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, Metric, PageHead, Tabs, useErrorToast, useToast } from '@/components/ui';
 import { LayerBadge, TypeBadge } from '@/components/common';
@@ -15,6 +17,7 @@ const LAYERS = [
     'strategy',
     'business',
     'application',
+    'data',
     'technology',
     'physical',
     'implementation',
@@ -42,6 +45,15 @@ function MetamodelInner() {
     var _params_get;
     const tab = (_params_get = params.get('tab')) !== null && _params_get !== void 0 ? _params_get : 'types';
     const overview = useFetch('/metamodel/overview');
+    const { can } = useMe();
+    const [newObject, setNewObject] = useState(false);
+    const [detail, setDetail] = useState(null);
+    const templates = useFetch('/metamodel/templates');
+    useEffect(()=>{
+        if (params.get('new') === 'object' && can('repo.write')) setNewObject(true);
+    }, [
+        params
+    ]);
     const setTab = (k)=>router.replace("".concat(pathname, "?tab=").concat(k));
     var _overview_data_objectTypes, _overview_data_relationshipTypes, _overview_data_viewpoints, _overview_data_definitionComponents;
     return /*#__PURE__*/ _jsxs(_Fragment, {
@@ -49,31 +61,64 @@ function MetamodelInner() {
             /*#__PURE__*/ _jsx(PageHead, {
                 eyebrow: t('nav.sec.architecture'),
                 title: t('mm.title'),
-                lede: t('mm.lede')
+                lede: t('mm.lede'),
+                actions: can('repo.write') ? /*#__PURE__*/ _jsxs(Button, {
+                    variant: "primary",
+                    onClick: ()=>setNewObject(true),
+                    children: [
+                        /*#__PURE__*/ _jsx(Icon, {
+                            name: "plus"
+                        }),
+                        " ",
+                        t('mm.newObject')
+                    ]
+                }) : null
             }),
+            newObject ? /*#__PURE__*/ _jsx(ObjectFormDialog, {
+                mode: "create",
+                onClose: ()=>setNewObject(false),
+                onDone: (r)=>{
+                    setNewObject(false);
+                    router.push(r && r.routed && r.changeSetId && !r.seq ? "/governance/change-sets/".concat(r.changeSetId) : r && r.id ? "/repository/".concat(r.id) : '/repository');
+                }
+            }) : null,
+            detail ? /*#__PURE__*/ _jsx(MetricDetail, {
+                kind: detail,
+                onClose: ()=>setDetail(null)
+            }) : null,
             /*#__PURE__*/ _jsxs("div", {
-                className: "grid-3",
+                className: "grid-5",
                 children: [
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.objectTypes'),
+                        onClick: ()=>setDetail('types'),
                         value: fmtNumber((_overview_data_objectTypes = (_overview_data = overview.data) === null || _overview_data === void 0 ? void 0 : _overview_data.objectTypes) !== null && _overview_data_objectTypes !== void 0 ? _overview_data_objectTypes : 0),
                         hint: t('mm.objectTypesHint'),
                         tone: "accent"
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.relationshipTypes'),
+                        onClick: ()=>setDetail('relationships'),
                         value: fmtNumber((_overview_data_relationshipTypes = (_overview_data1 = overview.data) === null || _overview_data1 === void 0 ? void 0 : _overview_data1.relationshipTypes) !== null && _overview_data_relationshipTypes !== void 0 ? _overview_data_relationshipTypes : 0),
                         hint: t('mm.relationshipTypesHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.viewpoints'),
+                        onClick: ()=>setDetail('viewpoints'),
                         value: fmtNumber((_overview_data_viewpoints = (_overview_data2 = overview.data) === null || _overview_data2 === void 0 ? void 0 : _overview_data2.viewpoints) !== null && _overview_data_viewpoints !== void 0 ? _overview_data_viewpoints : 0),
                         hint: t('mm.viewpointsHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.components'),
+                        onClick: ()=>setDetail('components'),
                         value: fmtNumber((_overview_data_definitionComponents = (_overview_data3 = overview.data) === null || _overview_data3 === void 0 ? void 0 : _overview_data3.definitionComponents) !== null && _overview_data_definitionComponents !== void 0 ? _overview_data_definitionComponents : 0),
                         hint: t('mm.componentsHint')
+                    }),
+                    /*#__PURE__*/ _jsx(Metric, {
+                        label: t('mm.tabTemplates'),
+                        onClick: ()=>setDetail('templates'),
+                        value: fmtNumber(templates.data ? templates.data.filter((x)=>x.appliedAt).length : 0) + ' / ' + fmtNumber(templates.data ? templates.data.length : 0),
+                        hint: t('mm.templatesHint')
                     })
                 ]
             }),
@@ -829,6 +874,7 @@ function RelationshipTypeDialog(param) {
     });
 }
 /* --------------------------------------------------------------- viewpoints */ function ViewpointsTab() {
+    const [det, setDet] = useState(null);
     var _list_data, _list_data1;
     const { t, loc, fmtNumber } = useI18n();
     const { typeName } = useCatalog();
@@ -843,21 +889,28 @@ function RelationshipTypeDialog(param) {
     var _list_data_length, _list_data_length1;
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
+            det ? /*#__PURE__*/ _jsx(MetricDetail, {
+                kind: det,
+                onClose: ()=>setDet(null)
+            }) : null,
             /*#__PURE__*/ _jsxs("div", {
                 className: "grid-3",
                 children: [
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.vpCatalogue'),
+                        onClick: ()=>setDet('viewpoints'),
                         value: fmtNumber((_list_data_length = (_list_data = list.data) === null || _list_data === void 0 ? void 0 : _list_data.length) !== null && _list_data_length !== void 0 ? _list_data_length : 0)
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.vpFullyCovered'),
+                        onClick: ()=>setDet('covered'),
                         value: fmtNumber(covered),
                         tone: "success",
                         hint: t('mm.vpFullyCoveredHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.vpGaps'),
+                        onClick: ()=>setDet('gaps'),
                         value: fmtNumber(((_list_data_length1 = (_list_data1 = list.data) === null || _list_data1 === void 0 ? void 0 : _list_data1.length) !== null && _list_data_length1 !== void 0 ? _list_data_length1 : 0) - covered),
                         tone: "warning",
                         hint: t('mm.vpGapsHint')
@@ -1028,6 +1081,7 @@ function RelationshipTypeDialog(param) {
     });
 }
 /* ---------------------------------------------------------- definition model */ function DefinitionTab() {
+    const [det, setDet] = useState(null);
     const { t, loc, fmtNumber } = useI18n();
     const list = useFetch('/metamodel/definition-model');
     var _list_data;
@@ -1039,21 +1093,28 @@ function RelationshipTypeDialog(param) {
     const populated = data.filter((c)=>c.instanceCount > 0).length;
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
+            det ? /*#__PURE__*/ _jsx(MetricDetail, {
+                kind: det,
+                onClose: ()=>setDet(null)
+            }) : null,
             /*#__PURE__*/ _jsxs("div", {
                 className: "grid-3",
                 children: [
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.components'),
+                        onClick: ()=>setDet('components'),
                         value: fmtNumber(data.length)
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.populated'),
+                        onClick: ()=>setDet('populated'),
                         value: fmtNumber(populated),
                         tone: "success",
                         hint: t('mm.populatedHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.notModelled'),
+                        onClick: ()=>setDet('unmodelled'),
                         value: fmtNumber(data.length - populated),
                         tone: "warning",
                         hint: t('mm.notModelledHint')

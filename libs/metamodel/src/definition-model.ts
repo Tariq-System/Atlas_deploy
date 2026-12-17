@@ -44,7 +44,9 @@ export const DEFINITION_COMPONENTS: DefinitionComponentDef[] = [
   c('application_service', 'Application service', 'الخدمة التطبيقية', 'application', ['application_service']),
   c('application_interface', 'Integration interface', 'واجهة التكامل', 'application', ['application_interface']),
   c('application_behavior', 'Application behavior', 'السلوك التطبيقي', 'application', ['application_function', 'application_process', 'application_event']),
-  c('data_entity', 'Data entity', 'كيان البيانات', 'application', ['data_object']),
+  c('data_entity', 'Data entity', 'كيان البيانات', 'data', ['data_object']),
+  c('data_store', 'Data store', 'مخزن البيانات', 'data', ['data_store']),
+  c('data_domain', 'Data domain', 'مجال البيانات', 'data', ['data_domain']),
   // Technology (7)
   c('node_device', 'Node and device', 'العقدة والجهاز', 'technology', ['node', 'device']),
   c('system_software', 'System software', 'برمجية النظام', 'technology', ['system_software']),

@@ -6,6 +6,7 @@ import { AuthCtx } from '../common/auth-context';
 import { AppConfig, CONFIG } from '../config';
 import { DbService } from '../db/db.service';
 import { DecisionsService } from '../decisions/decisions.service';
+import { GovernanceService } from '../governance/governance.service';
 import { LicensesService } from '../licenses/licenses.service';
 import { BackupService } from './backup.service';
 
@@ -37,6 +38,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     private readonly backups: BackupService,
     private readonly licenses: LicensesService,
     private readonly decisions: DecisionsService,
+    private readonly governance: GovernanceService,
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
@@ -80,6 +82,9 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
 
         // decisions whose review date has passed
         await this.decisions.runAlerts(orgId).catch((e) => this.log.error(`decision alerts failed: ${e?.message ?? e}`));
+
+        // change sets that wait for review too long
+        await this.governance.runEscalation(orgId).catch((e) => this.log.error(`change set reminders failed: ${e?.message ?? e}`));
 
         // audit checkpoint
         const needCheckpoint = await this.db.tx({ orgId }, async (q) => {

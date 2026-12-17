@@ -43,7 +43,7 @@ const BASE_TENANT_TABLES = [
 const DEPARTMENT_TABLES = ['departments', 'project_requests', 'request_events'] as const;
 
 /** Every table that holds organization data. */
-export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates', 'decisions', 'decision_elements', 'decision_approvals', 'decision_events'] as const;
+export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates', 'decisions', 'decision_elements', 'decision_approvals', 'decision_events', 'audit_checkpoint_retirements'] as const;
 
 /** Append-only tables: the application role may only read and insert. */
 export const APPEND_ONLY_TABLES = ['audit_log'] as const;
@@ -729,6 +729,36 @@ create policy tenant_isolation on department_delegates using (org_id = app_org()
 grant select, insert, update, delete on department_delegates to bunyan_app;
 `;
 
+/** Checkpoints whose signature can no longer be verified are retired with a recorded reason; they stay listed. */
+const checkpointRetirements = `
+create table audit_checkpoint_retirements (
+  checkpoint_id uuid primary key references audit_checkpoints(id),
+  org_id uuid not null references orgs(id),
+  reason text not null,
+  retired_by uuid,
+  retired_at timestamptz not null default now()
+);
+alter table audit_checkpoint_retirements enable row level security;
+create policy tenant_isolation on audit_checkpoint_retirements using (org_id = app_org()) with check (org_id = app_org());
+grant select, insert on audit_checkpoint_retirements to bunyan_app;
+`;
+
+/** The owner of an element is a reference to an organization unit of the repository, besides the name that is shown. */
+const ownerReference = `
+alter table objects add column owner_unit_id uuid references objects(id) on delete set null;
+create index objects_owner_unit_idx on objects(owner_unit_id);
+update objects o set owner_unit_id = (
+  select u.id from objects u where u.type_key = 'organization_unit' and u.org_id = o.org_id
+    and (u.name_ar = o.attributes->>'owner' or u.name = o.attributes->>'owner') order by u.created_at limit 1
+) where coalesce(o.attributes->>'owner', '') <> '' and o.type_key <> 'organization_unit';
+`;
+
+/** A change set that waits for review too long is reminded and then escalated: when and how many times. */
+const changeSetEscalation = `
+alter table change_sets add column escalated_at timestamptz;
+alter table change_sets add column escalation_count int not null default 0;
+`;
+
 const departmentOrgLink = `
 alter table departments add column org_key text;
 alter table departments add column sort_order int not null default 0;
@@ -838,4 +868,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 13, name: 'department_org_link', sql: departmentOrgLink },
   { version: 14, name: 'architecture_decisions', sql: decisionRecords },
   { version: 15, name: 'department_description', sql: departmentDescription },
+  { version: 16, name: 'audit_checkpoint_retirements', sql: checkpointRetirements },
+  { version: 17, name: 'owner_reference', sql: ownerReference },
+  { version: 18, name: 'change_set_escalation', sql: changeSetEscalation },
 ];

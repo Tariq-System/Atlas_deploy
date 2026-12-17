@@ -17,7 +17,7 @@ export const RELATION_NAMES: Record<RelationKind, { en: string; ar: string; verb
 
 /**
  * Standard relationship catalogue: "<relation> <source type> <target type>".
- * Each line is one relationship type (133 in total). A relationship can only be
+ * Each line is one relationship type (138 in total). A relationship can only be
  * saved when its (relation, source type, target type) triple appears here
  * (or in an extension template applied to the organization).
  */
@@ -109,6 +109,10 @@ access business_function business_object
 access business_role business_object
 access business_interaction business_object
 access application_component data_object
+access application_component data_store
+aggregation data_domain data_object
+aggregation data_store data_object
+association data_domain business_object
 access application_function data_object
 access application_process data_object
 access application_service data_object
@@ -119,6 +123,7 @@ influence driver goal
 influence stakeholder driver
 influence driver driver
 influence goal goal
+influence constraint requirement
 influence requirement requirement
 influence principle requirement
 influence course_of_action goal

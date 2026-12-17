@@ -17,7 +17,7 @@ export const RULES = {
 } as const;
 
 export type Bucket = 'overdue' | 'attention' | 'onTrack' | 'done';
-type Reason = 'advice_late' | 'clarification_stale' | 'not_started_late' | 'start_year_passed' | 'past_end_year' | 'awaiting_advice' | 'over_budget' | 'clarification_waiting' | 'running' | 'approved_waiting' | 'completed' | 'cancelled';
+type Reason = 'advice_late' | 'clarification_stale' | 'not_started_late' | 'start_year_passed' | 'past_end_year' | 'awaiting_advice' | 'over_budget' | 'clarification_waiting' | 'running' | 'approved_waiting' | 'completed' | 'cancelled' | 'rejected';
 
 interface Row {
   id: string;
@@ -27,7 +27,7 @@ interface Row {
   spent: number;
   years: number;
   startYear: number;
-  status: 'approved' | 'consult' | 'clarification';
+  status: 'approved' | 'consult' | 'clarification' | 'rejected' | 'final_rejected';
   executionStatus: 'not_started' | 'in_progress' | 'completed' | 'cancelled';
   departmentId: string;
   departmentNameAr: string;
@@ -39,6 +39,7 @@ interface Row {
 
 /** Which bucket a project belongs to and why. Pure, so that it can be tested with chosen numbers. */
 export function classify(r: Pick<Row, 'status' | 'executionStatus' | 'idleDays' | 'amount' | 'spent' | 'startYear' | 'years'>, year: number): { bucket: Bucket; reason: Reason } {
+  if (r.status === 'rejected' || r.status === 'final_rejected') return { bucket: 'done', reason: 'rejected' };
   if (r.status === 'consult') return r.idleDays > RULES.adviceLateDays ? { bucket: 'overdue', reason: 'advice_late' } : { bucket: 'attention', reason: 'awaiting_advice' };
   if (r.status === 'clarification') return r.idleDays > RULES.clarificationStaleDays ? { bucket: 'overdue', reason: 'clarification_stale' } : { bucket: 'onTrack', reason: 'clarification_waiting' };
   if (r.executionStatus === 'completed') return { bucket: 'done', reason: 'completed' };
@@ -82,24 +83,25 @@ export class DashboardService {
                   floor(extract(epoch from (now() - r.updated_at)) / 86400)::int as "idleDays", r.created_at as "createdAt", r.updated_at as "updatedAt",
                   coalesce((select sum(e.amount) from project_expenses e where e.request_id = r.id), 0)::float8 as spent
              from project_requests r join departments d on d.id = r.department_id
-            where r.status in ('approved', 'consult', 'clarification')
-              and ($2::boolean or d.advisor_id = $1 or d.secondary_advisor_id = $1 or r.advisor_id = $1)
+            where ($2::boolean or d.advisor_id = $1 or d.secondary_advisor_id = $1 or r.advisor_id = $1)
             order by r.updated_at`,
           [ctx.userId, all],
         )
       ).rows,
     );
-    const buckets: Record<Bucket, any[]> = { overdue: [], attention: [], onTrack: [], done: [] };
+    const buckets: Record<Exclude<Bucket, 'all'>, any[]> = { overdue: [], attention: [], onTrack: [], done: [] };
     for (const r of projectsRows) {
       const c = classify(r, year);
-      buckets[c.bucket].push({ id: r.id, seq: Number(r.seq), title: r.title, departmentNameAr: r.departmentNameAr, departmentNameEn: r.departmentNameEn, amount: r.amount, spent: r.spent, status: r.status, executionStatus: r.executionStatus, idleDays: r.idleDays, reason: c.reason });
+      buckets[c.bucket].push({ bucket: c.bucket, id: r.id, seq: Number(r.seq), title: r.title, departmentNameAr: r.departmentNameAr, departmentNameEn: r.departmentNameEn, amount: r.amount, spent: r.spent, status: r.status, executionStatus: r.executionStatus, idleDays: r.idleDays, reason: c.reason });
     }
     const sorted = (list: any[]) => [...list].sort((a, b) => b.idleDays - a.idleDays);
-    const counts = { overdue: buckets.overdue.length, attention: buckets.attention.length, onTrack: buckets.onTrack.length, done: buckets.done.length };
+    const counts = { all: projectsRows.length, overdue: buckets.overdue.length, attention: buckets.attention.length, onTrack: buckets.onTrack.length, done: buckets.done.length };
+    // the whole list in one view: every project in the scope, the most idle first
+    const everything = sorted([...buckets.overdue, ...buckets.attention, ...buckets.onTrack, ...buckets.done]);
     const projects = {
       total: projectsRows.length,
       counts,
-      items: { overdue: sorted(buckets.overdue).slice(0, ITEMS), attention: sorted(buckets.attention).slice(0, ITEMS), onTrack: sorted(buckets.onTrack).slice(0, ITEMS), done: sorted(buckets.done).slice(0, ITEMS) },
+      items: { all: everything.slice(0, ITEMS * 3), overdue: sorted(buckets.overdue).slice(0, ITEMS), attention: sorted(buckets.attention).slice(0, ITEMS), onTrack: sorted(buckets.onTrack).slice(0, ITEMS), done: sorted(buckets.done).slice(0, ITEMS) },
       amount: projectsRows.filter((r) => r.status === 'approved' && r.executionStatus !== 'cancelled').reduce((n, r) => n + r.amount, 0),
       spent: projectsRows.reduce((n, r) => n + r.spent, 0),
     };

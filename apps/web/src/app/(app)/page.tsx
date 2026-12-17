@@ -21,7 +21,6 @@ function CommandCentre() {
     const inbox = useFetch('/governance/inbox');
     const tasks = useFetch('/tasks?status=open&limit=5');
     const audit = useFetch(can('audit.read') ? '/admin/audit/verify' : null);
-    const isolation = useFetch(can('isolation.view') ? '/admin/isolation' : null);
     if (stats.loading && !stats.data) return /*#__PURE__*/ _jsx(Loading, {});
     var _summary_data_in_review, _summary_data_review_1, _summary_data_review_2, _summary_data_impact_assessment;
     const pending = ((_summary_data_in_review = (_summary_data = summary.data) === null || _summary_data === void 0 ? void 0 : _summary_data.in_review) !== null && _summary_data_in_review !== void 0 ? _summary_data_in_review : 0) + ((_summary_data_review_1 = (_summary_data1 = summary.data) === null || _summary_data1 === void 0 ? void 0 : _summary_data1.review_1) !== null && _summary_data_review_1 !== void 0 ? _summary_data_review_1 : 0) + ((_summary_data_review_2 = (_summary_data2 = summary.data) === null || _summary_data2 === void 0 ? void 0 : _summary_data2.review_2) !== null && _summary_data_review_2 !== void 0 ? _summary_data_review_2 : 0) + ((_summary_data_impact_assessment = (_summary_data3 = summary.data) === null || _summary_data3 === void 0 ? void 0 : _summary_data3.impact_assessment) !== null && _summary_data_impact_assessment !== void 0 ? _summary_data_impact_assessment : 0);
@@ -76,7 +75,7 @@ function CommandCentre() {
                                 value: fmtNumber((_stats_data_withoutOwner = (_stats_data4 = stats.data) === null || _stats_data4 === void 0 ? void 0 : _stats_data4.withoutOwner) !== null && _stats_data_withoutOwner !== void 0 ? _stats_data_withoutOwner : 0),
                                 hint: t('dash.withoutOwnerHint'),
                                 tone: ((_stats_data_withoutOwner1 = (_stats_data5 = stats.data) === null || _stats_data5 === void 0 ? void 0 : _stats_data5.withoutOwner) !== null && _stats_data_withoutOwner1 !== void 0 ? _stats_data_withoutOwner1 : 0) > 0 ? 'warning' : 'success',
-                                href: "/questionnaires"
+                                href: "/repository?owner=-"
                             })
                         ]
                     })
@@ -261,7 +260,7 @@ function CommandCentre() {
                     })
                 ]
             }),
-            can('audit.read') || can('isolation.view') ? /*#__PURE__*/ _jsxs("section", {
+            can('audit.read') ? /*#__PURE__*/ _jsxs("section", {
                 className: "section",
                 "aria-labelledby": "h-sec",
                 children: [
@@ -280,15 +279,6 @@ function CommandCentre() {
                                     n: fmtNumber(audit.data.entries)
                                 }),
                                 href: "/admin/audit"
-                            }) : null,
-                            isolation.data ? /*#__PURE__*/ _jsx(Metric, {
-                                label: t('dash.isolation'),
-                                value: isolation.data.allProtected ? t('iso.enforced') : t('iso.notEnforced'),
-                                tone: isolation.data.allProtected ? 'success' : 'danger',
-                                hint: t('dash.isolationHint', {
-                                    n: fmtNumber(isolation.data.tables.length)
-                                }),
-                                href: "/admin/isolation"
                             }) : null,
                             me.mfaFeature ? /*#__PURE__*/ _jsx(Metric, {
                                 label: t('dash.mfa'),
