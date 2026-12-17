@@ -66,30 +66,4 @@ export class WorkController {
     return this.work.users(ctx);
   }
 
-  // --------------------------------------------------------- questionnaires
-
-  @RequirePermission('repo.read')
-  @Get('questionnaires')
-  questionnaires(@Auth() ctx: AuthCtx) {
-    return this.work.listQuestionnaires(ctx);
-  }
-
-  @RequirePermission('questionnaire.manage')
-  @Post('questionnaires')
-  createQuestionnaire(@Auth() ctx: AuthCtx, @Body() body: any) {
-    return this.work.createQuestionnaire(ctx, body ?? {});
-  }
-
-  @RequirePermission('repo.read')
-  @Get('questionnaires/:id')
-  questionnaire(@Auth() ctx: AuthCtx, @Param('id') id: string) {
-    return this.work.getQuestionnaire(ctx, id);
-  }
-
-  @RequirePermission('questionnaire.respond')
-  @Post('questionnaires/:id/respond')
-  @HttpCode(200)
-  respond(@Auth() ctx: AuthCtx, @Param('id') id: string, @Body() body: any) {
-    return this.work.respond(ctx, id, body ?? {});
-  }
 }

@@ -21,23 +21,37 @@ export class RepositoryController {
   }
 
   @RequirePermission('repo.read')
+  @Get('owners')
+  owners(@Auth() ctx: AuthCtx) {
+    return this.repo.owners(ctx);
+  }
+
+  @RequirePermission('repo.read')
   @Get('objects')
   list(
     @Auth() ctx: AuthCtx,
     @Query('type') type?: string,
     @Query('q') q?: string,
     @Query('status') status?: string,
+    @Query('owner') owner?: string,
+    @Query('layer') layer?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
     @Query('ids') ids?: string,
   ) {
-    return this.repo.list(ctx, { type, q, status, limit: Number(limit), offset: Number(offset), ids: ids ? ids.split(',') : undefined });
+    return this.repo.list(ctx, { type, q, status, owner, layer, limit: Number(limit), offset: Number(offset), ids: ids ? ids.split(',') : undefined });
   }
 
   @RequirePermission('repo.read')
   @Get('quality')
   quality(@Auth() ctx: AuthCtx) {
     return this.repo.quality(ctx);
+  }
+
+  @RequirePermission('repo.read')
+  @Get('objects/:id/deletion-risk')
+  deletionRisk(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.repo.deletionRisk(ctx, id);
   }
 
   @RequirePermission('repo.read')

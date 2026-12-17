@@ -208,6 +208,10 @@ export default function LicensesPage() {
                         value: fmtNumber(s.total)
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
+                        label: t('lic.sum.totalCost'),
+                        value: fmtNumber(s.totalCost)
+                    }),
+                    /*#__PURE__*/ _jsx(Metric, {
                         label: t('lic.sum.expired'),
                         value: fmtNumber(s.expired),
                         tone: s.expired ? 'danger' : undefined
@@ -295,7 +299,7 @@ export default function LicensesPage() {
                                             }),
                                             /*#__PURE__*/ _jsx("th", {
                                                 scope: "col",
-                                                children: t('lic.cost')
+                                                children: t('lic.totalCost')
                                             }),
                                             /*#__PURE__*/ _jsx("th", {
                                                 scope: "col",
@@ -370,8 +374,19 @@ export default function LicensesPage() {
                                                         })
                                                     ]
                                                 }),
-                                                /*#__PURE__*/ _jsx("td", {
-                                                    children: fmtNumber(l.cost)
+                                                /*#__PURE__*/ _jsxs("td", {
+                                                    children: [
+                                                        /*#__PURE__*/ _jsx("strong", {
+                                                            children: fmtNumber(l.totalCost)
+                                                        }),
+                                                        /*#__PURE__*/ _jsx("div", {
+                                                            className: "small muted",
+                                                            children: t('lic.totalFormula', {
+                                                                seats: fmtNumber(l.seats !== null ? l.seats : 1),
+                                                                cost: fmtNumber(l.cost)
+                                                            })
+                                                        })
+                                                    ]
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
                                                     children: l.hasKey ? /*#__PURE__*/ _jsxs(_Fragment, {
@@ -777,6 +792,12 @@ export default function LicensesPage() {
                                         })
                                 })
                             ]
+                        }),
+                        /*#__PURE__*/ _jsx("p", {
+                            className: "small muted",
+                            children: t('lic.totalLive', {
+                                total: fmtNumber(Math.round((form.seats === '' ? 1 : Number(form.seats) || 0) * (Number(form.cost) || 0) * 100) / 100)
+                            })
                         }),
                         /*#__PURE__*/ _jsxs("div", {
                             className: "grid-2",

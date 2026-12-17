@@ -171,6 +171,13 @@ export class AdminController {
   }
 
   @RequirePermission('audit.read')
+  @Post('audit/checkpoints/:id/retire')
+  @HttpCode(200)
+  retireCheckpoint(@Auth() ctx: AuthCtx, @Param('id') id: string, @Body() body: { reason?: string }) {
+    return this.audit.retireCheckpoint(this.auth.actor(ctx) as any, id, body?.reason ?? '');
+  }
+
+  @RequirePermission('audit.read')
   @Get('audit/checkpoints')
   async checkpoints(@Auth() ctx: AuthCtx) {
     return { publicKeyPem: this.crypto.publicKeyPem, keyId: this.crypto.keyId, checkpoints: await this.audit.listCheckpoints(ctx.orgId) };

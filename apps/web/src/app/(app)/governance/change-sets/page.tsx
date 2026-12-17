@@ -255,7 +255,7 @@ export default function ChangeSetsPage() {
                     form: "cs-form",
                     className: "bunyan-btn",
                     "data-variant": "primary",
-                    disabled: !title.trim(),
+                    disabled: !title.trim() || description.trim().length < 10,
                     children: t('common.create')
                 }),
                 children: /*#__PURE__*/ _jsxs("form", {
@@ -279,7 +279,8 @@ export default function ChangeSetsPage() {
                                 })
                         }),
                         /*#__PURE__*/ _jsx(Field, {
-                            label: t('repo.description'),
+                            label: t('cs.purpose'),
+                            hint: t('cs.purposeHint'),
                             children: (id)=>/*#__PURE__*/ _jsx("textarea", {
                                     id: id,
                                     className: "field",

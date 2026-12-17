@@ -61,6 +61,21 @@ const NAV = [
                 href: '/metamodel',
                 label: 'nav.metamodel',
                 icon: 'book'
+            },
+            {
+                href: '/views',
+                label: 'nav.views',
+                icon: 'grid'
+            },
+            {
+                href: '/impact',
+                label: 'nav.impact',
+                icon: 'route'
+            },
+            {
+                href: '/roadmap',
+                label: 'nav.roadmap',
+                icon: 'flow'
             }
         ]
     },
@@ -88,11 +103,6 @@ const NAV = [
                 href: '/tasks',
                 label: 'nav.tasks',
                 icon: 'task'
-            },
-            {
-                href: '/questionnaires',
-                label: 'nav.questionnaires',
-                icon: 'clipboard'
             },
             {
                 href: '/governance/workflows',
@@ -157,12 +167,6 @@ const NAV = [
                 label: 'nav.backups',
                 icon: 'save',
                 permission: 'backups.manage'
-            },
-            {
-                href: '/admin/isolation',
-                label: 'nav.isolation',
-                icon: 'lock',
-                permission: 'isolation.view'
             }
         ]
     }

@@ -135,22 +135,23 @@ describe('tasks', () => {
   let taskId: string;
   it('creates, assigns, notifies and completes a task', async () => {
     const users = (await sara.get('/directory/users')).body;
-    const hudaId = users.find((u: any) => u.username === 'huda.alghamdi').id;
-    const t = await sara.post('/tasks', { title: 'Confirm costs', description: 'Check annual cost values', assigneeId: hudaId, dueDate: '2026-12-01' });
+    const nouraId = users.find((u: any) => u.username === 'noura.alshammari').id;
+    const t = await sara.post('/tasks', { title: 'Confirm costs', description: 'Check annual cost values', assigneeId: nouraId, dueDate: '2026-12-01' });
     expect(t.status).toBe(201);
     taskId = t.body.id;
-    expect((await huda.get('/notifications?unread=true')).body.rows.some((n: any) => n.kind === 'task_assigned')).toBe(true);
-    const mine = (await huda.get('/tasks')).body;
+    expect((await noura.get('/notifications?unread=true')).body.rows.some((n: any) => n.kind === 'task_assigned')).toBe(true);
+    const mine = (await noura.get('/tasks')).body;
     expect(mine.rows.some((x: any) => x.id === taskId && x.status === 'open')).toBe(true);
-    expect((await huda.patch(`/tasks/${taskId}`, { status: 'done' })).status).toBe(200);
-    expect((await huda.get('/tasks?status=done')).body.rows.some((x: any) => x.id === taskId && x.completedAt)).toBe(true);
+    expect((await noura.patch(`/tasks/${taskId}`, { status: 'done' })).status).toBe(200);
+    expect((await noura.get('/tasks?status=done')).body.rows.some((x: any) => x.id === taskId && x.completedAt)).toBe(true);
   });
 
-  it('the assignee cannot reassign or retitle; others cannot see or touch it', async () => {
+  it('a task goes only to enterprise architecture staff or the administrator; others cannot see or touch it', async () => {
     const users = (await sara.get('/directory/users')).body;
-    const t = await sara.post('/tasks', { title: 'Another', assigneeId: users.find((u: any) => u.username === 'huda.alghamdi').id });
-    expect((await huda.patch(`/tasks/${t.body.id}`, { title: 'Renamed' })).status).toBe(403);
-    expect((await noura.patch(`/tasks/${t.body.id}`, { status: 'done' })).status).toBe(200); // architects may manage tasks
+    expect((await sara.post('/tasks', { title: 'For a contributor', assigneeId: users.find((u: any) => u.username === 'huda.alghamdi').id })).status).toBe(400);
+    const t = await sara.post('/tasks', { title: 'Another', assigneeId: users.find((u: any) => u.username === 'noura.alshammari').id });
+    expect(t.status).toBe(201);
+    expect((await noura.patch(`/tasks/${t.body.id}`, { status: 'done' })).status).toBe(200);
     expect((await lina.patch(`/tasks/${t.body.id}`, { status: 'open' })).status).toBe(403);
     expect((await lina.post('/tasks', { title: 'viewer task' })).status).toBe(403);
     expect((await huda.get('/tasks?scope=all')).status).toBe(403);
@@ -164,62 +165,3 @@ describe('tasks', () => {
   });
 });
 
-describe('questionnaires (data quality checks)', () => {
-  let qid: string;
-  it('the seeded questionnaire lists applications with missing values and its completeness', async () => {
-    const list = (await huda.get('/questionnaires')).body;
-    const seeded = list.find((q: any) => q.title === 'Application ownership check');
-    expect(seeded.total).toBeGreaterThan(0);
-    const d = (await huda.get(`/questionnaires/${seeded.id}`)).body;
-    expect(d.quality.percent).toBeLessThan(100);
-    expect(d.mine).toBeGreaterThan(0);
-  });
-
-  it('an architect creates a questionnaire; the assignee answers; answers become a change set for review', async () => {
-    const users = (await sara.get('/directory/users')).body;
-    const hudaId = users.find((u: any) => u.username === 'huda.alghamdi').id;
-    const created = await sara.post('/questionnaires', { title: 'Vendor check', targetType: 'application_component', attributeKeys: ['vendor'], assigneeId: hudaId });
-    expect(created.status).toBe(201);
-    qid = created.body.id;
-    expect(created.body.assignments).toBeGreaterThan(0);
-    expect((await huda.post('/questionnaires', { title: 'x', targetType: 'application_component', attributeKeys: ['vendor'], assigneeId: hudaId })).status).toBe(403);
-    expect((await sara.post('/questionnaires', { title: 'x', targetType: 'application_component', attributeKeys: ['nope'], assigneeId: hudaId })).status).toBe(400);
-
-    const d = (await huda.get(`/questionnaires/${qid}`)).body;
-    const before = d.quality.percent;
-    const answers = d.assignments.map((a: any) => ({ assignmentId: a.id, values: { vendor: 'Acme' } }));
-    expect((await lina.post(`/questionnaires/${qid}/respond`, { answers })).status).toBe(403);
-    const res = await huda.post(`/questionnaires/${qid}/respond`, { answers });
-    expect(res.status).toBe(200);
-    expect(res.body.changes).toBe(answers.length);
-    expect(res.body.changeSet.status).toBe('in_review');
-    const cs = (await huda.get(`/governance/change-sets/${res.body.changeSet.id}`)).body;
-    expect(cs.source).toBe('questionnaire');
-    expect(cs.items).toHaveLength(answers.length);
-    // nothing was written directly
-    expect((await huda.get(`/questionnaires/${qid}`)).body.quality.percent).toBe(before);
-    // answering twice is refused
-    expect((await huda.post(`/questionnaires/${qid}/respond`, { answers: [answers[0]] })).status).toBe(400);
-    // the reviewer approves and applies: data quality improves
-    await sara.post(`/governance/change-sets/${cs.id}/transition`, { transition: 'approve' });
-    await admin.post(`/governance/change-sets/${cs.id}/transition`, { transition: 'apply' });
-    const after = (await huda.get(`/questionnaires/${qid}`)).body;
-    expect(after.quality.percent).toBe(100);
-    expect(after.status).toBe('closed');
-    expect((await sara.get('/notifications')).body.rows.some((n: any) => n.kind === 'questionnaire_answered')).toBe(true);
-    // the matching task is done
-    expect((await huda.get('/tasks?status=done')).body.rows.some((t: any) => t.relatedId === qid)).toBe(true);
-  });
-
-  it('only the assignee can answer', async () => {
-    const users = (await sara.get('/directory/users')).body;
-    const yousefId = users.find((u: any) => u.username === 'yousef.alshehri').id;
-    const c = await sara.post('/questionnaires', { title: 'Cost check', targetType: 'node', attributeKeys: ['environment'], assigneeId: yousefId, onlyIncomplete: false });
-    expect(c.status).toBe(400); // "environment" is not an attribute of node until a template adds it
-    const c2 = await sara.post('/questionnaires', { title: 'Cost check', targetType: 'node', attributeKeys: ['annual_cost'], assigneeId: yousefId, onlyIncomplete: false });
-    expect(c2.status).toBe(201);
-    const d = (await sara.get(`/questionnaires/${c2.body.id}`)).body;
-    const res = await huda.post(`/questionnaires/${c2.body.id}/respond`, { answers: [{ assignmentId: d.assignments[0].id, values: { annual_cost: 1 } }] });
-    expect(res.status).toBe(403);
-  });
-});

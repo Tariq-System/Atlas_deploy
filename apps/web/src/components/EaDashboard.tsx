@@ -6,8 +6,9 @@ import { useCatalog } from '@/lib/catalog';
 import { useFetch } from '@/lib/api';
 import { useI18n } from '@/i18n';
 
-type Bucket = 'overdue' | 'attention' | 'onTrack' | 'done';
-const BUCKETS: { key: Bucket; tone: 'danger' | 'warning' | 'success' | 'accent' }[] = [
+type Bucket = 'all' | 'overdue' | 'attention' | 'onTrack' | 'done';
+const BUCKETS: { key: Bucket; tone: 'danger' | 'warning' | 'success' | 'accent' | 'neutral' }[] = [
+  { key: 'all', tone: 'neutral' },
   { key: 'overdue', tone: 'danger' },
   { key: 'attention', tone: 'warning' },
   { key: 'onTrack', tone: 'success' },
@@ -25,6 +26,7 @@ interface Project {
   spent: number;
   idleDays: number;
   reason: string;
+  bucket?: Exclude<Bucket, 'all'>;
 }
 interface Lic {
   id: string;
@@ -64,12 +66,13 @@ export function EaDashboard() {
   const ar = locale === 'ar';
   const [days, setDays] = useState(7);
   const [bucket, setBucket] = useState<Bucket | null>(null);
+  const [showAllTypes, setShowAllTypes] = useState(false);
   const res = useFetch<Dash>(`/dashboard/ea?days=${days}`);
   const d = res.data;
 
   // open on the bucket that matters most: the first one that has projects
   useEffect(() => {
-    if (d && bucket === null) setBucket(BUCKETS.find((b) => d.projects.counts[b.key] > 0)?.key ?? 'onTrack');
+    if (d && bucket === null) setBucket(BUCKETS.find((b) => b.key !== 'all' && d.projects.counts[b.key] > 0)?.key ?? 'all');
   }, [d, bucket]);
 
   if (res.error && !d) return <ErrorBox error={res.error} />;
@@ -80,6 +83,7 @@ export function EaDashboard() {
   const money = (n: number) => fmtNumber(Math.round(n));
   const shown = bucket ? d.projects.items[bucket] : [];
   const hidden = bucket ? d.projects.counts[bucket] - shown.length : 0;
+  const toneOf = (p: Project) => BUCKETS.find((b) => b.key === p.bucket)?.tone ?? 'neutral';
   const dueIn = (n: number | null) => (n === null ? '—' : n < 0 ? t('ea.late', { n: fmtNumber(-n) }) : n === 0 ? t('ea.today') : t('ea.inDays', { n: fmtNumber(n) }));
 
   return (
@@ -136,7 +140,7 @@ export function EaDashboard() {
                     <td>{money(p.spent)}</td>
                     <td>{t('ea.days', { n: fmtNumber(p.idleDays) })}</td>
                     <td>
-                      <span className="bunyan-badge" data-tone={BUCKETS.find((b) => b.key === bucket)?.tone}>
+                      <span className="bunyan-badge" data-tone={bucket === 'all' ? toneOf(p) : BUCKETS.find((b) => b.key === bucket)?.tone}>
                         {t(`ea.reason.${p.reason}`, { a: d.rules.adviceLateDays, c: d.rules.clarificationStaleDays, s: d.rules.notStartedLateDays })}
                       </span>
                     </td>
@@ -256,13 +260,24 @@ export function EaDashboard() {
           </div>
         </div>
         {d.repository.byType.length ? (
-          <ul className="pill-list" aria-label={t('ea.repo.byType')}>
-            {d.repository.byType.map((x) => (
-              <li key={x.typeKey}>
-                {typeName(x.typeKey)} · {fmtNumber(x.n)}
-              </li>
-            ))}
-          </ul>
+          <div className="ea-types">
+            <h4>{t('ea.repo.byType')}</h4>
+            <ul className="ea-type-grid" aria-label={t('ea.repo.byType')}>
+              {d.repository.byType.slice(0, showAllTypes ? undefined : 12).map((x) => (
+                <li key={x.typeKey}>
+                  <Link href={`/repository?type=${x.typeKey}`}>
+                    <strong>{fmtNumber(x.n)}</strong>
+                    <span>{typeName(x.typeKey)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {d.repository.byType.length > 12 ? (
+              <button type="button" className="bunyan-btn" data-variant="ghost" onClick={() => setShowAllTypes((v) => !v)}>
+                {showAllTypes ? t('ea.types.less') : t('ea.types.more', { n: fmtNumber(d.repository.byType.length - 12) })}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </section>

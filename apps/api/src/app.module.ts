@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AdminController } from './admin/admin.controller';
+import { ArchitectureController } from './architecture/architecture.controller';
+import { ArchitectureService } from './architecture/architecture.service';
 import { AuditService } from './audit/audit.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
@@ -65,6 +67,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       DecisionsController,
       KpisController,
       DashboardController,
+      ArchitectureController,
     ],
     providers: [
       { provide: CONFIG, useValue: config },
@@ -89,6 +92,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       DecisionsService,
       KpisService,
       DashboardService,
+      ArchitectureService,
       BackupService,
       IsolationService,
       SchedulerService,

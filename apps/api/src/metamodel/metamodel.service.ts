@@ -49,13 +49,21 @@ export class MetamodelService {
         [orgId, t.key, t.layer, t.en, t.ar, t.archimate, json(t.attributes)],
       );
     }
+    // a standard type whose layer changed since (data entities moved to the data layer) follows the catalogue
+    for (const t of OBJECT_TYPES) await q.query('update object_types set layer = $3 where org_id = $1 and key = $2 and is_standard and layer <> $3', [orgId, t.key, t.layer]);
     // types already stored get the attributes that the standard catalogue gained since (matched by key; nothing is removed or changed)
     for (const t of OBJECT_TYPES) {
       const row = (await q.query('select attributes from object_types where org_id = $1 and key = $2 and is_standard', [orgId, t.key])).rows[0];
       if (!row || !Array.isArray(row.attributes)) continue;
       const have = new Set(row.attributes.map((a: any) => a?.key));
       const missing = t.attributes.filter((a) => ADDED_LATER.includes(a.key) && !have.has(a.key));
-      if (missing.length) await q.query('update object_types set attributes = $3::jsonb where org_id = $1 and key = $2', [orgId, t.key, json([...row.attributes, ...missing])]);
+      // an added attribute whose options grew (for example a new source) is brought up to date; the other attributes are not touched
+      const merged = row.attributes.map((a: any) => {
+        const std = t.attributes.find((x) => x.key === a?.key && ADDED_LATER.includes(x.key));
+        return std && JSON.stringify(std.options ?? []) !== JSON.stringify(a.options ?? []) ? { ...a, options: std.options } : a;
+      });
+      const changed = JSON.stringify(merged) !== JSON.stringify(row.attributes);
+      if (missing.length || changed) await q.query('update object_types set attributes = $3::jsonb where org_id = $1 and key = $2', [orgId, t.key, json([...merged, ...missing])]);
     }
     for (const r of RELATIONSHIP_TYPES) {
       await q.query(

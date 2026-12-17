@@ -2,7 +2,7 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button, Empty, ErrorBox, Field, Icon, Loading, PageHead, Pager } from '@/components/ui';
 import { TypeBadge } from '@/components/common';
@@ -15,13 +15,19 @@ const LIMIT = 25;
 export default function RepositoryPage() {
     var _list_data;
     const { t, loc, fmtDate } = useI18n();
-    const { types, optionLabel, getType } = useCatalog();
+    const { types, optionLabel, getType, typeLayer } = useCatalog();
+    const layers = Array.from(new Set(types.map((x)=>x.layer)));
     const { can } = useMe();
     const router = useRouter();
     const [q, setQ] = useState('');
     const [debounced, setDebounced] = useState('');
-    const [type, setType] = useState('');
+    // the command centre links here with a filter already chosen
+    const sp = useSearchParams();
+    const [type, setType] = useState(sp.get('type') ?? '');
     const [status, setStatus] = useState('');
+    const [owner, setOwner] = useState(sp.get('owner') ?? '');
+    const [layer, setLayer] = useState(sp.get('layer') ?? '');
+    const owners = useFetch('/repository/owners');
     const [offset, setOffset] = useState(0);
     const [creating, setCreating] = useState(false);
     useEffect(()=>{
@@ -40,6 +46,8 @@ export default function RepositoryPage() {
     if (debounced) params.set('q', debounced);
     if (type) params.set('type', type);
     if (status) params.set('status', status);
+    if (owner) params.set('owner', owner);
+    if (layer) params.set('layer', layer);
     const list = useFetch("/repository/objects?".concat(params));
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
@@ -49,7 +57,7 @@ export default function RepositoryPage() {
                 lede: t('repo.lede'),
                 actions: can('repo.write') ? /*#__PURE__*/ _jsxs(Button, {
                     variant: "primary",
-                    onClick: ()=>setCreating(true),
+                    onClick: ()=>router.push('/metamodel?new=object'),
                     children: [
                         /*#__PURE__*/ _jsx(Icon, {
                             name: "plus"
@@ -98,6 +106,59 @@ export default function RepositoryPage() {
                                                 ")"
                                             ]
                                         }, x.key))
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('repo.layer'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: layer,
+                                onChange: (e)=>{
+                                    setLayer(e.target.value);
+                                    setOffset(0);
+                                },
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "",
+                                        children: t('common.all')
+                                    }),
+                                    layers.map((l)=>/*#__PURE__*/ _jsx("option", {
+                                            value: l,
+                                            children: t("layer.".concat(l))
+                                        }, l))
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('repo.owner'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: owner,
+                                onChange: (e)=>{
+                                    setOwner(e.target.value);
+                                    setOffset(0);
+                                },
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "",
+                                        children: t('common.all')
+                                    }),
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "-",
+                                        children: t('repo.noOwner')
+                                    }),
+                                    (owners.data || []).map((o)=>/*#__PURE__*/ _jsxs("option", {
+                                            value: o.owner,
+                                            children: [
+                                                o.owner,
+                                                " (",
+                                                o.n,
+                                                ")"
+                                            ]
+                                        }, o.owner))
                                 ]
                             })
                     }),
@@ -160,6 +221,10 @@ export default function RepositoryPage() {
                                             }),
                                             /*#__PURE__*/ _jsx("th", {
                                                 scope: "col",
+                                                children: t('repo.layer')
+                                            }),
+                                            /*#__PURE__*/ _jsx("th", {
+                                                scope: "col",
                                                 children: t('attr.owner')
                                             }),
                                             /*#__PURE__*/ _jsx("th", {
@@ -204,6 +269,9 @@ export default function RepositoryPage() {
                                                     children: /*#__PURE__*/ _jsx(TypeBadge, {
                                                         type: o.typeKey
                                                     })
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    children: t("layer.".concat(typeLayer(o.typeKey)))
                                                 }),
                                                 /*#__PURE__*/ _jsx("td", {
                                                     children: (_o_attributes_owner = o.attributes.owner) !== null && _o_attributes_owner !== void 0 ? _o_attributes_owner : /*#__PURE__*/ _jsx("span", {

@@ -10,6 +10,7 @@ import { ObjectFormDialog, formatAttribute } from '@/components/ObjectForm';
 import { RelationshipDialog } from '@/components/RelationshipDialog';
 import { ElementDecisions } from '@/components/ElementDecisions';
 import { ImpactPanel } from '@/components/ImpactPanel';
+import { RiskNotice } from '@/components/RiskNotice';
 import { api, useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useMe } from '@/lib/me';
@@ -27,6 +28,8 @@ export default function ObjectPage() {
     const [editing, setEditing] = useState(false);
     const [relating, setRelating] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [retiring, setRetiring] = useState(false);
+    const [retireReason, setRetireReason] = useState('');
     const [removing, setRemoving] = useState(null);
     if (obj.loading && !obj.data) return /*#__PURE__*/ _jsx(Loading, {});
     if (obj.error) return /*#__PURE__*/ _jsx(ErrorBox, {
@@ -41,6 +44,27 @@ export default function ObjectPage() {
         setRelating(false);
         if (r.routed && r.changeSetId && !r.seq) router.push("/governance/change-sets/".concat(r.changeSetId));
         else obj.reload();
+    }
+    async function retire() {
+        try {
+            const res = await api("/repository/objects/".concat(o.id), {
+                method: 'PUT',
+                body: {
+                    status: 'retired',
+                    baseVersion: o.version,
+                    retireReason
+                }
+            });
+            toast(res.routed ? t('repo.sentForApproval', {
+                number: res.number !== null && res.number !== void 0 ? res.number : ''
+            }) : t('repo.retired'));
+            setRetiring(false);
+            setRetireReason('');
+            if (res.routed && res.changeSetId) router.push("/governance/change-sets/".concat(res.changeSetId));
+            else obj.reload();
+        } catch (e) {
+            onError(e);
+        }
     }
     async function remove(kind, targetId) {
         try {
@@ -128,6 +152,16 @@ export default function ObjectPage() {
                                 t('repo.addRelationship')
                             ]
                         }),
+                        o.status === 'active' ? /*#__PURE__*/ _jsxs(Button, {
+                            onClick: ()=>setRetiring(true),
+                            children: [
+                                /*#__PURE__*/ _jsx(Icon, {
+                                    name: "clock"
+                                }),
+                                " ",
+                                t('repo.retire')
+                            ]
+                        }) : null,
                         /*#__PURE__*/ _jsxs(Button, {
                             variant: "danger",
                             onClick: ()=>setDeleting(true),
@@ -211,7 +245,10 @@ export default function ObjectPage() {
                                 }),
                                 (_o_type = o.type) === null || _o_type === void 0 ? void 0 : _o_type.attributes.map((a)=>/*#__PURE__*/ _jsx(FragmentRow, {
                                         label: attrLabel(a),
-                                        value: formatAttribute(a, o.attributes[a.key], t, optionLabel, fmtNumber)
+                                        value: a.key === 'owner' && o.ownerUnitId ? /*#__PURE__*/ _jsx(Link, {
+                                            href: "/repository/".concat(o.ownerUnitId),
+                                            children: o.attributes.owner
+                                        }) : formatAttribute(a, o.attributes[a.key], t, optionLabel, fmtNumber)
                                     }, a.key)),
                                 /*#__PURE__*/ _jsx("dt", {
                                     children: t('repo.updated')
@@ -276,6 +313,9 @@ export default function ObjectPage() {
                 ]
             }),
             /*#__PURE__*/ _jsx(ImpactPanel, {
+                id: id
+            }),
+            /*#__PURE__*/ _jsx(RiskNotice, {
                 id: id
             }),
             /*#__PURE__*/ _jsx(ElementDecisions, {
@@ -378,11 +418,59 @@ export default function ObjectPage() {
                     onClick: ()=>remove('object', o.id),
                     children: t('common.delete')
                 }),
-                children: /*#__PURE__*/ _jsx("p", {
-                    children: t('repo.deleteBody', {
-                        name: loc(o.name, o.nameAr),
-                        count: o.outgoing.length + o.incoming.length
-                    })
+                children: /*#__PURE__*/ _jsxs("div", {
+                    className: "stack",
+                    children: [
+                        /*#__PURE__*/ _jsx("p", {
+                            children: t('repo.deleteBody', {
+                                name: loc(o.name, o.nameAr),
+                                count: o.outgoing.length + o.incoming.length
+                            })
+                        }),
+                        /*#__PURE__*/ _jsx(RiskNotice, {
+                            id: o.id,
+                            compact: true
+                        }),
+                        /*#__PURE__*/ _jsx("p", {
+                            className: "small muted",
+                            children: t('repo.retireInstead')
+                        })
+                    ]
+                })
+            }) : null,
+            retiring ? /*#__PURE__*/ _jsx(Dialog, {
+                title: t('repo.retireTitle'),
+                onClose: ()=>setRetiring(false),
+                actions: /*#__PURE__*/ _jsx(Button, {
+                    variant: "primary",
+                    onClick: retire,
+                    disabled: retireReason.trim().length < 10,
+                    children: t('repo.retire')
+                }),
+                children: /*#__PURE__*/ _jsxs("div", {
+                    className: "stack",
+                    children: [
+                        /*#__PURE__*/ _jsx("p", {
+                            children: t('repo.retireBody', {
+                                name: loc(o.name, o.nameAr)
+                            })
+                        }),
+                        /*#__PURE__*/ _jsx(RiskNotice, {
+                            id: o.id,
+                            compact: true
+                        }),
+                        /*#__PURE__*/ _jsx("label", {
+                            htmlFor: "retire-reason",
+                            children: t('repo.retireReason')
+                        }),
+                        /*#__PURE__*/ _jsx("textarea", {
+                            id: "retire-reason",
+                            className: "field",
+                            rows: 3,
+                            value: retireReason,
+                            onChange: (e)=>setRetireReason(e.target.value)
+                        })
+                    ]
                 })
             }) : null,
             removing ? /*#__PURE__*/ _jsx(Dialog, {

@@ -22,10 +22,10 @@ import {
 const hasArabic = (s: string) => /[؀-ۿ]/.test(s);
 
 describe('metamodel catalogue (matches the Bunyan selected-points file)', () => {
-  it('has 55 object types', () => expect(OBJECT_TYPES).toHaveLength(55));
-  it('has 133 relationship types', () => expect(RELATIONSHIP_TYPES).toHaveLength(133));
+  it('has 57 object types', () => expect(OBJECT_TYPES).toHaveLength(57));
+  it('has 138 relationship types', () => expect(RELATIONSHIP_TYPES).toHaveLength(138));
   it('has 67 viewpoints', () => expect(VIEWPOINTS).toHaveLength(67));
-  it('has 45 definition-model components', () => expect(DEFINITION_COMPONENTS).toHaveLength(45));
+  it('has 47 definition-model components', () => expect(DEFINITION_COMPONENTS).toHaveLength(47));
 
   it('has unique keys everywhere', () => {
     for (const list of [OBJECT_TYPES, RELATIONSHIP_TYPES, VIEWPOINTS, DEFINITION_COMPONENTS]) {

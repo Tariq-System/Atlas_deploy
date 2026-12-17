@@ -29,7 +29,9 @@ export type NotificationKind =
   | 'decision_approved'
   | 'decision_rejected'
   | 'decision_returned'
-  | 'decision_revisit_due';
+  | 'decision_revisit_due'
+  | 'change_set_overdue'
+  | 'change_set_escalated';
 
 @Injectable()
 export class NotificationsService {

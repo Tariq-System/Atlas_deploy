@@ -56,7 +56,7 @@ export class RepositoryOps {
       }
       case 'update_object': {
         if (!isUuid(o.targetId)) throw notFound('object_not_found');
-        const cur = (await q.query('select type_key, attributes from objects where id = $1', [o.targetId])).rows[0];
+        const cur = (await q.query('select type_key, attributes, status from objects where id = $1', [o.targetId])).rows[0];
         if (!cur) throw notFound('object_not_found');
         const type = catalog.types.get(cur.type_key)!;
         const out: Record<string, any> = {};
@@ -69,6 +69,12 @@ export class RepositoryOps {
         if (p.status !== undefined) {
           if (p.status !== 'active' && p.status !== 'retired') throw badRequest('invalid_status');
           out.status = p.status;
+          // retiring an element keeps it in the repository, with the reason written down
+          if (p.status === 'retired' && cur.status !== 'retired') {
+            const why = str(p.retireReason, 500);
+            if (why.length < 10) throw badRequest('retire_reason_required');
+            out.retireReason = why;
+          }
         }
         if (p.attributes !== undefined) out.attributes = this.cleanAttributes(type.attributes, { ...(cur.attributes ?? {}), ...p.attributes }, true);
         if (!Object.keys(out).length) throw badRequest('nothing_to_change');
@@ -147,6 +153,7 @@ export class RepositoryOps {
            values ($1,$2,$3,$4,$5,$6::jsonb,$7,$7) returning *`,
           [a.orgId, p.typeKey, p.name, p.nameAr, p.description, json(p.attributes ?? {}), a.userId ?? null],
         );
+        await this.linkOwner(q, r.rows[0].id);
         await this.snapshot(q, r.rows[0], 'create', a, ctx.changeSetId);
         await this.audit.log(q, a, { action: 'object.created', entityType: 'object', entityId: r.rows[0].id, details: { type: p.typeKey, name: p.name, changeSet: ctx.changeSetId } });
         return { id: r.rows[0].id, kind: 'object' };
@@ -171,8 +178,10 @@ export class RepositoryOps {
             a.userId ?? null,
           ],
         );
-        await this.snapshot(q, r.rows[0], 'update', a, ctx.changeSetId);
-        await this.audit.log(q, a, { action: 'object.updated', entityType: 'object', entityId: cur.id, details: { fields: Object.keys(p), version: r.rows[0].version, changeSet: ctx.changeSetId } });
+        await this.linkOwner(q, cur.id);
+        const retiring = cur.status !== 'retired' && r.rows[0].status === 'retired';
+        await this.snapshot(q, r.rows[0], retiring ? 'retire' : 'update', a, ctx.changeSetId, retiring ? p.retireReason : undefined);
+        await this.audit.log(q, a, { action: retiring ? 'object.retired' : 'object.updated', entityType: 'object', entityId: cur.id, details: { fields: Object.keys(p), version: r.rows[0].version, changeSet: ctx.changeSetId, ...(retiring ? { reason: p.retireReason } : {}) } });
         return { id: cur.id, kind: 'object' };
       }
       case 'delete_object': {
@@ -220,7 +229,17 @@ export class RepositoryOps {
     throw new AppError(400, 'unknown_operation');
   }
 
-  private async snapshot(q: Q, row: any, action: string, a: Actor, changeSetId?: string): Promise<void> {
+  /** The owner written on an element points at the organization unit of that name (so a rename or merge of the unit reaches the element). */
+  private async linkOwner(q: Q, id: string): Promise<void> {
+    await q.query(
+      `update objects o set owner_unit_id = (
+         select u.id from objects u where u.type_key = 'organization_unit' and (u.name_ar = o.attributes->>'owner' or u.name = o.attributes->>'owner') order by u.created_at limit 1
+       ) where o.id = $1 and o.type_key <> 'organization_unit'`,
+      [id],
+    );
+  }
+
+  private async snapshot(q: Q, row: any, action: string, a: Actor, changeSetId?: string, retireReason?: string): Promise<void> {
     await q.query(
       'insert into object_versions(org_id, object_id, version, action, snapshot, changed_by, change_set_id) values ($1,$2,$3,$4,$5::jsonb,$6,$7)',
       [
@@ -228,7 +247,7 @@ export class RepositoryOps {
         row.id,
         row.version,
         action,
-        json({ typeKey: row.type_key, name: row.name, nameAr: row.name_ar, description: row.description, status: row.status, attributes: row.attributes }),
+        json({ typeKey: row.type_key, name: row.name, nameAr: row.name_ar, description: row.description, status: row.status, attributes: row.attributes, ...(retireReason ? { retireReason } : {}) }),
         a.userId ?? null,
         changeSetId ?? null,
       ],

@@ -32,7 +32,8 @@ export const ATTR_SOURCING: AttributeDef = {
   type: 'enum',
   options: [
     opt('local_application', 'Local application', 'تطبيق محلي'),
-    opt('local_database', 'Local database imported from outside', 'قاعدة بيانات محلية مستوردة من الخارج'),
+    opt('local_database', 'Local database', 'قاعدة بيانات محلية'),
+    opt('external_database', 'External database', 'قاعدة بيانات خارجية'),
     opt('external_integration', 'Integration with external systems', 'تكامل مع أنظمة خارجية'),
     opt('user_entry', 'Entered by a user', 'إدخال بواسطة مستخدم'),
     opt('file_import', 'Loaded from a file', 'إدخال عن طريق ملف'),
@@ -103,7 +104,9 @@ const rows: Row[] = [
   ['application_process', 'application', 'Application process', 'عملية تطبيقية', 'Application Process', [ATTR_OWNER]],
   ['application_event', 'application', 'Application event', 'حدث تطبيقي', 'Application Event', [ATTR_OWNER]],
   ['application_service', 'application', 'Application service', 'خدمة تطبيقية', 'Application Service', [ATTR_OWNER, ATTR_LIFECYCLE]],
-  ['data_object', 'application', 'Data object', 'كيان بيانات', 'Data Object', [ATTR_OWNER, ATTR_CLASSIFICATION, ATTR_SOURCING]],
+  ['data_object', 'data', 'Data object', 'كيان بيانات', 'Data Object', [ATTR_OWNER, ATTR_CLASSIFICATION, ATTR_SOURCING]],
+  ['data_store', 'data', 'Data store', 'مخزن بيانات', 'Data Store', [ATTR_OWNER, ATTR_LIFECYCLE, ATTR_CLASSIFICATION, ATTR_SOURCING]],
+  ['data_domain', 'data', 'Data domain', 'مجال بيانات', 'Data Domain', [ATTR_OWNER, ATTR_CLASSIFICATION]],
   // Technology (10)
   ['node', 'technology', 'Node', 'عقدة', 'Node', [...IT, ATTR_VENDOR]],
   ['device', 'technology', 'Device', 'جهاز', 'Device', [...IT, ATTR_VENDOR]],

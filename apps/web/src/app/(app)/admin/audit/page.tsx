@@ -36,6 +36,8 @@ export default function AuditPage() {
     const [detail, setDetail] = useState(null);
     const [verifying, setVerifying] = useState(false);
     const [verification, setVerification] = useState(null);
+    const [retiring, setRetiring] = useState(null);
+    const [retireReason, setRetireReason] = useState('');
     const params = new URLSearchParams({
         limit: String(LIMIT),
         offset: String(offset)
@@ -64,6 +66,20 @@ export default function AuditPage() {
             toast(t('audit.checkpointCreated', {
                 n: (_r_seq = r === null || r === void 0 ? void 0 : r.seq) !== null && _r_seq !== void 0 ? _r_seq : ''
             }));
+            setVerification(await api('/admin/audit/verify'));
+        } catch (e) {
+            onError(e);
+        }
+    }
+    async function retire() {
+        try {
+            await api("/admin/audit/checkpoints/".concat(retiring.id, "/retire"), {
+                method: 'POST',
+                body: { reason: retireReason }
+            });
+            toast(t('audit.retired'));
+            setRetiring(null);
+            setRetireReason('');
             setVerification(await api('/admin/audit/verify'));
         } catch (e) {
             onError(e);
@@ -123,7 +139,7 @@ export default function AuditPage() {
                                     seq: fmtNumber(state.headSeq),
                                     time: fmtDateTime(state.verifiedAt),
                                     n: fmtNumber(state.entries)
-                                }) : t('audit.brokenAt', {
+                                }) : t(state.firstBadCheckpointId ? 'audit.brokenAtCheckpoint' : 'audit.brokenAt', {
                                     seq: (_state_firstBadSeq = state.firstBadSeq) !== null && _state_firstBadSeq !== void 0 ? _state_firstBadSeq : '—',
                                     reason: t("audit.reason.".concat((_state_reason = state.reason) !== null && _state_reason !== void 0 ? _state_reason : 'checkpoint_mismatch'))
                                 })
@@ -141,6 +157,74 @@ export default function AuditPage() {
                         className: "small",
                         children: t('audit.checkpointHelp')
                     }),
+                    state && state.checkpoints && state.checkpoints.length ? /*#__PURE__*/ _jsx("div", {
+                        className: "table-scroll",
+                        children: /*#__PURE__*/ _jsxs("table", {
+                            className: "data-table",
+                            children: [
+                                /*#__PURE__*/ _jsx("thead", {
+                                    children: /*#__PURE__*/ _jsxs("tr", {
+                                        children: [
+                                            /*#__PURE__*/ _jsx("th", { scope: "col", children: t('audit.entry') }),
+                                            /*#__PURE__*/ _jsx("th", { scope: "col", children: t('audit.cpSigned') }),
+                                            /*#__PURE__*/ _jsx("th", { scope: "col", children: t('audit.cpStatus') }),
+                                            /*#__PURE__*/ _jsx("th", { scope: "col", children: /*#__PURE__*/ _jsx("span", { className: "sr-only", children: t('common.actions') }) })
+                                        ]
+                                    })
+                                }),
+                                /*#__PURE__*/ _jsx("tbody", {
+                                    children: state.checkpoints.map((c)=>/*#__PURE__*/ _jsxs("tr", {
+                                            id: "cp-".concat(c.id),
+                                            children: [
+                                                /*#__PURE__*/ _jsx("td", { children: fmtNumber(c.seq) }),
+                                                /*#__PURE__*/ _jsx("td", { children: fmtDateTime(c.signedAt) }),
+                                                /*#__PURE__*/ _jsxs("td", {
+                                                    children: [
+                                                        /*#__PURE__*/ _jsx(Badge, {
+                                                            tone: c.status === 'ok' ? 'success' : c.status === 'retired' ? 'neutral' : 'danger',
+                                                            children: t("audit.cp.".concat(c.status))
+                                                        }),
+                                                        c.retiredReason ? /*#__PURE__*/ _jsxs("span", { className: "small", children: [' ', c.retiredReason] }) : null
+                                                    ]
+                                                }),
+                                                /*#__PURE__*/ _jsx("td", {
+                                                    children: c.status === 'bad_signature' && state.chainOk ? /*#__PURE__*/ _jsx(Button, {
+                                                        onClick: ()=>setRetiring(c),
+                                                        children: t('audit.retire')
+                                                    }) : null
+                                                })
+                                            ]
+                                        }, c.id))
+                                })
+                            ]
+                        })
+                    }) : null,
+                    retiring ? /*#__PURE__*/ _jsx(Dialog, {
+                        title: t('audit.retireTitle', { n: fmtNumber(retiring.seq) }),
+                        onClose: ()=>setRetiring(null),
+                        children: /*#__PURE__*/ _jsxs("div", {
+                            className: "stack",
+                            children: [
+                                /*#__PURE__*/ _jsx("p", { className: "small", children: t('audit.retireHelp') }),
+                                /*#__PURE__*/ _jsx(Field, {
+                                    label: t('audit.retireReason'),
+                                    children: (id)=>/*#__PURE__*/ _jsx("textarea", {
+                                            id: id,
+                                            className: "field",
+                                            rows: 3,
+                                            value: retireReason,
+                                            onChange: (e)=>setRetireReason(e.target.value)
+                                        })
+                                }),
+                                /*#__PURE__*/ _jsx(Button, {
+                                    variant: "primary",
+                                    onClick: retire,
+                                    disabled: retireReason.trim().length < 10,
+                                    children: t('audit.retire')
+                                })
+                            ]
+                        })
+                    }) : null,
                     /*#__PURE__*/ _jsxs("div", {
                         className: "row",
                         children: [

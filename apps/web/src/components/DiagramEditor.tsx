@@ -752,6 +752,7 @@ function Editor(param) {
         ]
     });
 }
+const ALL_RELATIONS = ['composition', 'aggregation', 'assignment', 'realization', 'serving', 'access', 'influence', 'association', 'triggering', 'flow', 'specialization'];
 /** Choose the relation for a new connection: only relations the metamodel allows are offered. */ function ConnectDialog(param) {
     let { source, target, onClose, onCreated } = param;
     const { t, loc } = useI18n();
@@ -849,12 +850,21 @@ function Editor(param) {
                                     value: "",
                                     children: "—"
                                 }),
-                                allowed.map((a)=>/*#__PURE__*/ _jsx("option", {
-                                        value: a.relation,
-                                        children: t("rel.".concat(a.relation))
-                                    }, a.relation))
+                                // every kind is listed (composition included); the ones the metamodel does not allow between these two types are greyed out
+                                ALL_RELATIONS.map((rel)=>{
+                                    const ok = allowed.some((a)=>a.relation === rel);
+                                    return /*#__PURE__*/ _jsx("option", {
+                                        value: rel,
+                                        disabled: !ok,
+                                        children: ok ? t("rel.".concat(rel)) : t('rel.notAllowed', { name: t("rel.".concat(rel)) })
+                                    }, rel);
+                                })
                             ]
                         })
+                }) : null,
+                allowed && allowed.length > 0 && !allowed.some((a)=>a.relation === 'composition') ? /*#__PURE__*/ _jsx("p", {
+                    className: "small muted",
+                    children: t('rel.compositionNote')
                 }) : null,
                 error ? /*#__PURE__*/ _jsx("div", {
                     className: "banner",
