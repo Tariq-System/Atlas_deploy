@@ -857,6 +857,13 @@ const policyOperations = `
 alter table governance_policy add column governed_ops jsonb not null default '["create_object","update_object","delete_object","create_relationship","delete_relationship"]'::jsonb;
 `;
 
+/** The physical layer folds into technology (migration 20): types, viewpoints and definition components follow. */
+const foldPhysicalLayer = `
+update object_types set layer = 'technology' where layer = 'physical';
+update viewpoints set domain = 'technology' where domain = 'physical';
+update definition_components set domain = 'technology' where domain = 'physical';
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -877,4 +884,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 17, name: 'owner_reference', sql: ownerReference },
   { version: 18, name: 'change_set_escalation', sql: changeSetEscalation },
   { version: 19, name: 'policy_operations', sql: policyOperations },
+  { version: 20, name: 'fold_physical_layer', sql: foldPhysicalLayer },
 ];

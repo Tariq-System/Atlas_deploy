@@ -56,9 +56,9 @@ export const DEFINITION_COMPONENTS: DefinitionComponentDef[] = [
   c('technology_behavior', 'Technology behavior', 'السلوك التقني', 'technology', ['technology_function', 'technology_process']),
   c('artifact', 'Artifact', 'الأثر التقني', 'technology', ['artifact']),
   // Physical (3)
-  c('equipment', 'Equipment', 'المعدّات', 'physical', ['equipment']),
-  c('facility', 'Facility', 'المنشأة', 'physical', ['facility']),
-  c('distribution_network', 'Distribution network', 'شبكة التوزيع', 'physical', ['distribution_network']),
+  c('equipment', 'Equipment', 'المعدّات', 'technology', ['equipment']),
+  c('facility', 'Facility', 'المنشأة', 'technology', ['facility']),
+  c('distribution_network', 'Distribution network', 'شبكة التوزيع', 'technology', ['distribution_network']),
   // Implementation and migration (4)
   c('work_package_event', 'Work package and event', 'حزمة العمل والحدث', 'implementation', ['work_package', 'implementation_event']),
   c('deliverable', 'Deliverable', 'المخرَج', 'implementation', ['deliverable']),

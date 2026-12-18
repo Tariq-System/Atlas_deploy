@@ -2,7 +2,7 @@
 import { useId } from 'react';
 import { useI18n } from '@/i18n';
 
-const LAYERS = ['motivation', 'strategy', 'business', 'application', 'data', 'technology', 'physical', 'implementation', 'other'];
+const LAYERS = ['motivation', 'strategy', 'business', 'application', 'data', 'technology', 'implementation', 'other'];
 
 /** The "!" mark: the explanation (20 words at most) appears when the pointer rests on it or when it has keyboard focus. */
 export function InfoTip({ text, label }: { text: string; label: string }) {

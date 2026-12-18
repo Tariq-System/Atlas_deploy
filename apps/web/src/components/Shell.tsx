@@ -68,6 +68,11 @@ const NAV = [
                 icon: 'grid'
             },
             {
+                href: '/viewpoints',
+                label: 'nav.vpcatalog',
+                icon: 'compass'
+            },
+            {
                 href: '/impact',
                 label: 'nav.impact',
                 icon: 'route'

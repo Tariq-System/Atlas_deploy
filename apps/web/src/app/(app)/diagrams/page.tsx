@@ -43,6 +43,14 @@ export default function DiagramsPage() {
         name,
         creating
     ]);
+    // the viewpoint catalogue links here with a viewpoint already chosen
+    useEffect(()=>{
+        const vp = new URLSearchParams(window.location.search).get('viewpoint');
+        if (vp && can('diagram.write')) {
+            setViewpoint(vp);
+            setCreating(true);
+        }
+    }, []);
     const sameName = nameMatches.find((m)=>m.match === 'exact');
     async function create(e) {
         e.preventDefault();

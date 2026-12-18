@@ -6,7 +6,7 @@ import { useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/i18n';
 import { Button, Dialog, Field, useErrorToast, useToast } from './ui';
 
-const LAYERS = ['motivation', 'strategy', 'business', 'application', 'data', 'technology', 'physical', 'implementation', 'other'];
+const LAYERS = ['motivation', 'strategy', 'business', 'application', 'data', 'technology', 'implementation', 'other'];
 const ATTR_KINDS = ['text', 'longtext', 'number', 'date', 'boolean', 'enum'];
 
 /** One submit button that lives in the dialog footer and sends the form beside it. */

@@ -20,7 +20,6 @@ const LAYERS = [
     'application',
     'data',
     'technology',
-    'physical',
     'implementation',
     'other'
 ];

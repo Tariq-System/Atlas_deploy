@@ -7,6 +7,7 @@ import { api, useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { errorMessage, useI18n } from '@/i18n';
 import { Dialog, Field, useToast } from './ui';
+import { ObjectRelations } from './ObjectRelations';
 /** Attribute input matching the attribute type. Values are kept in their real types (number, boolean, text). */ export function AttributeInput(param) {
     let { def, value, onChange, id } = param;
     const { t } = useI18n();
@@ -108,6 +109,8 @@ export function ObjectFormDialog(param) {
     var _object_attributes;
     const [attrs, setAttrs] = useState((_object_attributes = object === null || object === void 0 ? void 0 : object.attributes) !== null && _object_attributes !== void 0 ? _object_attributes : {});
     const [changeSetId, setChangeSetId] = useState('');
+    // the relationships chosen while the element is created: { other, relation, dir: 'out' | 'in' }
+    const [rels, setRels] = useState([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     const policy = useFetch('/governance/policy');
@@ -204,7 +207,10 @@ export function ObjectFormDialog(param) {
         typeKey
     ]);
     useEffect(()=>{
-        if (mode === 'create') setAttrs({});
+        if (mode === 'create') {
+            setAttrs({});
+            setRels([]);
+        }
     }, [
         typeKey,
         mode
@@ -230,19 +236,70 @@ export function ObjectFormDialog(param) {
                     changeSetId: csId
                 } : {}
             };
-            const res = mode === 'create' ? await api('/repository/objects', {
-                method: 'POST',
-                body: {
-                    typeKey,
-                    ...base
+            const relItems = mode === 'create' ? rels.filter((r)=>r.relation) : [];
+            let res;
+            if (relItems.length) {
+                // the element and its relationships travel together: in one change set when it is reviewed, else one after the other
+                let csId2 = csId;
+                let ownCs = false;
+                if (!csId2 && governed) {
+                    const made = await api('/governance/change-sets', {
+                        method: 'POST',
+                        body: {
+                            title: t('repo.autoSetTitle', { name }),
+                            description: t('repo.autoSetPurpose', { name, n: relItems.length })
+                        }
+                    });
+                    csId2 = made.id;
+                    ownCs = true;
                 }
-            }) : await api("/repository/objects/".concat(object.id), {
-                method: 'PUT',
-                body: {
-                    ...base,
-                    baseVersion: object.version
+                if (csId2) {
+                    res = await api('/repository/objects', {
+                        method: 'POST',
+                        body: { typeKey, ...base, changeSetId: csId2 }
+                    });
+                    for (const r of relItems){
+                        await api('/repository/relationships', {
+                            method: 'POST',
+                            body: {
+                                relation: r.relation,
+                                ...r.dir === 'out' ? { sourceRef: res.seq, targetId: r.other.id } : { sourceId: r.other.id, targetRef: res.seq },
+                                changeSetId: csId2
+                            }
+                        });
+                    }
+                    if (ownCs) {
+                        await api("/governance/change-sets/".concat(csId2, "/transition"), { method: 'POST', body: { transition: 'submit' } });
+                        const cs = await api("/governance/change-sets/".concat(csId2));
+                        res = { ...res, routed: true, number: cs.number };
+                    }
+                } else {
+                    res = await api('/repository/objects', { method: 'POST', body: { typeKey, ...base } });
+                    for (const r of relItems){
+                        await api('/repository/relationships', {
+                            method: 'POST',
+                            body: {
+                                relation: r.relation,
+                                ...r.dir === 'out' ? { sourceId: res.id, targetId: r.other.id } : { sourceId: r.other.id, targetId: res.id }
+                            }
+                        });
+                    }
                 }
-            });
+            } else {
+                res = mode === 'create' ? await api('/repository/objects', {
+                    method: 'POST',
+                    body: {
+                        typeKey,
+                        ...base
+                    }
+                }) : await api("/repository/objects/".concat(object.id), {
+                    method: 'PUT',
+                    body: {
+                        ...base,
+                        baseVersion: object.version
+                    }
+                });
+            }
             var _res_number;
             toast(res.seq ? t('cs.itemAdded') : res.routed ? t('repo.sentForApproval', {
                 number: (_res_number = res.number) !== null && _res_number !== void 0 ? _res_number : ''
@@ -281,6 +338,17 @@ export function ObjectFormDialog(param) {
                         children: t('repo.governedNotice')
                     })
                 }) : null,
+                /*#__PURE__*/ _jsx(Field, {
+                    label: t('repo.uniqueId'),
+                    hint: mode === 'create' ? t('repo.uniqueIdHint') : undefined,
+                    children: (id)=>/*#__PURE__*/ _jsx("input", {
+                            id: id,
+                            className: "field mono",
+                            dir: "ltr",
+                            readOnly: true,
+                            value: object?.id ?? t('repo.uniqueIdAuto')
+                        })
+                }),
                 /*#__PURE__*/ _jsxs("div", {
                     className: "form-grid two",
                     children: [
@@ -434,8 +502,9 @@ export function ObjectFormDialog(param) {
                     className: "plain",
                     children: [
                         /*#__PURE__*/ _jsx("legend", {
-                            children: t('repo.attributes')
+                            children: t('repo.attributesOf', { type: loc(type.nameEn, type.nameAr) })
                         }),
+                        mode === 'create' ? /*#__PURE__*/ _jsx("p", { className: "small muted", children: t('repo.attributesFollowType') }) : null,
                         /*#__PURE__*/ _jsx("div", {
                             className: "form-grid",
                             children: type.attributes.map((d)=>/*#__PURE__*/ _jsx(Field, {
@@ -489,6 +558,7 @@ export function ObjectFormDialog(param) {
                         })
                     ]
                 }) : null,
+                mode === 'create' ? /*#__PURE__*/ _jsx(ObjectRelations, { typeKey: typeKey, rels: rels, setRels: setRels }) : null,
                 ((_drafts_data = drafts.data) === null || _drafts_data === void 0 ? void 0 : _drafts_data.rows.length) ? /*#__PURE__*/ _jsx(Field, {
                     label: t('repo.addToChangeSet'),
                     hint: t('repo.addToChangeSetHint'),

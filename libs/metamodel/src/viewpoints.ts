@@ -29,7 +29,7 @@ export const VIEWPOINTS: ViewpointDef[] = [
   vp('technology', 'Technology', 'البنية التقنية', 'technology', 'archimate', TECH),
   vp('information_structure', 'Information structure', 'هيكل المعلومات', 'application', 'archimate', ['business_object', 'data_object', 'artifact']),
   vp('service_realization', 'Service realization', 'تحقيق الخدمات', 'business', 'archimate', ['business_service', 'business_process', 'application_service', 'application_component', 'technology_service']),
-  vp('physical', 'Physical', 'المنظور المادي', 'physical', 'archimate', ['equipment', 'facility', 'distribution_network', 'node', 'location']),
+  vp('physical', 'Physical', 'المنظور المادي', 'technology', 'archimate', ['equipment', 'facility', 'distribution_network', 'node', 'location']),
   vp('layered', 'Layered', 'منظور الطبقات', 'cross', 'archimate', [...BUS, ...APP, ...TECH]),
   vp('stakeholder', 'Stakeholder', 'أصحاب المصلحة', 'motivation', 'archimate', ['stakeholder', 'driver', 'assessment', 'goal']),
   vp('goal_realization', 'Goal realization', 'تحقيق الأهداف', 'motivation', 'archimate', ['goal', 'outcome', 'principle', 'requirement', 'constraint']),

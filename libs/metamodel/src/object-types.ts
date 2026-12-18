@@ -119,9 +119,9 @@ const rows: Row[] = [
   ['technology_service', 'technology', 'Technology service', 'خدمة تقنية', 'Technology Service', [ATTR_OWNER, ATTR_LIFECYCLE]],
   ['artifact', 'technology', 'Artifact', 'أثر تقني', 'Artifact', [ATTR_OWNER, ATTR_VERSION]],
   // Physical (3)
-  ['equipment', 'physical', 'Equipment', 'معدّات', 'Equipment', [ATTR_OWNER, ATTR_COST]],
-  ['facility', 'physical', 'Facility', 'منشأة', 'Facility', [ATTR_OWNER, ATTR_COST]],
-  ['distribution_network', 'physical', 'Distribution network', 'شبكة توزيع', 'Distribution Network', [ATTR_OWNER]],
+  ['equipment', 'technology', 'Equipment', 'معدّات', 'Equipment', [ATTR_OWNER, ATTR_COST]],
+  ['facility', 'technology', 'Facility', 'منشأة', 'Facility', [ATTR_OWNER, ATTR_COST]],
+  ['distribution_network', 'technology', 'Distribution network', 'شبكة توزيع', 'Distribution Network', [ATTR_OWNER]],
   // Implementation and migration (5)
   ['work_package', 'implementation', 'Work package', 'حزمة عمل', 'Work Package', [ATTR_OWNER, ATTR_PRIORITY, ATTR_TARGET_DATE, ATTR_COST]],
   ['deliverable', 'implementation', 'Deliverable', 'مخرَج', 'Deliverable', [ATTR_OWNER, ATTR_TARGET_DATE]],

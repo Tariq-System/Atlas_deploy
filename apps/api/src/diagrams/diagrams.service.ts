@@ -34,7 +34,6 @@ const LAYER_FILL: Record<string, { fill: string; stroke: string; text: string }>
   business: { fill: '#ece9fb', stroke: '#6f5fd8', text: '#43359a' },
   application: { fill: '#dff3f1', stroke: '#17998a', text: '#0c5a50' },
   technology: { fill: '#e0f5ea', stroke: '#157a47', text: '#11663a' },
-  physical: { fill: '#e0f5ea', stroke: '#157a47', text: '#11663a' },
   implementation: { fill: '#fdf1d3', stroke: '#c27a00', text: '#7c4a00' },
   other: { fill: '#eaeff6', stroke: '#76859e', text: '#46566e' },
 };

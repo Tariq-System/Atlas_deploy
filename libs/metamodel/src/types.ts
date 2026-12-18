@@ -5,7 +5,6 @@ export type Layer =
   | 'application'
   | 'data'
   | 'technology'
-  | 'physical'
   | 'implementation'
   | 'other';
 
@@ -16,7 +15,6 @@ export const LAYERS: Layer[] = [
   'application',
   'data',
   'technology',
-  'physical',
   'implementation',
   'other',
 ];
@@ -28,7 +26,6 @@ export const LAYER_NAMES: Record<Layer, { en: string; ar: string }> = {
   application: { en: 'Application architecture', ar: 'بنية التطبيقات' },
   data: { en: 'Data architecture', ar: 'بنية البيانات' },
   technology: { en: 'Technology architecture', ar: 'البنية التقنية' },
-  physical: { en: 'Physical', ar: 'البنية المادية' },
   implementation: { en: 'Implementation and migration', ar: 'التنفيذ والانتقال' },
   other: { en: 'Composite and organization', ar: 'العناصر المركّبة والتنظيمية' },
 };

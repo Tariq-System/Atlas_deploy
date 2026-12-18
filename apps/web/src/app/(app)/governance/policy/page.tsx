@@ -13,7 +13,6 @@ const LAYERS = [
     'business',
     'application',
     'technology',
-    'physical',
     'implementation',
     'other'
 ];

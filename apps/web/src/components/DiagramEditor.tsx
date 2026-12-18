@@ -58,7 +58,7 @@ function ObjectNode(param) {
 const nodeTypes = {
     bunyan: ObjectNode
 };
-const LEGEND_LAYERS = ['motivation', 'strategy', 'business', 'application', 'data', 'technology', 'physical', 'implementation', 'other'];
+const LEGEND_LAYERS = ['motivation', 'strategy', 'business', 'application', 'data', 'technology', 'implementation', 'other'];
 /** The colour key of the canvas: each colour in use, what the layer means, and the element types of that layer drawn here. */
 function DiagramLegend({ objects }) {
     const { t } = useI18n();
