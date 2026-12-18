@@ -180,6 +180,7 @@ export class MetamodelService {
       const counts = new Map(objs.map((r) => [r.type_key, Number(r.n)]));
       return (await q.query('select key, name_en as "nameEn", name_ar as "nameAr", domain, origin, types from viewpoints order by origin, name_en')).rows.map((v) => ({
         ...v,
+        isStandard: VIEWPOINTS.some((x) => x.key === v.key),
         ...coverage(v.types as string[], counts),
       }));
     });
@@ -192,6 +193,7 @@ export class MetamodelService {
       const comps = (await q.query('select key, name_en as "nameEn", name_ar as "nameAr", domain, types from definition_components order by domain, name_en')).rows;
       return comps.map((c) => ({
         ...c,
+        isStandard: DEFINITION_COMPONENTS.some((x) => x.key === c.key),
         ...coverage(c.types as string[], counts),
       }));
     });
@@ -313,6 +315,208 @@ export class MetamodelService {
       );
       await this.audit.log(q, this.auth.actor(ctx), { action: 'metamodel.relationship_type_created', entityType: 'relationship_type', entityId: key });
       return { key };
+    });
+  }
+
+  // ------------------------------------------------- edit and delete (metamodel.manage)
+
+  private async logChange(q: Q, ctx: AuthCtx, action: string, entityType: string, entityId: string, details?: Record<string, unknown>) {
+    await this.audit.log(q, this.auth.actor(ctx), { action, entityType, entityId, details });
+  }
+
+  private cleanNames(input: { nameEn?: unknown; nameAr?: unknown }) {
+    const en = String(input?.nameEn ?? '').trim().slice(0, 100);
+    const ar = String(input?.nameAr ?? '').trim().slice(0, 100);
+    if (!en || !ar) throw badRequest('missing_names');
+    return { en, ar };
+  }
+
+  /** Rename a type, or move a custom type to another layer (the layer of a standard type follows the catalogue). */
+  async updateObjectType(ctx: AuthCtx, key: string, input: { nameEn?: string; nameAr?: string; layer?: string }) {
+    const { en, ar } = this.cleanNames(input);
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select layer, is_standard from object_types where key = $1', [key])).rows[0];
+      if (!row) throw notFound('type_not_found');
+      let layer = row.layer;
+      if (input.layer !== undefined && input.layer !== row.layer) {
+        if (row.is_standard) throw conflict('standard_layer_locked');
+        if (!LAYERS.includes(input.layer as any)) throw badRequest('invalid_layer');
+        layer = input.layer;
+      }
+      await q.query('update object_types set name_en = $2, name_ar = $3, layer = $4 where key = $1', [key, en, ar, layer]);
+      await this.logChange(q, ctx, 'metamodel.object_type_updated', 'object_type', key, { nameEn: en, layer });
+      return { ok: true };
+    });
+  }
+
+  /** A type is deleted only when it is not standard and nothing depends on it. */
+  async deleteObjectType(ctx: AuthCtx, key: string) {
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select is_standard from object_types where key = $1', [key])).rows[0];
+      if (!row) throw notFound('type_not_found');
+      if (row.is_standard) throw conflict('standard_type_locked');
+      const objects = Number((await q.query('select count(*)::int as n from objects where type_key = $1', [key])).rows[0].n);
+      if (objects) throw conflict('type_in_use', { objects });
+      const rules = Number((await q.query('select count(*)::int as n from relationship_types where source_type = $1 or target_type = $1', [key])).rows[0].n);
+      if (rules) throw conflict('type_has_relationship_types', { relationshipTypes: rules });
+      await q.query('delete from object_types where key = $1', [key]);
+      await this.logChange(q, ctx, 'metamodel.object_type_deleted', 'object_type', key);
+      return { ok: true };
+    });
+  }
+
+  async updateAttribute(ctx: AuthCtx, typeKey: string, attrKey: string, input: Partial<AttributeDef>) {
+    const { en, ar } = this.cleanNames({ nameEn: input?.en, nameAr: input?.ar });
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select attributes from object_types where key = $1', [typeKey])).rows[0];
+      if (!row) throw notFound('type_not_found');
+      const attrs: AttributeDef[] = row.attributes;
+      const at = attrs.findIndex((a) => a.key === attrKey);
+      if (at < 0) throw notFound('attribute_not_found');
+      const cur = attrs[at];
+      const type = (input.type ?? cur.type) as AttributeDef['type'];
+      if (!['text', 'longtext', 'number', 'date', 'boolean', 'enum'].includes(type)) throw badRequest('invalid_attribute_type');
+      if (type !== cur.type) {
+        // the kind of an attribute changes only while no element holds a value for it
+        const used = Number((await q.query("select count(*)::int as n from objects where type_key = $1 and attributes ? $2", [typeKey, attrKey])).rows[0].n);
+        if (used) throw conflict('attribute_in_use', { objects: used });
+      }
+      const options = type === 'enum' ? (input.options ?? cur.options) : undefined;
+      if (type === 'enum' && !options?.length) throw badRequest('enum_needs_options');
+      attrs[at] = { ...cur, en, ar, type, required: input.required === undefined ? cur.required : !!input.required, options };
+      await q.query('update object_types set attributes = $2::jsonb where key = $1', [typeKey, json(attrs)]);
+      await this.logChange(q, ctx, 'metamodel.attribute_updated', 'object_type', typeKey, { attribute: attrKey });
+      return { ok: true };
+    });
+  }
+
+  /** An attribute is removed when it is not part of the standard catalogue or an applied template, and no element holds a value for it. */
+  async deleteAttribute(ctx: AuthCtx, typeKey: string, attrKey: string) {
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select attributes from object_types where key = $1', [typeKey])).rows[0];
+      if (!row) throw notFound('type_not_found');
+      const attrs: AttributeDef[] = row.attributes;
+      if (!attrs.some((a) => a.key === attrKey)) throw notFound('attribute_not_found');
+      const applied = (await q.query('select template_key from applied_templates')).rows.map((r) => r.template_key);
+      const fromStandard = OBJECT_TYPES.find((t) => t.key === typeKey)?.attributes.some((a) => a.key === attrKey) ?? false;
+      const fromTemplate = EXTENSION_TEMPLATES.some((t) => applied.includes(t.key) && (t.extraAttributes.some((e) => e.type === typeKey && e.attributes.some((a) => a.key === attrKey)) || t.objectTypes.some((o) => o.key === typeKey && o.attributes.some((a) => a.key === attrKey))));
+      if (fromStandard || fromTemplate) throw conflict('attribute_is_standard');
+      const used = Number((await q.query('select count(*)::int as n from objects where type_key = $1 and attributes ? $2', [typeKey, attrKey])).rows[0].n);
+      if (used) throw conflict('attribute_in_use', { objects: used });
+      await q.query('update object_types set attributes = $2::jsonb where key = $1', [typeKey, json(attrs.filter((a) => a.key !== attrKey))]);
+      await this.logChange(q, ctx, 'metamodel.attribute_deleted', 'object_type', typeKey, { attribute: attrKey });
+      return { ok: true };
+    });
+  }
+
+  async updateRelationshipType(ctx: AuthCtx, key: string, input: { nameEn?: string; nameAr?: string }) {
+    const { en, ar } = this.cleanNames(input);
+    return this.db.tx(ctx, async (q) => {
+      if (!(await q.query('select 1 from relationship_types where key = $1', [key])).rows.length) throw notFound('relationship_type_not_found');
+      await q.query('update relationship_types set name_en = $2, name_ar = $3 where key = $1', [key, en, ar]);
+      await this.logChange(q, ctx, 'metamodel.relationship_type_updated', 'relationship_type', key);
+      return { ok: true };
+    });
+  }
+
+  async deleteRelationshipType(ctx: AuthCtx, key: string) {
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select is_standard from relationship_types where key = $1', [key])).rows[0];
+      if (!row) throw notFound('relationship_type_not_found');
+      if (row.is_standard) throw conflict('standard_relationship_type_locked');
+      const used = Number((await q.query('select count(*)::int as n from relationships where type_key = $1', [key])).rows[0].n);
+      if (used) throw conflict('relationship_type_in_use', { relationships: used });
+      await q.query('delete from relationship_types where key = $1', [key]);
+      await this.logChange(q, ctx, 'metamodel.relationship_type_deleted', 'relationship_type', key);
+      return { ok: true };
+    });
+  }
+
+  private async cleanTypeList(q: Q, raw: unknown): Promise<string[]> {
+    const list = Array.isArray(raw) ? [...new Set(raw.map(String))] : [];
+    if (!list.length) throw badRequest('types_required');
+    const known = new Set((await q.query('select key from object_types')).rows.map((r) => r.key));
+    const bad = list.find((k) => !known.has(k));
+    if (bad) throw badRequest('unknown_type', { key: bad });
+    return list;
+  }
+
+  async createViewpoint(ctx: AuthCtx, input: { key?: string; nameEn?: string; nameAr?: string; domain?: string; origin?: string; types?: string[] }) {
+    const key = String(input?.key ?? '');
+    if (!KEY_RE.test(key)) throw badRequest('invalid_key');
+    const { en, ar } = this.cleanNames(input);
+    if (![...LAYERS, 'cross'].includes(input.domain as any)) throw badRequest('invalid_layer');
+    const origin = ['archimate', 'togaf', 'nora', 'custom'].includes(String(input.origin)) ? String(input.origin) : 'custom';
+    return this.db.tx(ctx, async (q) => {
+      if ((await q.query('select 1 from viewpoints where key = $1', [key])).rows.length) throw conflict('viewpoint_key_exists', { key });
+      const types = await this.cleanTypeList(q, input.types);
+      await q.query('insert into viewpoints(org_id, key, name_en, name_ar, domain, origin, types) values ($1,$2,$3,$4,$5,$6,$7::jsonb)', [ctx.orgId, key, en, ar, input.domain, origin, json(types)]);
+      await this.logChange(q, ctx, 'metamodel.viewpoint_created', 'viewpoint', key);
+      return { key };
+    });
+  }
+
+  async updateViewpoint(ctx: AuthCtx, key: string, input: { nameEn?: string; nameAr?: string; domain?: string; origin?: string; types?: string[] }) {
+    const { en, ar } = this.cleanNames(input);
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select domain, origin from viewpoints where key = $1', [key])).rows[0];
+      if (!row) throw notFound('viewpoint_not_found');
+      const domain = input.domain ?? row.domain;
+      if (![...LAYERS, 'cross'].includes(domain as any)) throw badRequest('invalid_layer');
+      const origin = ['archimate', 'togaf', 'nora', 'custom'].includes(String(input.origin)) ? String(input.origin) : row.origin;
+      const types = await this.cleanTypeList(q, input.types);
+      await q.query('update viewpoints set name_en = $2, name_ar = $3, domain = $4, origin = $5, types = $6::jsonb where key = $1', [key, en, ar, domain, origin, json(types)]);
+      await this.logChange(q, ctx, 'metamodel.viewpoint_updated', 'viewpoint', key);
+      return { ok: true };
+    });
+  }
+
+  /** Only a viewpoint that is not in the standard catalogue is deleted: a standard one would come back at the next start. */
+  async deleteViewpoint(ctx: AuthCtx, key: string) {
+    if (VIEWPOINTS.some((v) => v.key === key)) throw conflict('standard_viewpoint_locked');
+    return this.db.tx(ctx, async (q) => {
+      if (!(await q.query('select 1 from viewpoints where key = $1', [key])).rows.length) throw notFound('viewpoint_not_found');
+      await q.query('delete from viewpoints where key = $1', [key]);
+      await this.logChange(q, ctx, 'metamodel.viewpoint_deleted', 'viewpoint', key);
+      return { ok: true };
+    });
+  }
+
+  async createComponent(ctx: AuthCtx, input: { key?: string; nameEn?: string; nameAr?: string; domain?: string; types?: string[] }) {
+    const key = String(input?.key ?? '');
+    if (!KEY_RE.test(key)) throw badRequest('invalid_key');
+    const { en, ar } = this.cleanNames(input);
+    if (!LAYERS.includes(input.domain as any)) throw badRequest('invalid_layer');
+    return this.db.tx(ctx, async (q) => {
+      if ((await q.query('select 1 from definition_components where key = $1', [key])).rows.length) throw conflict('component_key_exists', { key });
+      const types = await this.cleanTypeList(q, input.types);
+      await q.query('insert into definition_components(org_id, key, name_en, name_ar, domain, types) values ($1,$2,$3,$4,$5,$6::jsonb)', [ctx.orgId, key, en, ar, input.domain, json(types)]);
+      await this.logChange(q, ctx, 'metamodel.component_created', 'definition_component', key);
+      return { key };
+    });
+  }
+
+  async updateComponent(ctx: AuthCtx, key: string, input: { nameEn?: string; nameAr?: string; domain?: string; types?: string[] }) {
+    const { en, ar } = this.cleanNames(input);
+    return this.db.tx(ctx, async (q) => {
+      const row = (await q.query('select domain from definition_components where key = $1', [key])).rows[0];
+      if (!row) throw notFound('component_not_found');
+      const domain = input.domain ?? row.domain;
+      if (!LAYERS.includes(domain as any)) throw badRequest('invalid_layer');
+      const types = await this.cleanTypeList(q, input.types);
+      await q.query('update definition_components set name_en = $2, name_ar = $3, domain = $4, types = $5::jsonb where key = $1', [key, en, ar, domain, json(types)]);
+      await this.logChange(q, ctx, 'metamodel.component_updated', 'definition_component', key);
+      return { ok: true };
+    });
+  }
+
+  async deleteComponent(ctx: AuthCtx, key: string) {
+    if (DEFINITION_COMPONENTS.some((c) => c.key === key)) throw conflict('standard_component_locked');
+    return this.db.tx(ctx, async (q) => {
+      if (!(await q.query('select 1 from definition_components where key = $1', [key])).rows.length) throw notFound('component_not_found');
+      await q.query('delete from definition_components where key = $1', [key]);
+      await this.logChange(q, ctx, 'metamodel.component_deleted', 'definition_component', key);
+      return { ok: true };
     });
   }
 }

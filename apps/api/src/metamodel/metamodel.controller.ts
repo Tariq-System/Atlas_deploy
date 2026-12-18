@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { AuthCtx, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
 import { DbService } from '../db/db.service';
@@ -10,6 +10,78 @@ export class MetamodelController {
     private readonly mm: MetamodelService,
     private readonly db: DbService,
   ) {}
+
+  @RequirePermission('metamodel.manage')
+  @Put('object-types/:key')
+  updateObjectType(@Auth() ctx: AuthCtx, @Param('key') key: string, @Body() body: any) {
+    return this.mm.updateObjectType(ctx, key, body ?? {});
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Delete('object-types/:key')
+  deleteObjectType(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.mm.deleteObjectType(ctx, key);
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Put('object-types/:key/attributes/:attr')
+  updateAttribute(@Auth() ctx: AuthCtx, @Param('key') key: string, @Param('attr') attr: string, @Body() body: any) {
+    return this.mm.updateAttribute(ctx, key, attr, body ?? {});
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Delete('object-types/:key/attributes/:attr')
+  deleteAttribute(@Auth() ctx: AuthCtx, @Param('key') key: string, @Param('attr') attr: string) {
+    return this.mm.deleteAttribute(ctx, key, attr);
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Put('relationship-types/:key')
+  updateRelationshipType(@Auth() ctx: AuthCtx, @Param('key') key: string, @Body() body: any) {
+    return this.mm.updateRelationshipType(ctx, key, body ?? {});
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Delete('relationship-types/:key')
+  deleteRelationshipType(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.mm.deleteRelationshipType(ctx, key);
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Post('viewpoints')
+  createViewpoint(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.mm.createViewpoint(ctx, body ?? {});
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Put('viewpoints/:key')
+  updateViewpoint(@Auth() ctx: AuthCtx, @Param('key') key: string, @Body() body: any) {
+    return this.mm.updateViewpoint(ctx, key, body ?? {});
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Delete('viewpoints/:key')
+  deleteViewpoint(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.mm.deleteViewpoint(ctx, key);
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Post('definition-model')
+  createComponent(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.mm.createComponent(ctx, body ?? {});
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Put('definition-model/:key')
+  updateComponent(@Auth() ctx: AuthCtx, @Param('key') key: string, @Body() body: any) {
+    return this.mm.updateComponent(ctx, key, body ?? {});
+  }
+
+  @RequirePermission('metamodel.manage')
+  @Delete('definition-model/:key')
+  deleteComponent(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.mm.deleteComponent(ctx, key);
+  }
 
   @RequirePermission('repo.read')
   @Get('overview')

@@ -11,6 +11,7 @@ import { api, useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useMe } from '@/lib/me';
 import { LayerLegend } from '@/components/LayerLegend';
+import { DeleteDialog, EditAttributeDialog, EditRelationshipTypeDialog, EditTypeDialog, GroupDialog } from '@/components/MetamodelManage';
 import { useI18n } from '@/i18n';
 const LAYERS = [
     'motivation',
@@ -188,6 +189,9 @@ export default function MetamodelPage() {
     const [adding, setAdding] = useState(null);
     const [creating, setCreating] = useState(false);
     const [usage, setUsage] = useState('');
+    const [editType, setEditType] = useState(null);
+    const [editAttr, setEditAttr] = useState(null);
+    const [del, setDel] = useState(null);
     const [sort, setSort] = useState('name');
     const emptyTypes = types.filter((x)=>x.objectCount === 0).length;
     const rows = types.filter((x)=>(!layer || x.layer === layer) && (!usage || (usage === 'none' ? x.objectCount === 0 : x.objectCount > 0)) && (!q || "".concat(x.nameEn, " ").concat(x.nameAr, " ").concat(x.key).toLowerCase().includes(q.toLowerCase()))).sort((a, b)=>sort === 'fewest' ? a.objectCount - b.objectCount || loc(a.nameEn, a.nameAr).localeCompare(loc(b.nameEn, b.nameAr)) : sort === 'most' ? b.objectCount - a.objectCount || loc(a.nameEn, a.nameAr).localeCompare(loc(b.nameEn, b.nameAr)) : 0);
@@ -367,10 +371,13 @@ export default function MetamodelPage() {
                                                         })
                                                     }),
                                                     /*#__PURE__*/ _jsx("td", {
-                                                        children: can('metamodel.manage') ? /*#__PURE__*/ _jsx(Button, {
-                                                            size: "sm",
-                                                            onClick: ()=>setAdding(x),
-                                                            children: t('mm.addAttribute')
+                                                        children: can('metamodel.manage') ? /*#__PURE__*/ _jsxs("div", {
+                                                            className: "row",
+                                                            children: [
+                                                                /*#__PURE__*/ _jsx(Button, { size: "sm", onClick: ()=>setAdding(x), children: t('mm.addAttribute') }),
+                                                                /*#__PURE__*/ _jsx(Button, { size: "sm", onClick: ()=>setEditType(x), "aria-label": t('mm.editItem', { name: loc(x.nameEn, x.nameAr) }), children: t('common.edit') }),
+                                                                !x.isStandard ? /*#__PURE__*/ _jsx(Button, { size: "sm", variant: "danger", onClick: ()=>setDel({ title: t('mm.deleteType'), body: t('mm.deleteBody', { name: loc(x.nameEn, x.nameAr) }), path: "/metamodel/object-types/" + encodeURIComponent(x.key) }), "aria-label": t('mm.deleteItem', { name: loc(x.nameEn, x.nameAr) }), children: t('common.delete') }) : null
+                                                            ]
                                                         }) : null
                                                     })
                                                 ]
@@ -380,12 +387,23 @@ export default function MetamodelPage() {
                                                     colSpan: 7,
                                                     children: /*#__PURE__*/ _jsx("div", {
                                                         className: "pill-list",
-                                                        children: x.attributes.map((a)=>/*#__PURE__*/ _jsxs(Badge, {
-                                                                title: a.key,
+                                                        children: x.attributes.map((a)=>/*#__PURE__*/ _jsxs("span", {
+                                                                className: "attr-chip",
                                                                 children: [
-                                                                    attrLabel(a),
-                                                                    " \xb7 ",
-                                                                    t("attrtype.".concat(a.type))
+                                                                    /*#__PURE__*/ _jsxs(Badge, {
+                                                                        title: a.key,
+                                                                        children: [
+                                                                            attrLabel(a),
+                                                                            " \xb7 ",
+                                                                            t("attrtype.".concat(a.type))
+                                                                        ]
+                                                                    }),
+                                                                    can('metamodel.manage') ? /*#__PURE__*/ _jsxs(_Fragment, {
+                                                                        children: [
+                                                                            /*#__PURE__*/ _jsx("button", { type: "button", className: "link-btn", onClick: ()=>setEditAttr({ type: x, attr: a }), "aria-label": t('mm.editItem', { name: attrLabel(a) }), children: t('common.edit') }),
+                                                                            a.key !== 'owner' ? /*#__PURE__*/ _jsx("button", { type: "button", className: "link-btn", onClick: ()=>setDel({ title: t('mm.deleteAttr'), body: t('mm.deleteBody', { name: attrLabel(a) }), path: "/metamodel/object-types/" + encodeURIComponent(x.key) + "/attributes/" + encodeURIComponent(a.key) }), "aria-label": t('mm.deleteItem', { name: attrLabel(a) }), children: t('common.delete') }) : null
+                                                                        ]
+                                                                    }) : null
                                                                 ]
                                                             }, a.key))
                                                     })
@@ -418,7 +436,10 @@ export default function MetamodelPage() {
                     reload();
                     onChanged();
                 }
-            }) : null
+            }) : null,
+            editType ? /*#__PURE__*/ _jsx(EditTypeDialog, { type: editType, onClose: ()=>setEditType(null), onDone: ()=>{ setEditType(null); reload(); onChanged(); } }) : null,
+            editAttr ? /*#__PURE__*/ _jsx(EditAttributeDialog, { type: editAttr.type, attr: editAttr.attr, onClose: ()=>setEditAttr(null), onDone: ()=>{ setEditAttr(null); reload(); onChanged(); } }) : null,
+            del ? /*#__PURE__*/ _jsx(DeleteDialog, { ...del, onClose: ()=>setDel(null), onDone: ()=>{ setDel(null); reload(); onChanged(); } }) : null
         ]
     });
 }
@@ -641,6 +662,8 @@ function AttributeDialog(param) {
     const [type, setType] = useState('');
     const [q, setQ] = useState('');
     const [creating, setCreating] = useState(false);
+    const [editRel, setEditRel] = useState(null);
+    const [delRel, setDelRel] = useState(null);
     const path = "/metamodel/relationship-types?".concat(new URLSearchParams({
         ...relation ? {
             relation
@@ -756,6 +779,10 @@ function AttributeDialog(param) {
                                         /*#__PURE__*/ _jsx("th", {
                                             scope: "col",
                                             children: t('mm.origin')
+                                        }),
+                                        /*#__PURE__*/ _jsx("th", {
+                                            scope: "col",
+                                            children: /*#__PURE__*/ _jsx("span", { className: "sr-only", children: t('common.actions') })
                                         })
                                     ]
                                 })
@@ -786,6 +813,15 @@ function AttributeDialog(param) {
                                                     tone: "brand",
                                                     children: r.source === 'custom' ? t('mm.custom') : t('mm.extension')
                                                 })
+                                            }),
+                                            /*#__PURE__*/ _jsx("td", {
+                                                children: can('metamodel.manage') ? /*#__PURE__*/ _jsxs("div", {
+                                                    className: "row",
+                                                    children: [
+                                                        /*#__PURE__*/ _jsx(Button, { size: "sm", onClick: ()=>setEditRel(r), "aria-label": t('mm.editItem', { name: loc(r.nameEn, r.nameAr) }), children: t('common.edit') }),
+                                                        !r.isStandard ? /*#__PURE__*/ _jsx(Button, { size: "sm", variant: "danger", onClick: ()=>setDelRel({ title: t('mm.deleteRel'), body: t('mm.deleteBody', { name: loc(r.nameEn, r.nameAr) }), path: "/metamodel/relationship-types/" + encodeURIComponent(r.key) }), "aria-label": t('mm.deleteItem', { name: loc(r.nameEn, r.nameAr) }), children: t('common.delete') }) : null
+                                                    ]
+                                                }) : null
                                             })
                                         ]
                                     }, r.key))
@@ -805,6 +841,8 @@ function AttributeDialog(param) {
                     })
                 ]
             }),
+            editRel ? /*#__PURE__*/ _jsx(EditRelationshipTypeDialog, { row: editRel, onClose: ()=>setEditRel(null), onDone: ()=>{ setEditRel(null); list.reload(); } }) : null,
+            delRel ? /*#__PURE__*/ _jsx(DeleteDialog, { ...delRel, onClose: ()=>setDelRel(null), onDone: ()=>{ setDelRel(null); list.reload(); } }) : null,
             creating ? /*#__PURE__*/ _jsx(RelationshipTypeDialog, {
                 onClose: ()=>setCreating(false),
                 onDone: ()=>{
@@ -913,6 +951,9 @@ function RelationshipTypeDialog(param) {
     const [origin, setOrigin] = useState('');
     const [q, setQ] = useState('');
     const [open, setOpen] = useState(null);
+    const { can } = useMe();
+    const [group, setGroup] = useState(null);
+    const [delVp, setDelVp] = useState(null);
     var _list_data2;
     const rows = ((_list_data2 = list.data) !== null && _list_data2 !== void 0 ? _list_data2 : []).filter((v)=>(!origin || v.origin === origin) && (!q || "".concat(v.nameEn, " ").concat(v.nameAr).toLowerCase().includes(q.toLowerCase())));
     var _list_data3;
@@ -977,14 +1018,16 @@ function RelationshipTypeDialog(param) {
                                     [
                                         'archimate',
                                         'togaf',
-                                        'nora'
+                                        'nora',
+                                        'custom'
                                     ].map((o)=>/*#__PURE__*/ _jsx("option", {
                                             value: o,
                                             children: t("origin.".concat(o))
                                         }, o))
                                 ]
                             })
-                    })
+                    }),
+                    can('metamodel.manage') ? /*#__PURE__*/ _jsxs(Button, { variant: "primary", onClick: ()=>setGroup({ kind: 'viewpoint' }), children: [ /*#__PURE__*/ _jsx(Icon, { name: "plus" }), " ", t('mm.newViewpoint') ] }) : null
                 ]
             }),
             /*#__PURE__*/ _jsx(ErrorBox, {
@@ -1030,6 +1073,10 @@ function RelationshipTypeDialog(param) {
                                         /*#__PURE__*/ _jsx("th", {
                                             scope: "col",
                                             children: t('mm.vpCoverage')
+                                        }),
+                                        /*#__PURE__*/ _jsx("th", {
+                                            scope: "col",
+                                            children: /*#__PURE__*/ _jsx("span", { className: "sr-only", children: t('common.actions') })
                                         })
                                     ]
                                 })
@@ -1078,12 +1125,21 @@ function RelationshipTypeDialog(param) {
                                                                 n: v.typesWithoutObjects
                                                             })
                                                         })
+                                                    }),
+                                                    /*#__PURE__*/ _jsx("td", {
+                                                        children: can('metamodel.manage') ? /*#__PURE__*/ _jsxs("div", {
+                                                            className: "row",
+                                                            children: [
+                                                                /*#__PURE__*/ _jsx(Button, { size: "sm", onClick: ()=>setGroup({ kind: 'viewpoint', item: v }), "aria-label": t('mm.editItem', { name: loc(v.nameEn, v.nameAr) }), children: t('common.edit') }),
+                                                                !v.isStandard ? /*#__PURE__*/ _jsx(Button, { size: "sm", variant: "danger", onClick: ()=>setDelVp({ title: t('mm.deleteViewpoint'), body: t('mm.deleteBody', { name: loc(v.nameEn, v.nameAr) }), path: "/metamodel/viewpoints/" + encodeURIComponent(v.key) }), "aria-label": t('mm.deleteItem', { name: loc(v.nameEn, v.nameAr) }), children: t('common.delete') }) : null
+                                                            ]
+                                                        }) : null
                                                     })
                                                 ]
                                             }),
                                             open === v.key ? /*#__PURE__*/ _jsx("tr", {
                                                 children: /*#__PURE__*/ _jsxs("td", {
-                                                    colSpan: 6,
+                                                    colSpan: 7,
                                                     children: [
                                                         /*#__PURE__*/ _jsx("div", {
                                                             className: "pill-list",
@@ -1107,12 +1163,17 @@ function RelationshipTypeDialog(param) {
                         children: t('common.noResults')
                     }) : null
                 ]
-            })
+            }),
+            group ? /*#__PURE__*/ _jsx(GroupDialog, { kind: group.kind, item: group.item, onClose: ()=>setGroup(null), onDone: ()=>{ setGroup(null); list.reload(); } }) : null,
+            delVp ? /*#__PURE__*/ _jsx(DeleteDialog, { ...delVp, onClose: ()=>setDelVp(null), onDone: ()=>{ setDelVp(null); list.reload(); } }) : null
         ]
     });
 }
 /* ---------------------------------------------------------- definition model */ function DefinitionTab() {
     const [det, setDet] = useState(null);
+    const { can } = useMe();
+    const [group, setGroup] = useState(null);
+    const [delCmp, setDelCmp] = useState(null);
     const { t, loc, fmtNumber } = useI18n();
     const list = useFetch('/metamodel/definition-model');
     var _list_data;
@@ -1152,6 +1213,7 @@ function RelationshipTypeDialog(param) {
                     })
                 ]
             }),
+            can('metamodel.manage') ? /*#__PURE__*/ _jsx("div", { className: "row", children: /*#__PURE__*/ _jsxs(Button, { variant: "primary", onClick: ()=>setGroup({ kind: 'component' }), children: [ /*#__PURE__*/ _jsx(Icon, { name: "plus" }), " ", t('mm.newComponent') ] }) }) : null,
             /*#__PURE__*/ _jsx(ErrorBox, {
                 error: list.error,
                 onRetry: list.reload
@@ -1198,16 +1260,24 @@ function RelationshipTypeDialog(param) {
                                             children: c.types.map((k)=>/*#__PURE__*/ _jsx(TypeBadge, {
                                                     type: k
                                                 }, k))
-                                        })
+                                        }),
+                                        can('metamodel.manage') ? /*#__PURE__*/ _jsxs("div", {
+                                            className: "row",
+                                            children: [
+                                                /*#__PURE__*/ _jsx(Button, { size: "sm", onClick: ()=>setGroup({ kind: 'component', item: c }), "aria-label": t('mm.editItem', { name: loc(c.nameEn, c.nameAr) }), children: t('common.edit') }),
+                                                !c.isStandard ? /*#__PURE__*/ _jsx(Button, { size: "sm", variant: "danger", onClick: ()=>setDelCmp({ title: t('mm.deleteComponent'), body: t('mm.deleteBody', { name: loc(c.nameEn, c.nameAr) }), path: "/metamodel/definition-model/" + encodeURIComponent(c.key) }), "aria-label": t('mm.deleteItem', { name: loc(c.nameEn, c.nameAr) }), children: t('common.delete') }) : null
+                                            ]
+                                        }) : null
                                     ]
                                 }, c.key))
                         })
                     ]
-                }, g.layer))
+                }, g.layer)),
+            group ? /*#__PURE__*/ _jsx(GroupDialog, { kind: group.kind, item: group.item, onClose: ()=>setGroup(null), onDone: ()=>{ setGroup(null); list.reload(); } }) : null,
+            delCmp ? /*#__PURE__*/ _jsx(DeleteDialog, { ...delCmp, onClose: ()=>setDelCmp(null), onDone: ()=>{ setDelCmp(null); list.reload(); } }) : null
         ]
     });
-}
-/* ---------------------------------------------------------------- templates */ function TemplatesTab(param) {
+}/* ---------------------------------------------------------------- templates */ function TemplatesTab(param) {
     let { onChanged } = param;
     const { t, loc, fmtDate } = useI18n();
     const { can } = useMe();

@@ -26,6 +26,7 @@ export default function PolicyPage() {
     const [governed, setGoverned] = useState([]);
     const [roles, setRoles] = useState([]);
     const [self, setSelf] = useState(false);
+    const [ops, setOps] = useState([]);
     const [workflow, setWorkflow] = useState('standard_change');
     const [busy, setBusy] = useState(false);
     const editable = can('policy.manage');
@@ -34,6 +35,7 @@ export default function PolicyPage() {
         setGoverned(policy.data.governedTypes);
         setRoles(policy.data.approverRoles);
         setSelf(policy.data.allowSelfApproval);
+        setOps(policy.data.governedOps ?? []);
         setWorkflow(policy.data.workflowKey);
     }, [
         policy.data
@@ -58,6 +60,7 @@ export default function PolicyPage() {
                 method: 'PUT',
                 body: {
                     governedTypes: governed,
+                    governedOps: ops,
                     approverRoles: roles,
                     allowSelfApproval: self,
                     workflowKey: workflow
@@ -142,6 +145,24 @@ export default function PolicyPage() {
                                                     t("role.".concat(r))
                                                 ]
                                             }, r))
+                                    })
+                                ]
+                            }),
+                            /*#__PURE__*/ _jsxs("fieldset", {
+                                className: "plain",
+                                style: { marginTop: 12 },
+                                children: [
+                                    /*#__PURE__*/ _jsx("legend", { children: t('policy.ops') }),
+                                    /*#__PURE__*/ _jsx("p", { className: "small muted", children: t('policy.opsHelp') }),
+                                    /*#__PURE__*/ _jsx("div", {
+                                        className: "row",
+                                        children: ['create_object', 'update_object', 'delete_object', 'create_relationship', 'delete_relationship'].map((o)=>/*#__PURE__*/ _jsxs("label", {
+                                                className: "check",
+                                                children: [
+                                                    /*#__PURE__*/ _jsx("input", { type: "checkbox", checked: ops.includes(o), disabled: !editable, onChange: ()=>setOps(toggle(ops, o)) }),
+                                                    t("policy.op.".concat(o))
+                                                ]
+                                            }, o))
                                     })
                                 ]
                             }),

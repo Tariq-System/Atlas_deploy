@@ -852,6 +852,11 @@ alter table departments add column description text not null default '';
 alter table users add column seed_fp text;
 `;
 
+/** Which kinds of change the governance policy sends to review (migration 19). Existing policies keep reviewing every kind. */
+const policyOperations = `
+alter table governance_policy add column governed_ops jsonb not null default '["create_object","update_object","delete_object","create_relationship","delete_relationship"]'::jsonb;
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -871,4 +876,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 16, name: 'audit_checkpoint_retirements', sql: checkpointRetirements },
   { version: 17, name: 'owner_reference', sql: ownerReference },
   { version: 18, name: 'change_set_escalation', sql: changeSetEscalation },
+  { version: 19, name: 'policy_operations', sql: policyOperations },
 ];

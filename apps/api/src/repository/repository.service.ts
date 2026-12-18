@@ -105,7 +105,7 @@ export class RepositoryService {
 
   // ---------------------------------------------------------------- reads
 
-  async list(ctx: AuthCtx, f: { type?: string; q?: string; status?: string; owner?: string; layer?: string; limit?: number; offset?: number; ids?: string[] }) {
+  async list(ctx: AuthCtx, f: { type?: string; q?: string; status?: string; owner?: string; layer?: string; unit?: string; linkedTo?: string; limit?: number; offset?: number; ids?: string[] }) {
     const limit = clampInt(f.limit, 50, 1, 500);
     const offset = clampInt(f.offset, 0, 0, 1_000_000);
     return this.db.tx(ctx, async (q) => {
@@ -127,6 +127,19 @@ export class RepositoryService {
           where.push(`o.attributes->>'owner' = $${params.length}`);
         }
       }
+      if (f.unit) {
+        // the elements a department (organization unit) owns; a dash filters those owned by no unit
+        if (f.unit === '-') where.push('o.owner_unit_id is null');
+        else {
+          params.push(isUuid(f.unit) ? f.unit : '00000000-0000-0000-0000-000000000000');
+          where.push(`o.owner_unit_id = $${params.length}`);
+        }
+      }
+      if (f.linkedTo) {
+        // the elements connected to one element (a system, for example) by a relationship, in either direction
+        params.push(isUuid(f.linkedTo) ? f.linkedTo : '00000000-0000-0000-0000-000000000000');
+        where.push(`o.id in (select target_id from relationships where source_id = $${params.length} union select source_id from relationships where target_id = $${params.length})`);
+      }
       if (f.layer) {
         params.push(f.layer);
         where.push(`o.type_key in (select key from object_types where layer = $${params.length})`);
@@ -144,6 +157,18 @@ export class RepositoryService {
       const rows = (await q.query(`select ${OBJ_COLS} from objects o ${w} order by o.type_key, o.name limit ${limit} offset ${offset}`, params)).rows;
       return { total, rows };
     });
+  }
+
+  /** The departments (organization units) that own elements, with how many each owns, for the department filter. */
+  async units(ctx: AuthCtx) {
+    return this.db.tx(ctx, async (q) =>
+      (
+        await q.query(
+          `select u.id, u.name, u.name_ar as "nameAr", count(o.id)::int as n from objects o join objects u on u.id = o.owner_unit_id
+           group by u.id, u.name, u.name_ar order by u.name`,
+        )
+      ).rows,
+    );
   }
 
   /** The owners written on elements, with the number of elements each one owns, for the owner filter. */
@@ -520,7 +545,7 @@ export class RepositoryService {
       }
       const policy = await this.gov.loadPolicy(q);
       const types = await this.typesTouched(q, o);
-      if (this.gov.isGoverned(policy, types)) {
+      if (this.gov.isGoverned(policy, types, o.op)) {
         const catalog = await this.mm.loadCatalog(q);
         const clean = await this.ops.validate(q, o, catalog); // reject invalid edits before they reach reviewers
         const title = await this.ops.describe(q, clean);

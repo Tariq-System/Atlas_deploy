@@ -33,8 +33,13 @@ export const DEFAULT_GOVERNED_TYPES = [
   'requirement',
 ];
 
+/** The kinds of change a policy can send to review. */
+export const GOVERNED_OPS = ['create_object', 'update_object', 'delete_object', 'create_relationship', 'delete_relationship'] as const;
+
 export interface Policy {
   governedTypes: string[];
+  /** Which kinds of change to a governed type need review (creating an element is one of them). */
+  governedOps: string[];
   approverRoles: Role[];
   allowSelfApproval: boolean;
   workflowKey: string;
@@ -60,9 +65,10 @@ export class GovernanceService {
 
   async loadPolicy(q: Q): Promise<Policy> {
     const r = (await q.query('select * from governance_policy')).rows[0];
-    if (!r) return { governedTypes: [], approverRoles: ['administrator', 'architect'], allowSelfApproval: false, workflowKey: 'standard_change' };
+    if (!r) return { governedTypes: [], governedOps: [...GOVERNED_OPS], approverRoles: ['administrator', 'architect'], allowSelfApproval: false, workflowKey: 'standard_change' };
     return {
       governedTypes: r.governed_types,
+      governedOps: Array.isArray(r.governed_ops) ? r.governed_ops : [...GOVERNED_OPS],
       approverRoles: r.approver_roles,
       allowSelfApproval: !!r.allow_self_approval,
       workflowKey: r.workflow_key,
@@ -70,7 +76,9 @@ export class GovernanceService {
     };
   }
 
-  isGoverned(policy: Policy, typeKeys: string[]): boolean {
+  /** An edit goes to review when it touches a governed type and its kind of change is one the policy reviews. */
+  isGoverned(policy: Policy, typeKeys: string[], op?: string): boolean {
+    if (op && !policy.governedOps.includes(op)) return false;
     if (policy.governedTypes.includes('*')) return true;
     return typeKeys.some((t) => policy.governedTypes.includes(t));
   }
@@ -95,6 +103,8 @@ export class GovernanceService {
       const types = new Set((await q.query('select key from object_types')).rows.map((r) => r.key));
       const governed = input.governedTypes ?? cur.governedTypes;
       if (!Array.isArray(governed) || governed.some((t) => t !== '*' && !types.has(t))) throw badRequest('invalid_governed_types');
+      const ops = input.governedOps ?? cur.governedOps;
+      if (!Array.isArray(ops) || !ops.length || ops.some((o) => !(GOVERNED_OPS as readonly string[]).includes(o))) throw badRequest('invalid_governed_ops');
       const roles = input.approverRoles ?? cur.approverRoles;
       if (!Array.isArray(roles) || !roles.length || roles.some((r) => !ROLES.includes(r) || !can(r, 'changeset.review'))) throw badRequest('invalid_approver_roles');
       const key = input.workflowKey ?? cur.workflowKey;
@@ -102,16 +112,16 @@ export class GovernanceService {
       if (!def || !def.enabled) throw badRequest('invalid_workflow');
       const self = input.allowSelfApproval ?? cur.allowSelfApproval;
       await q.query(
-        `insert into governance_policy(org_id, governed_types, approver_roles, allow_self_approval, workflow_key, updated_by, updated_at)
-         values ($1,$2::jsonb,$3::jsonb,$4,$5,$6, now())
-         on conflict (org_id) do update set governed_types = excluded.governed_types, approver_roles = excluded.approver_roles,
+        `insert into governance_policy(org_id, governed_types, governed_ops, approver_roles, allow_self_approval, workflow_key, updated_by, updated_at)
+         values ($1,$2::jsonb,$7::jsonb,$3::jsonb,$4,$5,$6, now())
+         on conflict (org_id) do update set governed_types = excluded.governed_types, governed_ops = excluded.governed_ops, approver_roles = excluded.approver_roles,
            allow_self_approval = excluded.allow_self_approval, workflow_key = excluded.workflow_key, updated_by = excluded.updated_by, updated_at = now()`,
-        [ctx.orgId, json(governed), json(roles), !!self, key, ctx.userId],
+        [ctx.orgId, json(governed), json(roles), !!self, key, ctx.userId, json(ops)],
       );
       await this.audit.log(q, this.auth.actor(ctx), {
         action: 'governance.policy_changed',
         entityType: 'policy',
-        details: { governed: governed.length, approverRoles: roles, allowSelfApproval: !!self, workflow: key },
+        details: { governed: governed.length, governedOps: ops, approverRoles: roles, allowSelfApproval: !!self, workflow: key },
       });
       return { ok: true };
     });

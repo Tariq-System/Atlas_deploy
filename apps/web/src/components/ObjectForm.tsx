@@ -199,7 +199,7 @@ export function ObjectFormDialog(param) {
     const [layerSel, setLayerSel] = useState(getType(typeKey)?.layer ?? '');
     const layerList = Array.from(new Set(types.map((x)=>x.layer)));
     const needsAck = mode === 'create' && !!aiCheck && aiCheck.verdict !== 'ok';
-    const governed = useMemo(()=>!!policy.data && (policy.data.governedTypes.includes('*') || policy.data.governedTypes.includes(typeKey)), [
+    const governed = useMemo(()=>!!policy.data && (policy.data.governedOps ?? ['create_object']).includes('create_object') && (policy.data.governedTypes.includes('*') || policy.data.governedTypes.includes(typeKey)), [
         policy.data,
         typeKey
     ]);

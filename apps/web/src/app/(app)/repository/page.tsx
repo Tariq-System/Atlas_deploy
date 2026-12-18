@@ -27,6 +27,10 @@ export default function RepositoryPage() {
     const [status, setStatus] = useState('');
     const [owner, setOwner] = useState(sp.get('owner') ?? '');
     const [layer, setLayer] = useState(sp.get('layer') ?? '');
+    const [unit, setUnit] = useState(sp.get('unit') ?? '');
+    const [system, setSystem] = useState(sp.get('linkedTo') ?? '');
+    const units = useFetch('/repository/units');
+    const systems = useFetch('/repository/objects?type=application_component&limit=500');
     const owners = useFetch('/repository/owners');
     const [offset, setOffset] = useState(0);
     const [creating, setCreating] = useState(false);
@@ -48,6 +52,8 @@ export default function RepositoryPage() {
     if (status) params.set('status', status);
     if (owner) params.set('owner', owner);
     if (layer) params.set('layer', layer);
+    if (unit) params.set('unit', unit);
+    if (system) params.set('linkedTo', system);
     const list = useFetch("/repository/objects?".concat(params));
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
@@ -128,6 +134,40 @@ export default function RepositoryPage() {
                                             value: l,
                                             children: t("layer.".concat(l))
                                         }, l))
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('repo.unit'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: unit,
+                                onChange: (e)=>{
+                                    setUnit(e.target.value);
+                                    setOffset(0);
+                                },
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", { value: "", children: t('common.all') }),
+                                    /*#__PURE__*/ _jsx("option", { value: "-", children: t('repo.noUnit') }),
+                                    (units.data || []).map((u)=>/*#__PURE__*/ _jsx("option", { value: u.id, children: loc(u.name, u.nameAr) + ' (' + u.n + ')' }, u.id))
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('repo.system'),
+                        hint: t('repo.systemHint'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: system,
+                                onChange: (e)=>{
+                                    setSystem(e.target.value);
+                                    setOffset(0);
+                                },
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", { value: "", children: t('common.all') }),
+                                    (systems.data?.rows || []).map((o)=>/*#__PURE__*/ _jsx("option", { value: o.id, children: loc(o.name, o.nameAr) }, o.id))
                                 ]
                             })
                     }),

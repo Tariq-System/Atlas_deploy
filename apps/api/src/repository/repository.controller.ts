@@ -27,6 +27,12 @@ export class RepositoryController {
   }
 
   @RequirePermission('repo.read')
+  @Get('units')
+  units(@Auth() ctx: AuthCtx) {
+    return this.repo.units(ctx);
+  }
+
+  @RequirePermission('repo.read')
   @Get('objects')
   list(
     @Auth() ctx: AuthCtx,
@@ -35,11 +41,13 @@ export class RepositoryController {
     @Query('status') status?: string,
     @Query('owner') owner?: string,
     @Query('layer') layer?: string,
+    @Query('unit') unit?: string,
+    @Query('linkedTo') linkedTo?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
     @Query('ids') ids?: string,
   ) {
-    return this.repo.list(ctx, { type, q, status, owner, layer, limit: Number(limit), offset: Number(offset), ids: ids ? ids.split(',') : undefined });
+    return this.repo.list(ctx, { type, q, status, owner, layer, unit, linkedTo, limit: Number(limit), offset: Number(offset), ids: ids ? ids.split(',') : undefined });
   }
 
   @RequirePermission('repo.read')
