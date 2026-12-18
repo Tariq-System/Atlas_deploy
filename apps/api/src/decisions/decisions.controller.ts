@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthCtx, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
@@ -27,6 +27,19 @@ export class DecisionsController {
   }
 
   @RequirePermission('repo.read')
+  @Get('decisions/:id/impact')
+  impact(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.decisions.impact(ctx, id);
+  }
+
+  @RequirePermission('decision.write')
+  @Delete('decisions/:id')
+  @HttpCode(200)
+  discard(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.decisions.discard(ctx, id);
+  }
+
+  @RequirePermission('repo.read')
   @Get('decisions/:id/export')
   async export(@Auth() ctx: AuthCtx, @Param('id') id: string, @Res() res: Response) {
     const out = await this.decisions.exportMarkdown(ctx, id);
@@ -45,6 +58,14 @@ export class DecisionsController {
   @Put('decisions/:id')
   update(@Auth() ctx: AuthCtx, @Param('id') id: string, @Body() body: any) {
     return this.decisions.update(ctx, id, body ?? {});
+  }
+
+  /** Suggestions from the language model for a draft: nothing is saved. */
+  @RequirePermission('decision.write')
+  @Post('decisions/:id/ai-assist')
+  @HttpCode(200)
+  aiAssist(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.decisions.aiAssist(ctx, id);
   }
 
   @RequirePermission('decision.write')

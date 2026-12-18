@@ -330,7 +330,11 @@ export class SeedService {
     });
   }
 
-  /** Accounts made for units that are no longer in the structure are switched off, so their user names are free again. */
+  /**
+   * Position accounts ("مدير ...", or named after the unit) that nobody ever signed in to are retired once their unit has a named person
+   * or has left the structure: the user name gets a ".retired." tail (so the name is free again) and the account is switched off.
+   * An account whose unit still has no named person stays. Safe to repeat: it also switches off retired accounts left active before.
+   */
   private async retireOrgAccounts(covered: Set<string> = new Set()): Promise<void> {
     // the positional account of a unit stays until a person is named for it in the users file (column manages)
     const keep = new Set(ORG_STRUCTURE.filter((u) => !covered.has(u.key)).map((u) => u.user?.toLowerCase()).filter(Boolean) as string[]);
@@ -339,15 +343,20 @@ export class SeedService {
         await q.query(
           `select u.id, u.username from users u
            where u.last_login_at is null and u.status = 'active' and u.role in ('contributor','department_manager')
-             and (u.name like 'مدير %' or u.name in (select name_ar from departments where org_key like 'tvtc-%'))
-             and u.id in (select manager_id from departments where org_key like 'tvtc-%' and manager_id is not null)`,
+             and u.username not like '%.retired.%'
+             and (u.name like 'مدير %' or u.name in (select name_ar from departments where org_key like 'tvtc-%'))`,
         )
       ).rows;
       for (const r of rows) {
         if (keep.has(String(r.username).toLowerCase())) continue;
         await q.query(`update users set status = 'disabled', username = username || '.retired.' || left(id::text, 6) where id = $1`, [r.id]);
+        await q.query('update sessions set revoked_at = now() where user_id = $1 and revoked_at is null', [r.id]);
         this.log.log(`account retired: ${r.username}`);
       }
+      // accounts retired by an earlier version were left switched on: they can no longer be used to sign in
+      const left = await q.query(`update users set status = 'disabled' where username like '%.retired.%' and status = 'active' and last_login_at is null returning id`);
+      for (const r of left.rows) await q.query('update sessions set revoked_at = now() where user_id = $1 and revoked_at is null', [r.id]);
+      if (left.rows.length) this.log.log(`retired accounts switched off: ${left.rows.length}`);
     });
   }
 

@@ -153,13 +153,21 @@ export default function ProposalPage() {
 
   const startEdit = (it) => {
     const fields = EDIT_FIELDS[it.kind] ?? [];
-    setDraft(Object.fromEntries(fields.map((f) => [f, it.data[f] ?? ''])));
+    const start = Object.fromEntries(fields.map((f) => [f, it.data[f] ?? '']));
+    // a relationship is chosen among what the metamodel allows, as written (f:) or turned around (r:)
+    if (it.kind === 'relationship') start.relation = `f:${it.data.relation}`;
+    setDraft(start);
     setEditing(it);
   };
   const saveEdit = async () => {
     const it = editing;
     setEditing(null);
-    await run(it.id, () => api(`${base}/items/${it.id}`, { method: 'PATCH', body: { data: draft } }));
+    let data = draft;
+    if (it.kind === 'relationship') {
+      const [dir, rel] = String(draft.relation).split(':');
+      data = { relation: rel, label: draft.label ?? '', ...(dir === 'r' ? { reverse: true } : {}) };
+    }
+    await run(it.id, () => api(`${base}/items/${it.id}`, { method: 'PATCH', body: { data } }));
   };
   const fieldInput = (k, id) => {
     const value = draft[k] ?? '';
@@ -174,6 +182,28 @@ export default function ProposalPage() {
           ))}
         </select>
       );
+    if (k === 'relation' && editing?.kind === 'relationship') {
+      const a = editing.allowed ?? { forward: [], reverse: [] };
+      const current = editing.data.relation;
+      return (
+        <>
+          <select id={id} className="field" value={value} onChange={onChange}>
+            {!a.forward.includes(current) ? <option value={`f:${current}`}>{`${t(`rel.${current}`)} — ${t('sc.rel.notAllowed')}`}</option> : null}
+            {a.forward.map((r) => (
+              <option key={`f${r}`} value={`f:${r}`}>
+                {t(`rel.${r}`)}
+              </option>
+            ))}
+            {a.reverse.map((r) => (
+              <option key={`r${r}`} value={`r:${r}`}>
+                {`${t(`rel.${r}`)} — ${t('sc.rel.reversed')}`}
+              </option>
+            ))}
+          </select>
+          {a.forward.length + a.reverse.length === 0 ? <p className="small" role="note">{t('sc.rel.noneAllowed')}</p> : <p className="small">{t('sc.rel.allowedHint')}</p>}
+        </>
+      );
+    }
     if (k === 'relation')
       return (
         <select id={id} className="field" value={value} onChange={onChange}>
@@ -215,6 +245,64 @@ export default function ProposalPage() {
         <Metric label={t('sc.progress.rejected')} value={fmtNumber(pr.rejected)} />
         <Metric label={t('sc.progress.invalid')} value={fmtNumber(pr.invalid)} tone={pr.invalid ? 'danger' : undefined} />
       </div>
+
+      <section className="section" aria-label={t('sc.now.title')}>
+        <div className="banner" data-tone={p.status === 'applied' ? 'success' : p.status === 'draft' && !canEdit ? 'info' : 'warning'} role="status">
+          <p>
+            <strong>{t('sc.now.title')}: </strong>
+            {p.status === 'draft'
+              ? canEdit
+                ? pending
+                  ? t('sc.now.author.pending', { n: fmtNumber(pending), invalid: fmtNumber(p.items.filter((i) => i.status === 'pending' && !i.valid).length) })
+                  : t('sc.now.author.ready', { roles: p.governance.approverRoles.map((r) => t(`role.${r}`)).join('، ') })
+                : t('sc.now.other', { name: p.createdByName })
+              : p.status === 'submitted'
+                ? t('sc.now.submitted', { n: fmtNumber(p.changeSet?.number ?? 0), roles: p.governance.approverRoles.map((r) => t(`role.${r}`)).join('، ') })
+                : p.status === 'applied'
+                  ? t('sc.now.applied')
+                  : t('sc.now.discarded')}
+          </p>
+          {draftMode && canEdit && pending > 0 ? (
+            <>
+              <p className="small">{t('sc.now.where')}</p>
+              <ul className="small">
+                {p.items
+                  .filter((i) => i.status === 'pending')
+                  .map((i) => (
+                    <li key={i.id}>
+                      <a href={`#sc-i-${i.id}`}>
+                        {t(`sc.kind.${i.kind}`)} {i.data.relation ? t(`rel.${i.data.relation}`) : i.data.name ?? ''}
+                      </a>{' '}
+                      {i.valid ? <Badge tone="success">{t('sc.now.valid')}</Badge> : <Badge tone="danger">{t('sc.now.invalid')}</Badge>}
+                    </li>
+                  ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="section sc-stages" aria-label={t('sc.stages.title')}>
+        <h2>{t('sc.stages.title')}</h2>
+        <ol className="sc-stage-list">
+          <li data-state={p.status === 'draft' ? 'current' : 'done'}>
+            <strong>{t('sc.stage1.title')}</strong>
+            <p className="small">{t('sc.stage1.body', { name: p.createdByName })}</p>
+          </li>
+          <li data-state={p.status === 'draft' ? 'next' : p.status === 'submitted' ? 'current' : 'done'}>
+            <strong>{t('sc.stage2.title')}</strong>
+            <p className="small">
+              {t('sc.stage2.body', { roles: p.governance.approverRoles.map((r) => t(`role.${r}`)).join('، ') })}{' '}
+              {p.governance.approvers.length ? t('sc.gov.people', { names: p.governance.approvers.map((a) => a.name).join('، ') }) : t('sc.gov.nobody')}{' '}
+              {p.governance.allowSelfApproval ? '' : t('sc.stage2.noSelf')}
+            </p>
+          </li>
+          <li data-state={p.status === 'applied' ? 'done' : 'next'}>
+            <strong>{t('sc.stage3.title')}</strong>
+            <p className="small">{t('sc.stage3.body')}</p>
+          </li>
+        </ol>
+      </section>
 
       <section className="section" aria-label={t('sc.summary.title')}>
         <p>
@@ -278,7 +366,7 @@ export default function ProposalPage() {
             </h2>
             <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 10 }}>
               {group.map((it) => (
-                <li key={it.id} className="bunyan-surface" style={{ padding: 12 }} aria-label={`${t(`sc.kind.${kind}`)} ${it.id}`}>
+                <li key={it.id} id={`sc-i-${it.id}`} className="bunyan-surface" style={{ padding: 12 }} aria-label={`${t(`sc.kind.${kind}`)} ${it.id}`}>
                   <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
                     <div style={{ flex: '1 1 320px' }}>
                       {summary(it)}
@@ -287,6 +375,7 @@ export default function ProposalPage() {
                           <strong>{t('sc.reason')}</strong> {it.reason}
                         </p>
                       ) : null}
+                      {it.kind === 'relationship' && it.issues.includes('relationship_not_allowed') && canEdit ? <p className="small">{t('sc.rel.fixHint')}</p> : null}
                       {it.issues.length ? (
                         <ul className="small" role="alert">
                           {it.issues.map((c) => (

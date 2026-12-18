@@ -1,197 +1,167 @@
 // @ts-nocheck
 'use client';
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { Badge, ErrorBox, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Badge, Button, Dialog, ErrorBox, Field, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { WorkflowsHelp } from '@/components/WorkflowsHelp';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
+
+/** The workflows of the organization: what each one does, its versions, and the ways to make a new one or a new version. */
 export default function WorkflowsPage() {
-    const { t, loc } = useI18n();
-    const { can } = useMe();
-    const { toast } = useToast();
-    const onError = useErrorToast();
-    const list = useFetch('/governance/workflows');
-    async function toggle(key, enabled) {
-        try {
-            await api("/governance/workflows/".concat(key), {
-                method: 'PUT',
-                body: {
-                    enabled
-                }
-            });
-            toast(t('wf.saved'));
-            list.reload();
-        } catch (e) {
-            onError(e);
-        }
+  const { t, loc, fmtNumber } = useI18n();
+  const { can } = useMe();
+  const { toast } = useToast();
+  const router = useRouter();
+  const onError = useErrorToast();
+  const list = useFetch('/governance/workflows');
+  const [create, setCreate] = useState(null); // { from, key, en, ar }
+  const [busy, setBusy] = useState(false);
+  const manage = can('workflow.manage');
+  const rows = list.data ?? [];
+
+  async function toggle(key, enabled) {
+    try {
+      await api(`/governance/workflows/${key}`, { method: 'PUT', body: { enabled } });
+      toast(t('wf.saved'));
+      list.reload();
+    } catch (e) {
+      onError(e);
     }
-    var _list_data;
-    return /*#__PURE__*/ _jsxs(_Fragment, {
-        children: [
-            /*#__PURE__*/ _jsx(PageHead, {
-                help: "g12",
-                eyebrow: t('nav.sec.governance'),
-                title: t('wf.title'),
-                lede: t('wf.lede')
-            }),
-            /*#__PURE__*/ _jsx(WorkflowsHelp, {}),
-            /*#__PURE__*/ _jsx(ErrorBox, {
-                error: list.error,
-                onRetry: list.reload
-            }),
-            list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
-            /*#__PURE__*/ _jsx("div", {
-                className: "stack",
-                children: ((_list_data = list.data) !== null && _list_data !== void 0 ? _list_data : []).map((w)=>/*#__PURE__*/ _jsxs("section", {
-                        className: "bunyan-surface",
-                        "data-pad": "true",
-                        "aria-labelledby": "wf-".concat(w.key),
-                        children: [
-                            /*#__PURE__*/ _jsxs("div", {
-                                className: "row-between",
-                                children: [
-                                    /*#__PURE__*/ _jsxs("div", {
-                                        children: [
-                                            /*#__PURE__*/ _jsx("h2", {
-                                                id: "wf-".concat(w.key),
-                                                style: {
-                                                    fontSize: 17
-                                                },
-                                                children: loc(w.en, w.ar)
-                                            }),
-                                            /*#__PURE__*/ _jsx("p", {
-                                                className: "small",
-                                                children: loc(w.descriptionEn, w.descriptionAr)
-                                            })
-                                        ]
-                                    }),
-                                    /*#__PURE__*/ _jsxs("div", {
-                                        className: "row",
-                                        children: [
-                                            w.isDefault ? /*#__PURE__*/ _jsx(Badge, {
-                                                tone: "success",
-                                                children: t('wf.default')
-                                            }) : null,
-                                            !w.enabled ? /*#__PURE__*/ _jsx(Badge, {
-                                                tone: "warning",
-                                                children: t('wf.disabled')
-                                            }) : null,
-                                            can('workflow.manage') && !w.isDefault ? /*#__PURE__*/ _jsx("button", {
-                                                type: "button",
-                                                className: "bunyan-btn",
-                                                "data-size": "sm",
-                                                onClick: ()=>toggle(w.key, !w.enabled),
-                                                children: w.enabled ? t('wf.disable') : t('wf.enable')
-                                            }) : null
-                                        ]
-                                    })
-                                ]
-                            }),
-                            /*#__PURE__*/ _jsx("div", {
-                                className: "flow",
-                                role: "list",
-                                "aria-label": t('wf.states'),
-                                style: {
-                                    margin: '12px 0'
-                                },
-                                children: w.states.map((s)=>/*#__PURE__*/ _jsxs("span", {
-                                        role: "listitem",
-                                        className: "state",
-                                        "data-final": !!s.final,
-                                        "data-current": s.key === w.initial,
-                                        children: [
-                                            loc(s.en, s.ar),
-                                            w.usage.find((u)=>u.state === s.key) ? " \xb7 ".concat(w.usage.find((u)=>u.state === s.key).count) : ''
-                                        ]
-                                    }, s.key))
-                            }),
-                            /*#__PURE__*/ _jsx("div", {
-                                className: "table-scroll",
-                                children: /*#__PURE__*/ _jsxs("table", {
-                                    className: "data-table",
-                                    children: [
-                                        /*#__PURE__*/ _jsx("caption", {
-                                            className: "sr-only",
-                                            children: t('wf.transitions')
-                                        }),
-                                        /*#__PURE__*/ _jsx("thead", {
-                                            children: /*#__PURE__*/ _jsxs("tr", {
-                                                children: [
-                                                    /*#__PURE__*/ _jsx("th", {
-                                                        scope: "col",
-                                                        children: t('wf.transition')
-                                                    }),
-                                                    /*#__PURE__*/ _jsx("th", {
-                                                        scope: "col",
-                                                        children: t('wf.from')
-                                                    }),
-                                                    /*#__PURE__*/ _jsx("th", {
-                                                        scope: "col",
-                                                        children: t('wf.to')
-                                                    }),
-                                                    /*#__PURE__*/ _jsx("th", {
-                                                        scope: "col",
-                                                        children: t('wf.roles')
-                                                    }),
-                                                    /*#__PURE__*/ _jsx("th", {
-                                                        scope: "col",
-                                                        children: t('wf.rules')
-                                                    })
-                                                ]
-                                            })
-                                        }),
-                                        /*#__PURE__*/ _jsx("tbody", {
-                                            children: w.transitions.map((tr)=>{
-                                                var _w_states_find, _w_states_find1;
-                                                return /*#__PURE__*/ _jsxs("tr", {
-                                                    children: [
-                                                        /*#__PURE__*/ _jsx("td", {
-                                                            children: loc(tr.en, tr.ar)
-                                                        }),
-                                                        /*#__PURE__*/ _jsx("td", {
-                                                            children: tr.from.map((f)=>{
-                                                                var _w_states_find, _w_states_find1;
-                                                                return loc((_w_states_find = w.states.find((s)=>s.key === f)) === null || _w_states_find === void 0 ? void 0 : _w_states_find.en, (_w_states_find1 = w.states.find((s)=>s.key === f)) === null || _w_states_find1 === void 0 ? void 0 : _w_states_find1.ar);
-                                                            }).join(' / ')
-                                                        }),
-                                                        /*#__PURE__*/ _jsx("td", {
-                                                            children: loc((_w_states_find = w.states.find((s)=>s.key === tr.to)) === null || _w_states_find === void 0 ? void 0 : _w_states_find.en, (_w_states_find1 = w.states.find((s)=>s.key === tr.to)) === null || _w_states_find1 === void 0 ? void 0 : _w_states_find1.ar)
-                                                        }),
-                                                        /*#__PURE__*/ _jsx("td", {
-                                                            children: tr.roles.map((r)=>t("role.".concat(r))).join(', ')
-                                                        }),
-                                                        /*#__PURE__*/ _jsx("td", {
-                                                            children: /*#__PURE__*/ _jsxs("div", {
-                                                                className: "pill-list",
-                                                                children: [
-                                                                    tr.authorOnly ? /*#__PURE__*/ _jsx(Badge, {
-                                                                        children: t('wf.authorOnly')
-                                                                    }) : null,
-                                                                    tr.distinct ? /*#__PURE__*/ _jsx(Badge, {
-                                                                        tone: "accent",
-                                                                        children: t('wf.distinct')
-                                                                    }) : null,
-                                                                    tr.needsComment ? /*#__PURE__*/ _jsx(Badge, {
-                                                                        children: t('wf.needsComment')
-                                                                    }) : null,
-                                                                    tr.autoApply ? /*#__PURE__*/ _jsx(Badge, {
-                                                                        tone: "success",
-                                                                        children: t('wf.autoApply')
-                                                                    }) : null
-                                                                ]
-                                                            })
-                                                        })
-                                                    ]
-                                                }, tr.key);
-                                            })
-                                        })
-                                    ]
-                                })
-                            })
-                        ]
-                    }, w.key))
-            })
-        ]
-    });
+  }
+  async function newVersion(key) {
+    setBusy(true);
+    try {
+      await api(`/governance/workflows/${key}/versions`, { method: 'POST', body: {} });
+      router.push(`/governance/workflows/${key}`);
+    } catch (e) {
+      onError(e);
+      setBusy(false);
+    }
+  }
+  async function submitCreate() {
+    setBusy(true);
+    try {
+      const r = await api('/governance/workflows', { method: 'POST', body: create });
+      router.push(`/governance/workflows/${r.key}`);
+    } catch (e) {
+      onError(e);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHead
+        help="g12"
+        eyebrow={t('nav.sec.governance')}
+        title={t('wf.title')}
+        lede={t('wf.lede')}
+        actions={
+          manage ? (
+            <Button variant="primary" onClick={() => setCreate({ from: 'standard_change', key: '', en: '', ar: '' })}>
+              {t('wfe.new')}
+            </Button>
+          ) : null
+        }
+      />
+      <WorkflowsHelp />
+      <ErrorBox error={list.error} onRetry={list.reload} />
+      {list.loading && !list.data ? <Loading /> : null}
+      <div className="stack">
+        {rows.map((w) => (
+          <section key={w.key} className="bunyan-surface wfe-card" data-pad="true" aria-labelledby={`wf-${w.key}`}>
+            <div className="row-between">
+              <div>
+                <h2 id={`wf-${w.key}`} style={{ fontSize: 17 }}>
+                  {loc(w.en, w.ar)}
+                </h2>
+                <p className="small">{loc(w.descriptionEn, w.descriptionAr)}</p>
+              </div>
+              <div className="row">
+                <Badge tone={w.status === 'published' ? 'info' : 'warning'}>
+                  {t('wfe.version', { n: fmtNumber(w.version) })} · {t(`wfe.status.${w.status}`)}
+                </Badge>
+                {w.isDefault ? <Badge tone="success">{t('wf.default')}</Badge> : null}
+                {w.status === 'published' && !w.enabled ? <Badge tone="warning">{t('wf.disabled')}</Badge> : null}
+                {w.draft ? (
+                  <Badge tone={w.draft.errors ? 'danger' : 'accent'}>
+                    {t('wfe.draftBadge', { n: fmtNumber(w.draft.version) })}
+                    {w.draft.errors ? ` · ${t('wfe.errorsN', { n: fmtNumber(w.draft.errors) })}` : ''}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flow" role="list" aria-label={t('wf.states')} style={{ margin: '12px 0' }}>
+              {w.states.map((s) => (
+                <span key={s.key} role="listitem" className="state" data-final={!!s.final} data-current={s.key === w.initial}>
+                  {loc(s.en, s.ar)}
+                  {w.usage.find((u) => u.state === s.key) ? ` · ${w.usage.find((u) => u.state === s.key).count}` : ''}
+                </span>
+              ))}
+            </div>
+
+            <div className="row wfe-actions">
+              <Link href={`/governance/workflows/${w.key}`} className="bunyan-btn" data-size="sm">
+                {w.draft && manage ? t('wfe.editDraft') : t('wfe.open')}
+              </Link>
+              {manage && w.status === 'published' && !w.draft ? (
+                <Button size="sm" disabled={busy} onClick={() => newVersion(w.key)}>
+                  {t('wfe.newVersion')}
+                </Button>
+              ) : null}
+              {manage ? (
+                <Button size="sm" onClick={() => setCreate({ from: w.key, key: '', en: '', ar: '' })}>
+                  {t('wfe.clone')}
+                </Button>
+              ) : null}
+              {manage && w.status === 'published' && !w.isDefault ? (
+                <Button size="sm" onClick={() => toggle(w.key, !w.enabled)}>
+                  {w.enabled ? t('wf.disable') : t('wf.enable')}
+                </Button>
+              ) : null}
+              <span className="small muted">{t('wfe.counts', { s: fmtNumber(w.states.length), x: fmtNumber(w.transitions.length) })}</span>
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {create ? (
+        <Dialog
+          title={t('wfe.new')}
+          onClose={() => setCreate(null)}
+          actions={
+            <Button variant="primary" disabled={busy || !create.key.trim() || !create.en.trim() || !create.ar.trim()} onClick={submitCreate}>
+              {t('wfe.createDraft')}
+            </Button>
+          }
+        >
+          <div style={{ display: 'grid', gap: 12 }}>
+            <p className="small">{t('wfe.new.hint')}</p>
+            <Field label={t('wfe.from')}>
+              {(id) => (
+                <select id={id} className="field" value={create.from} onChange={(e) => setCreate({ ...create, from: e.target.value })}>
+                  {rows
+                    .filter((w) => w.status === 'published')
+                    .map((w) => (
+                      <option key={w.key} value={w.key}>
+                        {loc(w.en, w.ar)}
+                      </option>
+                    ))}
+                </select>
+              )}
+            </Field>
+            <Field label={t('wfe.key')} hint={t('wfe.key.hint')}>
+              {(id) => <input id={id} className="field" dir="ltr" value={create.key} maxLength={40} onChange={(e) => setCreate({ ...create, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} />}
+            </Field>
+            <Field label={t('wfe.nameAr')}>{(id) => <input id={id} className="field" value={create.ar} maxLength={100} onChange={(e) => setCreate({ ...create, ar: e.target.value })} />}</Field>
+            <Field label={t('wfe.nameEn')}>{(id) => <input id={id} className="field" dir="ltr" value={create.en} maxLength={100} onChange={(e) => setCreate({ ...create, en: e.target.value })} />}</Field>
+          </div>
+        </Dialog>
+      ) : null}
+    </>
+  );
 }

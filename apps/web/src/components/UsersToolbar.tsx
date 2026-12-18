@@ -15,11 +15,15 @@ export const EMPTY_USER_FILTER: UserFilter = { q: '', role: '', status: '', sort
 const ROLE_ORDER = ['administrator', 'architect', 'department_manager', 'contributor', 'auditor', 'viewer'];
 
 /** Filter and sort the users of the list. Nobody is hidden for good: this only changes what is on the screen. */
-export function applyUserFilter<T extends { name: string; username: string; role: string; status: string; locked?: boolean; lastLoginAt?: string | null }>(rows: T[], f: UserFilter): T[] {
+export function applyUserFilter<T extends { name: string; username: string; role: string; status: string; locked?: boolean; retired?: boolean; lastLoginAt?: string | null }>(rows: T[], f: UserFilter): T[] {
   const q = f.q.trim().toLowerCase();
   const out = rows.filter((u) => {
+    // retired position accounts are listed only when "retired" is chosen
+    if (f.status === 'retired' ? !u.retired : u.retired) return false;
     if (f.role && u.role !== f.role) return false;
-    if (f.status === 'locked' ? !u.locked : f.status && u.status !== f.status) return false;
+    if (f.status === 'retired') {
+      /* nothing more to check */
+    } else if (f.status === 'locked' ? !u.locked : f.status && u.status !== f.status) return false;
     if (f.status === 'active' && u.locked) return false;
     if (q && !`${u.name} ${u.username}`.toLowerCase().includes(q)) return false;
     return true;
@@ -68,6 +72,7 @@ export function UsersToolbar({ value, onChange, shown, total, roles }: { value: 
               <option value="active">{t('users.active')}</option>
               <option value="disabled">{t('users.disabled')}</option>
               <option value="locked">{t('users.locked')}</option>
+              <option value="retired">{t('users.retiredState')}</option>
             </select>
           )}
         </Field>

@@ -1,10 +1,14 @@
 // @ts-nocheck
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { TypeBadge } from '@/components/common';
 import { Collapsible } from '@/components/Collapsible';
+import { DecisionChecks } from '@/components/DecisionChecks';
+import { WeightedComparison } from '@/components/WeightedComparison';
+import { DecisionAiPanel } from '@/components/DecisionAiPanel';
+import { SectionHelp } from '@/components/SectionHelp';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { displayName } from '@/lib/people';
@@ -42,6 +46,9 @@ export default function DecisionPage() {
   const { toast } = useToast();
   const onError = useErrorToast();
   const res = useFetch(`/decisions/${id}`);
+  const impact = useFetch(`/decisions/${id}/impact`);
+  const router = useRouter();
+  const [discarding, setDiscarding] = useState(false);
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState(null);
   const [act, setAct] = useState(null); // the review step being confirmed
@@ -134,6 +141,21 @@ export default function DecisionPage() {
   };
   const press = (action) => (NOTE_REQUIRED.includes(action) || action === 'approve' ? setAct(action) : run(action, ''));
 
+  const discard = async () => {
+    setBusy(true);
+    try {
+      await api(`/decisions/${id}`, { method: 'DELETE' });
+      toast(t('dec.discarded'), 'success');
+      router.push('/decisions');
+    } catch (e) {
+      onError(e);
+      setDiscarding(false);
+      res.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openReplace = async () => {
     setReplacing(true);
     try {
@@ -155,6 +177,37 @@ export default function DecisionPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // the state of each section, from the completeness check, for the guide under its title
+  const bad = new Set(d.checks.map((c) => c.code));
+  const st = {
+    options: bad.has('decision_options_missing') ? 'missing' : 'ok',
+    compare: ['decision_weights_invalid', 'decision_scores_incomplete', 'decision_structural_needs_analysis'].some((c) => bad.has(c)) ? 'missing' : d.criteria.length || d.structural ? 'ok' : 'optional',
+    elements: bad.has('decision_elements_missing') ? 'missing' : 'ok',
+    impact: d.elements.length ? 'ok' : 'optional',
+  };
+  const stat = (eid) => impact.data?.elements.find((x) => x.id === eid);
+
+  /** A suggestion of the language model goes into the form, to be read and saved by the author; text is added to what is there. */
+  const applyAi = (sg) => {
+    const base = edit ? form : toForm(d);
+    const join = (cur, add) => (String(cur ?? '').trim() ? `${String(cur).trim()}\n${add}` : add);
+    let patch = {};
+    if (sg.kind === 'field') patch = { [sg.field]: sg.field === 'title' ? sg.text : join(base[sg.field], sg.text) };
+    if (sg.kind === 'characteristics') patch = { characteristics: [...new Set([...base.characteristics, ...sg.values])] };
+    if (sg.kind === 'phase') patch = { admPhase: sg.value };
+    if (sg.kind === 'options') {
+      const kept = base.options.filter((o) => (o.name ?? '').trim() || (o.description ?? '').trim());
+      patch = { options: [...kept, ...sg.items.map((o) => ({ ...EMPTY_OPTION, ...o, scores: base.criteria.map(() => 3) }))].slice(0, 8) };
+    }
+    if (sg.kind === 'elements') patch = { elements: [...base.elements, ...sg.items.filter((e) => !base.elements.some((x) => x.id === e.id))] };
+    if (edit) set(patch);
+    else {
+      setForm({ ...base, ...patch });
+      setEdit(true);
+    }
+    toast(t('dec.ai.applied'), 'success');
   };
 
   const blocks = d.checks.filter((c) => c.severity === 'block');
@@ -181,6 +234,19 @@ export default function DecisionPage() {
         }
       />
 
+      {edit ? (
+        <div className="dec-editbar" role="group" aria-label={t('dec.actions')}>
+          <div>
+            <strong>{t('dec.editing', { code: d.code })}</strong>
+            <span className="small">{t('dec.editing.hint')}</span>
+          </div>
+          <div className="dec-editbar-actions">
+            <Button onClick={() => setEdit(false)}>{t('common.cancel')}</Button>
+            <Button variant="primary" disabled={busy} onClick={save}><Icon name="save" /> {t('common.save')}</Button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="dec-bar" role="group" aria-label={t('dec.actions')}>
         <Badge tone={STATUS_TONE[d.status]}>{t(`dec.status.${d.status}`)}</Badge>
         {d.structural ? <Badge>{t('dec.structural')}</Badge> : null}
@@ -192,7 +258,15 @@ export default function DecisionPage() {
             </Button>
           ))}
         {!edit && can.supersede ? <Button onClick={openReplace}>{t('dec.act.supersede')}</Button> : null}
+        {!edit && can.discard ? <Button onClick={() => setDiscarding(true)}><Icon name="trash" /> {t('dec.act.discard')}</Button> : null}
       </div>
+
+      {!edit ? (
+        <div className="dec-next" data-status={d.status} role="note">
+          <strong>{t(`dec.next.${d.status}.title`)}</strong>
+          <p>{t(`dec.next.${d.status}`, { n: fmtNumber(d.required) })}</p>
+        </div>
+      ) : null}
 
       {d.replacedBy ? (
         <p className="notice" role="note">
@@ -210,34 +284,39 @@ export default function DecisionPage() {
 
       {d.status === 'draft' || d.status === 'in_review' ? (
         <Collapsible id="h-checks" title={t('dec.s.checks')}>
-          {!blocks.length && !warns.length ? <p className="check-ok">{t('dec.checks.ok')}</p> : null}
-          {blocks.length ? <p className="lede">{t('dec.checks.block')}</p> : null}
-          <ul className="check-list">
-            {blocks.map((c) => <li key={c.code} data-tone="danger">{t(`dec.v.${c.code}`)} <span className="small">({c.rule})</span></li>)}
-            {warns.map((c) => <li key={c.code} data-tone="warning">{t(`dec.v.${c.code}`)} <span className="small">({c.rule})</span></li>)}
-          </ul>
+          <DecisionChecks violations={d.checks} structural={d.structural} hasCriteria={d.criteria.length > 0} />
+          {can.edit ? <DecisionAiPanel id={id} onApply={applyAi} /> : null}
         </Collapsible>
       ) : null}
 
       <Collapsible id="h-main" title={t('dec.s.decision')}>
         {edit ? (
-          <div className="form-grid">
+          <div className="dec-form">
             <Field label={t('dec.f.title')}>{(id) => <input id={id} className="field" value={form.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />}</Field>
-            <Field label={t('dec.phase')}>{(id) => <select id={id} className="field" value={form.admPhase} onChange={(e) => set({ admPhase: e.target.value })}>
-                <option value="">-</option>
-                {PHASES.map((p) => <option key={p} value={p}>{t(`dec.phase.${p}`)}</option>)}
-              </select>}</Field>
-            <Field label={t('dec.revisit')} hint={t('dec.revisit.hint')}>{(id) => <input id={id} type="date" className="field" value={form.revisitDate} onChange={(e) => set({ revisitDate: e.target.value })} />}</Field>
-            <label className="check-row"><input type="checkbox" checked={form.structural} onChange={(e) => set({ structural: e.target.checked })} /> {t('dec.f.structural')}</label>
-            <Field label={t('dec.s.context')} hint={t('dec.context.hint')}>{(id) => <textarea id={id} className="field" rows={3} value={form.context} onChange={(e) => set({ context: e.target.value })} />}</Field>
-            <Field label={t('dec.s.decision')} hint={t('dec.decision.hint')}>{(id) => <textarea id={id} className="field" rows={2} value={form.decision} onChange={(e) => set({ decision: e.target.value })} />}</Field>
-            <Field label={t('dec.s.rationale')}>{(id) => <textarea id={id} className="field" rows={4} value={form.rationale} onChange={(e) => set({ rationale: e.target.value })} />}</Field>
-            <Field label={t('dec.s.tradeoffs')} hint={t('dec.tradeoffs.hint')}>{(id) => <textarea id={id} className="field" rows={3} value={form.tradeoffs} onChange={(e) => set({ tradeoffs: e.target.value })} />}</Field>
-            <Field label={t('dec.s.consequences')}>{(id) => <textarea id={id} className="field" rows={3} value={form.consequences} onChange={(e) => set({ consequences: e.target.value })} />}</Field>
-            <fieldset className="check-group">
+            <div className="dec-form-3">
+              <Field label={t('dec.phase')}>{(id) => <select id={id} className="field" value={form.admPhase} onChange={(e) => set({ admPhase: e.target.value })}>
+                  <option value="">-</option>
+                  {PHASES.map((p) => <option key={p} value={p}>{t(`dec.phase.${p}`)}</option>)}
+                </select>}</Field>
+              <Field label={t('dec.revisit')} hint={t('dec.revisit.hint')}>{(id) => <input id={id} type="date" className="field" value={form.revisitDate} onChange={(e) => set({ revisitDate: e.target.value })} />}</Field>
+              <label className="dec-toggle" data-on={form.structural ? 'true' : undefined}>
+                <input type="checkbox" checked={form.structural} onChange={(e) => set({ structural: e.target.checked })} />
+                <span><strong>{t('dec.f.structural')}</strong><small>{t('dec.f.structural.hint')}</small></span>
+              </label>
+            </div>
+            <div className="dec-form-2">
+              <Field label={t('dec.s.context')} hint={t('dec.context.hint')}>{(id) => <textarea id={id} className="field" rows={5} value={form.context} onChange={(e) => set({ context: e.target.value })} />}</Field>
+              <Field label={t('dec.s.decision')} hint={t('dec.decision.hint')}>{(id) => <textarea id={id} className="field" rows={5} value={form.decision} onChange={(e) => set({ decision: e.target.value })} />}</Field>
+            </div>
+            <Field label={t('dec.s.rationale')}>{(id) => <textarea id={id} className="field" rows={5} value={form.rationale} onChange={(e) => set({ rationale: e.target.value })} />}</Field>
+            <div className="dec-form-2">
+              <Field label={t('dec.s.tradeoffs')} hint={t('dec.tradeoffs.hint')}>{(id) => <textarea id={id} className="field" rows={4} value={form.tradeoffs} onChange={(e) => set({ tradeoffs: e.target.value })} />}</Field>
+              <Field label={t('dec.s.consequences')}>{(id) => <textarea id={id} className="field" rows={4} value={form.consequences} onChange={(e) => set({ consequences: e.target.value })} />}</Field>
+            </div>
+            <fieldset className="dec-chips">
               <legend>{t('dec.s.characteristics')}</legend>
               {CHARS.map((c) => (
-                <label key={c} className="check-row">
+                <label key={c} className="dec-chip" data-on={form.characteristics.includes(c) ? 'true' : undefined}>
                   <input type="checkbox" checked={form.characteristics.includes(c)} onChange={(e) => set({ characteristics: e.target.checked ? [...form.characteristics, c] : form.characteristics.filter((x) => x !== c) })} /> {t(`dec.char.${c}`)}
                 </label>
               ))}
@@ -257,24 +336,80 @@ export default function DecisionPage() {
         )}
       </Collapsible>
 
+      {!edit ? (
+        <Collapsible id="h-impact" title={t('dec.s.impact')}>
+          <SectionHelp k="impact" state={st.impact} detail={fmtNumber(d.elements.length)} />
+          <p className="lede">{t('dec.impact.lede')}</p>
+          {impact.loading && !impact.data ? <Loading /> : impact.data && impact.data.elements.length ? (
+            <>
+              <div className="dec-impact-totals" role="group" aria-label={t('dec.s.impact')}>
+                {['elements', 'relationships', 'dependents', 'diagrams', 'otherDecisions'].map((k) => (
+                  <div key={k}>
+                    <strong>{fmtNumber(impact.data.totals[k])}</strong>
+                    <span>{t(`dec.impact.${k}`)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="bunyan-surface table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('dec.impact.element')}</th>
+                      <th scope="col">{t('dec.impact.relationships')}</th>
+                      <th scope="col">{t('dec.impact.dependents')}</th>
+                      <th scope="col">{t('dec.impact.diagrams')}</th>
+                      <th scope="col">{t('dec.impact.otherDecisions')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {impact.data.elements.map((e) => (
+                      <tr key={e.id}>
+                        <td><Link href={`/repository/${e.id}`}>{loc(e.name, e.nameAr)}</Link> <TypeBadge type={e.typeKey} /></td>
+                        <td>{fmtNumber(e.relationships)}</td>
+                        <td>{fmtNumber(e.dependents)}</td>
+                        <td>{fmtNumber(e.diagrams)}</td>
+                        <td>{fmtNumber(e.otherDecisions)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="small">{t('dec.impact.rule')}</p>
+            </>
+          ) : <Empty>{t('dec.impact.none')}</Empty>}
+        </Collapsible>
+      ) : null}
+
       <Collapsible id="h-options" title={t('dec.s.options')}>
+        <SectionHelp k="options" state={st.options} detail={fmtNumber(opts.length)} />
         {edit ? (
           <>
             {form.options.map((o, i) => (
               <div className="bunyan-surface dec-option" key={i}>
+                <div className="dec-option-head">
+                  <span className="dec-num" aria-hidden="true">{fmtNumber(i + 1)}</span>
+                  <strong>{o.name || `${t('dec.opt.name')} ${fmtNumber(i + 1)}`}</strong>
+                  {form.options.length > 2 ? <Button size="sm" onClick={() => set({ options: form.options.filter((_, j) => j !== i) })}><Icon name="trash" /> {t('dec.opt.remove')}</Button> : null}
+                </div>
                 <Field label={`${t('dec.opt.name')} ${fmtNumber(i + 1)}`}>{(id) => <input id={id} className="field" value={o.name} maxLength={120} onChange={(e) => setOption(i, { name: e.target.value })} />}</Field>
-                <Field label={t('dec.opt.desc')}>{(id) => <textarea id={id} className="field" rows={2} value={o.description} onChange={(e) => setOption(i, { description: e.target.value })} />}</Field>
-                <Field label={t('dec.opt.consequences')}>{(id) => <textarea id={id} className="field" rows={2} value={o.consequences} onChange={(e) => setOption(i, { consequences: e.target.value })} />}</Field>
-                {form.options.length > 2 ? <Button size="sm" onClick={() => set({ options: form.options.filter((_, j) => j !== i) })}><Icon name="trash" /> {t('dec.opt.remove')}</Button> : null}
+                <div className="dec-form-2">
+                  <Field label={t('dec.opt.desc')}>{(id) => <textarea id={id} className="field" rows={3} value={o.description} onChange={(e) => setOption(i, { description: e.target.value })} />}</Field>
+                  <Field label={t('dec.opt.consequences')}>{(id) => <textarea id={id} className="field" rows={3} value={o.consequences} onChange={(e) => setOption(i, { consequences: e.target.value })} />}</Field>
+                </div>
               </div>
             ))}
             {form.options.length < 8 ? <Button onClick={() => set({ options: [...form.options, { ...EMPTY_OPTION }] })}><Icon name="plus" /> {t('dec.opt.add')}</Button> : null}
           </>
         ) : opts.length ? (
-          <ol className="dec-options">
+          <ol className="dec-opt-cards">
             {opts.map((o, i) => (
-              <li key={i}>
-                <strong>{o.name}</strong>: {o.description} {o.consequences ? <span className="small">{t('dec.opt.consequences')}: {o.consequences}</span> : null}
+              <li key={i} data-best={s && s.winner === i ? 'true' : undefined}>
+                <span className="dec-num" aria-hidden="true">{fmtNumber(i + 1)}</span>
+                <div>
+                  <h4>{o.name || `${t('dec.opt.name')} ${fmtNumber(i + 1)}`} {s && s.winner === i ? <Badge tone="success">{t('dec.winner')}</Badge> : null}</h4>
+                  <p>{o.description}</p>
+                  {o.consequences ? <p className="small"><strong>{t('dec.opt.consequences')}:</strong> {o.consequences}</p> : null}
+                </div>
               </li>
             ))}
           </ol>
@@ -282,83 +417,18 @@ export default function DecisionPage() {
       </Collapsible>
 
       <Collapsible id="h-compare" title={t('dec.s.comparison')}>
+        <SectionHelp k="compare" state={st.compare} detail={fmtNumber(crit.length)} />
         <p className="lede">{t('dec.compare.hint')}</p>
-        {edit ? (
-          <>
-            {form.criteria.map((c, k) => (
-              <div className="dec-crit" key={k}>
-                <input className="field" aria-label={t('dec.crit.name')} placeholder={t('dec.crit.name')} value={c.name} maxLength={120} onChange={(e) => set({ criteria: form.criteria.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)) })} />
-                <input className="field dec-weight" type="number" step="0.05" min="0" max="1" aria-label={t('dec.crit.weight')} value={c.weight} onChange={(e) => set({ criteria: form.criteria.map((x, j) => (j === k ? { ...x, weight: e.target.value } : x)) })} />
-                <Button size="sm" onClick={() => removeCriterion(k)} aria-label={t('dec.crit.remove')}><Icon name="trash" /></Button>
-              </div>
-            ))}
-            {form.criteria.length ? <p className="small" data-tone={Math.abs(weightSum - 1) > 0.001 ? 'danger' : undefined}>{t('dec.crit.sum', { n: fmtNumber(Math.round(weightSum * 1000) / 1000) })}</p> : null}
-            <div className="dec-bar">
-              {form.criteria.length < 8 ? <Button onClick={addCriterion}><Icon name="plus" /> {t('dec.crit.add')}</Button> : null}
-              {form.criteria.length > 1 ? <Button onClick={evenWeights}>{t('dec.crit.even')}</Button> : null}
-            </div>
-            {form.criteria.length ? (
-              <div className="bunyan-surface table-scroll">
-                <table className="data-table">
-                  <caption className="impact-cap">{t('dec.score.hint')}</caption>
-                  <thead>
-                    <tr><th scope="col">{t('dec.s.options')}</th>{form.criteria.map((c, k) => <th key={k} scope="col">{c.name || fmtNumber(k + 1)}</th>)}</tr>
-                  </thead>
-                  <tbody>
-                    {form.options.map((o, i) => (
-                      <tr key={i}>
-                        <th scope="row">{o.name || fmtNumber(i + 1)}</th>
-                        {form.criteria.map((c, k) => (
-                          <td key={k}>
-                            <select className="field" aria-label={`${o.name} / ${c.name}`} value={o.scores?.[k] ?? 3} onChange={(e) => setScore(i, k, e.target.value)}>
-                              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{fmtNumber(n)}</option>)}
-                            </select>
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-          </>
-        ) : matrix ? (
-          <>
-            <div className="bunyan-surface table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('dec.s.options')}</th>
-                    {d.criteria.map((c, k) => <th key={k} scope="col">{c.name} ({fmtNumber(c.weight)})</th>)}
-                    <th scope="col">{t('dec.total')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.options.map((o, i) => (
-                    <tr key={i}>
-                      <th scope="row">{o.name} {s && s.winner === i ? <Badge tone="success">{t('dec.winner')}</Badge> : null}</th>
-                      {d.criteria.map((c, k) => <td key={k}>{fmtNumber(o.scores?.[k] ?? 0)}</td>)}
-                      <td><strong>{s ? fmtNumber(s.totals[i].total) : '-'}</strong></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {s ? (
-              <p className="small" data-tone={s.stable ? 'success' : 'warning'}>
-                {s.stable ? t('dec.sens.stable') : t('dec.sens.flips', { n: fmtNumber(s.flips.length) })} {t('dec.sens.margin', { n: fmtNumber(Math.round(s.margin * 100)) })}
-              </p>
-            ) : null}
-          </>
-        ) : <Empty>{t('dec.compare.none')}</Empty>}
+        <WeightedComparison editing={edit} criteria={crit} options={opts} onChange={(criteria, options) => set({ criteria, options })} />
       </Collapsible>
 
       <Collapsible id="h-elements" title={t('dec.s.elements')}>
+        <SectionHelp k="elements" state={st.elements} detail={fmtNumber((edit ? form.elements : d.elements).length)} />
         {edit ? (
           <>
             <Field label={t('dec.elem.search')}>{(id) => <input id={id} className="field" type="search" value={pick} onChange={(e) => setPick(e.target.value)} placeholder={t('dec.elem.search')} />}</Field>
             {found.length ? (
-              <ul className="pick-list">
+              <ul className="dec-found" aria-label={t('dec.elem.search')}>
                 {found.filter((o) => !form.elements.some((e) => e.id === o.id)).map((o) => (
                   <li key={o.id}>
                     <Button size="sm" onClick={() => { set({ elements: [...form.elements, o] }); setPick(''); }}><Icon name="plus" /> {loc(o.name, o.nameAr)}</Button>
@@ -366,15 +436,33 @@ export default function DecisionPage() {
                 ))}
               </ul>
             ) : null}
-            <ul className="pick-list">
+            <ul className="dec-el-chips" aria-label={t('dec.s.elements')}>
               {form.elements.map((o) => (
-                <li key={o.id}>{loc(o.name, o.nameAr)} <TypeBadge type={o.typeKey} /> <Button size="sm" aria-label={t('dec.opt.remove')} onClick={() => set({ elements: form.elements.filter((e) => e.id !== o.id) })}><Icon name="close" /></Button></li>
+                <li key={o.id}>
+                  <span>{loc(o.name, o.nameAr)}</span> <TypeBadge type={o.typeKey} />
+                  <button type="button" className="dec-el-x" aria-label={`${t('dec.opt.remove')} ${loc(o.name, o.nameAr)}`} onClick={() => set({ elements: form.elements.filter((e) => e.id !== o.id) })}><Icon name="close" /></button>
+                </li>
               ))}
+              {!form.elements.length ? <li className="small muted">{t('dec.elem.none')}</li> : null}
             </ul>
           </>
         ) : d.elements.length ? (
-          <ul className="pick-list">
-            {d.elements.map((o) => <li key={o.id}><Link href={`/repository/${o.id}`}>{loc(o.name, o.nameAr)}</Link> <TypeBadge type={o.typeKey} /></li>)}
+          <ul className="dec-el-cards">
+            {d.elements.map((o) => {
+              const x = stat(o.id);
+              return (
+                <li key={o.id}>
+                  <Link href={`/repository/${o.id}`}>{loc(o.name, o.nameAr)}</Link> <TypeBadge type={o.typeKey} />
+                  {x ? (
+                    <dl>
+                      <div><dt>{t('dec.impact.relationships')}</dt><dd>{fmtNumber(x.relationships)}</dd></div>
+                      <div><dt>{t('dec.impact.dependents')}</dt><dd>{fmtNumber(x.dependents)}</dd></div>
+                      <div><dt>{t('dec.impact.diagrams')}</dt><dd>{fmtNumber(x.diagrams)}</dd></div>
+                    </dl>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         ) : <Empty>{t('dec.elem.none')}</Empty>}
       </Collapsible>
@@ -414,6 +502,22 @@ export default function DecisionPage() {
         >
           <p className="lede">{t(`dec.note.${act}`)}</p>
           <Field label={t('dec.note')} hint={NOTE_REQUIRED.includes(act) ? t('dec.note.required') : undefined}>{(id) => <textarea id={id} className="field" rows={4} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />}</Field>
+        </Dialog>
+      ) : null}
+
+      {discarding ? (
+        <Dialog
+          title={t('dec.act.discard')}
+          onClose={() => setDiscarding(false)}
+          actions={
+            <>
+              <Button onClick={() => setDiscarding(false)}>{t('common.cancel')}</Button>
+              <Button variant="danger" disabled={busy} onClick={discard}>{t('common.delete')}</Button>
+            </>
+          }
+        >
+          <p>{t('dec.discard.body', { code: d.code })}</p>
+          <p className="small">{t('dec.discard.note')}</p>
         </Dialog>
       ) : null}
 

@@ -42,8 +42,15 @@ export class DiagramsController {
   @RequirePermission('diagram.write')
   @Delete(':id')
   @HttpCode(200)
-  remove(@Auth() ctx: AuthCtx, @Param('id') id: string) {
-    return this.diagrams.remove(ctx, id);
+  remove(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('withElements') withElements?: string) {
+    return this.diagrams.remove(ctx, id, withElements === 'true');
+  }
+
+  /** What deleting the diagram would take with it: its elements, which of them no other diagram draws, and their relationships. */
+  @RequirePermission('repo.read')
+  @Get(':id/deletion-impact')
+  deletionImpact(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.diagrams.deletionImpact(ctx, id);
   }
 
   @RequirePermission('repo.read')

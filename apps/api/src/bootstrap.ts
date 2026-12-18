@@ -21,6 +21,8 @@ export async function createApp(opts: BootOptions = {}): Promise<INestApplicatio
   // the API sits behind the web proxy on the same machine; trust it for the client address
   (app.getHttpAdapter().getInstance() as express.Express).set('trust proxy', 'loopback');
   (app.getHttpAdapter().getInstance() as express.Express).disable('x-powered-by');
+  // a recorded voice message arrives as raw audio bytes (capped); every other body is JSON
+  app.use('/smart-create/transcribe', express.raw({ type: () => true, limit: '8mb' }));
   // size limits: JSON bodies are capped (abuse prevention)
   app.use(express.json({ limit: config.bodyLimit }));
   app.use(express.urlencoded({ extended: false, limit: config.bodyLimit }));

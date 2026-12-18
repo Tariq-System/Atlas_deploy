@@ -73,6 +73,11 @@ const NAV = [
                 icon: 'compass'
             },
             {
+                href: '/relationships',
+                label: 'nav.relationships',
+                icon: 'route'
+            },
+            {
                 href: '/impact',
                 label: 'nav.impact',
                 icon: 'route'

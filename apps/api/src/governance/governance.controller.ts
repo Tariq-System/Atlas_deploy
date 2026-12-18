@@ -25,6 +25,46 @@ export class GovernanceController {
     return this.gov.workflows(ctx);
   }
 
+  @RequirePermission('repo.read')
+  @Get('workflows/:key')
+  workflow(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.gov.workflowDetail(ctx, key);
+  }
+
+  /** A new workflow, made as a draft copy of a published one. */
+  @RequirePermission('workflow.manage')
+  @Post('workflows')
+  createWorkflow(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.gov.createWorkflow(ctx, body ?? {});
+  }
+
+  /** A new draft version of a published workflow. */
+  @RequirePermission('workflow.manage')
+  @Post('workflows/:key/versions')
+  newVersion(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.gov.newWorkflowVersion(ctx, key);
+  }
+
+  @RequirePermission('workflow.manage')
+  @Put('workflows/:key/draft')
+  saveDraft(@Auth() ctx: AuthCtx, @Param('key') key: string, @Body() body: any) {
+    return this.gov.saveWorkflowDraft(ctx, key, body?.definition);
+  }
+
+  @RequirePermission('workflow.manage')
+  @Post('workflows/:key/publish')
+  @HttpCode(200)
+  publish(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.gov.publishWorkflow(ctx, key);
+  }
+
+  @RequirePermission('workflow.manage')
+  @Delete('workflows/:key/draft')
+  @HttpCode(200)
+  discardDraft(@Auth() ctx: AuthCtx, @Param('key') key: string) {
+    return this.gov.discardWorkflowDraft(ctx, key);
+  }
+
   @RequirePermission('workflow.manage')
   @Put('workflows/:key')
   setWorkflow(@Auth() ctx: AuthCtx, @Param('key') key: string, @Body() body: { enabled?: boolean }) {
@@ -60,6 +100,12 @@ export class GovernanceController {
   @Post('change-sets')
   create(@Auth() ctx: AuthCtx, @Body() body: any) {
     return this.gov.create(ctx, body);
+  }
+
+  @RequirePermission('repo.read')
+  @Get('change-sets/:id/review')
+  review(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.gov.review(ctx, id);
   }
 
   @RequirePermission('repo.read')

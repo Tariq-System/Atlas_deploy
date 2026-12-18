@@ -40,6 +40,9 @@ import { NotificationsService } from './notifications/notifications.service';
 import { RepositoryOps } from './repository/repository-ops';
 import { RepositoryController } from './repository/repository.controller';
 import { RepositoryService } from './repository/repository.service';
+import { RelationshipMapController } from './repository/relationship-map.controller';
+import { SttService } from './smart-create/stt.service';
+import { RelationshipMapService } from './repository/relationship-map.service';
 import { SmartCreateController } from './smart-create/smart-create.controller';
 import { SmartCreateService } from './smart-create/smart-create.service';
 import { SeedService } from './seed/seed.service';
@@ -59,6 +62,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       AdminController,
       MetamodelController,
       RepositoryController,
+      RelationshipMapController,
       DiagramsController,
       GovernanceController,
       WorkController,
@@ -85,6 +89,8 @@ export function buildModule(config: AppConfig = loadConfig()) {
       NotificationsService,
       GovernanceService,
       RepositoryService,
+      RelationshipMapService,
+      SttService,
       DiagramsService,
       WorkService,
       AiService,

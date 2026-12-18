@@ -1,4 +1,4 @@
-import { Role } from './permissions';
+import { ROLES, Role } from './permissions';
 
 export type WorkflowAction = 'submit' | 'approve' | 'reject' | 'return' | 'withdraw' | 'apply' | 'assess';
 
@@ -231,4 +231,96 @@ export function checkTransition(
     return { ok: false, code: 'comment_required', transition };
   }
   return { ok: true, transition };
+}
+
+// ---------------------------------------------------------------------------- checking a definition before it is published
+
+export const WORKFLOW_ACTIONS: WorkflowAction[] = ['submit', 'approve', 'reject', 'return', 'withdraw', 'apply', 'assess'];
+
+export interface WorkflowFinding {
+  /** What is wrong; the interface turns the code into a sentence (`wfv.<code>`). */
+  code: string;
+  /** An error stops publication; a warning does not. */
+  level: 'error' | 'warning';
+  /** The state or transition it is about, when there is one. */
+  ref?: string;
+}
+
+const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
+
+/**
+ * Checks that a workflow definition can run: the engine starts every change set in `draft`, ends the successful ones in `applied`,
+ * and submits with the `submit` transition. The rest is structure: every state reachable, no dead end, nothing reaches `applied`
+ * without an approval, every role real. Cycles are allowed on purpose (returning a change set to its author and sending it again).
+ */
+export function validateWorkflow(def: WorkflowDefinition): WorkflowFinding[] {
+  const out: WorkflowFinding[] = [];
+  const err = (code: string, ref?: string) => out.push({ code, level: 'error', ref });
+  const warn = (code: string, ref?: string) => out.push({ code, level: 'warning', ref });
+  const states = Array.isArray(def.states) ? def.states : [];
+  const transitions = Array.isArray(def.transitions) ? def.transitions : [];
+  if (!KEY_RE.test(String(def.key ?? ''))) err('key_format');
+  if (!String(def.en ?? '').trim() || !String(def.ar ?? '').trim()) err('name_missing', 'workflow');
+  if (!String(def.descriptionEn ?? '').trim() || !String(def.descriptionAr ?? '').trim()) warn('description_missing');
+
+  const stateKeys = new Set<string>();
+  for (const s of states) {
+    if (!KEY_RE.test(String(s.key ?? ''))) err('state_key_format', s.key);
+    if (stateKeys.has(s.key)) err('state_duplicate', s.key);
+    stateKeys.add(s.key);
+    if (!String(s.en ?? '').trim() || !String(s.ar ?? '').trim()) err('name_missing', s.key);
+  }
+  if (!states.length) err('no_states');
+  if (def.initial !== 'draft') err('initial_not_draft');
+  if (!stateKeys.has(def.initial)) err('initial_unknown');
+  if (!states.some((s) => s.final)) err('no_final');
+  const applied = states.find((s) => s.key === 'applied');
+  if (!applied) err('no_applied');
+  else if (!applied.final) err('applied_not_final');
+
+  const transitionKeys = new Set<string>();
+  for (const t of transitions) {
+    if (!KEY_RE.test(String(t.key ?? ''))) err('transition_key_format', t.key);
+    if (transitionKeys.has(t.key)) err('transition_duplicate', t.key);
+    transitionKeys.add(t.key);
+    if (!String(t.en ?? '').trim() || !String(t.ar ?? '').trim()) err('name_missing', t.key);
+    if (!WORKFLOW_ACTIONS.includes(t.action)) err('action_invalid', t.key);
+    const from = Array.isArray(t.from) ? t.from : [];
+    if (!from.length) err('transition_no_source', t.key);
+    for (const f of from) if (!stateKeys.has(f)) err('transition_unknown_state', t.key);
+    if (!stateKeys.has(t.to)) err('transition_unknown_state', t.key);
+    for (const f of from) if (states.find((s) => s.key === f)?.final) err('leaves_final', t.key);
+    const roles = Array.isArray(t.roles) ? t.roles : [];
+    if (!roles.length) err('roles_missing', t.key);
+    for (const r of roles) if (!ROLES.includes(r)) err('role_invalid', t.key);
+    if (t.action === 'approve' && !t.distinct) warn('approve_not_distinct', t.key);
+    if (t.action === 'reject' && !t.needsComment) warn('reject_without_comment', t.key);
+  }
+  if (!transitions.some((t) => t.key === 'submit' && t.action === 'submit' && (t.from ?? []).includes('draft'))) err('no_submit');
+  if (!transitions.some((t) => t.action === 'approve')) err('no_approval');
+
+  // reachability and dead ends, on the transitions that point at real states
+  const edges = transitions.flatMap((t) => (t.from ?? []).filter((f) => stateKeys.has(f) && stateKeys.has(t.to)).map((f) => ({ from: f, to: t.to, action: t.action })));
+  const reach = (start: string, skip?: (e: { action: string }) => boolean) => {
+    const seen = new Set<string>([start]);
+    const queue = [start];
+    while (queue.length) {
+      const cur = queue.shift() as string;
+      for (const e of edges) if (e.from === cur && !seen.has(e.to) && !(skip && skip(e))) (seen.add(e.to), queue.push(e.to));
+    }
+    return seen;
+  };
+  if (stateKeys.has(def.initial)) {
+    const all = reach(def.initial);
+    for (const s of states) if (!all.has(s.key)) err('state_unreachable', s.key);
+    if (applied && !all.has('applied')) err('applied_unreachable');
+    // nothing may reach `applied` without passing an approval
+    if (applied && reach(def.initial, (e) => e.action === 'approve').has('applied')) err('approval_bypass');
+  }
+  for (const s of states) {
+    if (s.final) continue;
+    const forward = reach(s.key);
+    if (![...forward].some((k) => states.find((x) => x.key === k)?.final)) err('dead_end', s.key);
+  }
+  return out;
 }

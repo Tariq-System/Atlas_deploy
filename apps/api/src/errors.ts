@@ -19,6 +19,8 @@ export const badRequest = (code: string, params: Record<string, unknown> = {}) =
 export const unauthorized = (code = 'unauthorized') => new AppError(401, code);
 export const forbidden = (code = 'forbidden', params: Record<string, unknown> = {}) => new AppError(403, code, params);
 export const notFound = (code = 'not_found', params: Record<string, unknown> = {}) => new AppError(404, code, params);
+export const badGateway = (code: string, params: Record<string, unknown> = {}) => new AppError(502, code, params);
+export const unavailable = (code: string, params: Record<string, unknown> = {}) => new AppError(503, code, params);
 export const conflict = (code: string, params: Record<string, unknown> = {}) => new AppError(409, code, params);
 
 @Catch()

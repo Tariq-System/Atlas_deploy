@@ -1,17 +1,29 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { AuthCtx, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
 import { SmartCreateService } from './smart-create.service';
+import { SttService } from './stt.service';
 
 @Controller('smart-create')
 export class SmartCreateController {
-  constructor(private readonly smart: SmartCreateService) {}
+  constructor(
+    private readonly smart: SmartCreateService,
+    private readonly stt: SttService,
+  ) {}
 
   /** Whether the language model is connected, and the limits the page must show. */
   @RequirePermission('repo.read')
   @Get('status')
   status() {
-    return this.smart.status();
+    return { ...this.smart.status(), sttEnabled: this.stt.enabled };
+  }
+
+  /** A recorded voice message (raw audio bytes) turned into text for the description box. Nothing is stored. */
+  @RequirePermission('changeset.create')
+  @Post('transcribe')
+  @HttpCode(200)
+  transcribe(@Auth() ctx: AuthCtx, @Req() req: { body: unknown }, @Headers('content-type') contentType?: string, @Query('language') language?: string) {
+    return this.stt.transcribe(ctx, req.body, contentType, language);
   }
 
   /** The existing systems that look like the one being described (asked before the model is). */

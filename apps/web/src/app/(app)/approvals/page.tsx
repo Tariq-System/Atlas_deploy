@@ -5,26 +5,16 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Button, Dialog, Empty, ErrorBox, Field, Loading, PageHead, Tabs, useErrorToast, useToast } from '@/components/ui';
 import { Person, SourceBadge, StateBadge } from '@/components/common';
+import { ChangeReview } from '@/components/ChangeReview';
 import { api, useFetch } from '@/lib/api';
 import { useI18n } from '@/i18n';
 /** What the reviewer is about to decide on: the purpose and the items of the change, read before the decision can be confirmed. */
 function DecisionPreview({ id, reviewed, onReviewed }) {
     const { t } = useI18n();
-    const cs = useFetch("/governance/change-sets/".concat(id));
-    const items = cs.data?.items ?? [];
-    const shown = items.slice(0, 12);
-    if (cs.error) return /*#__PURE__*/ _jsx("p", { className: "small", role: "alert", children: t('approvals.previewFailed') });
-    if (!cs.data) return /*#__PURE__*/ _jsx(Loading, {});
     return /*#__PURE__*/ _jsxs("div", {
         className: "stack",
         children: [
-            /*#__PURE__*/ _jsx("h3", { style: { fontSize: 14 }, children: t('approvals.previewTitle') }),
-            cs.data.description ? /*#__PURE__*/ _jsxs("p", { className: "small", children: [ /*#__PURE__*/ _jsx("strong", { children: t('approvals.purpose') }), ": ", cs.data.description ] }) : null,
-            items.length ? /*#__PURE__*/ _jsx("ol", {
-                className: "small",
-                children: shown.map((i)=>/*#__PURE__*/ _jsx("li", { children: i.summary }, i.id))
-            }) : /*#__PURE__*/ _jsx("p", { className: "small muted", children: t('approvals.noItems') }),
-            items.length > shown.length ? /*#__PURE__*/ _jsx("p", { className: "small muted", children: t('approvals.previewMore', { n: items.length - shown.length }) }) : null,
+            /*#__PURE__*/ _jsx(ChangeReview, { id: id }),
             /*#__PURE__*/ _jsxs("label", {
                 className: "check-row",
                 children: [

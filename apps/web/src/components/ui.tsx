@@ -32,6 +32,8 @@ import { errorMessage, useI18n } from '@/i18n';
     moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z',
     menu: 'M4 7h16M4 12h16M4 17h16',
     plus: 'M12 5v14M5 12h14',
+    mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 8a7 7 0 0 0 14 0M12 18v3M8 21h8',
+    stop: 'M7 7h10v10H7z',
     search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 3-4.5-4.5',
     download: 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',
     trash: 'M5 7h14M10 7V4h4v3m-7 0 1 13h8l1-13M10 11v6m4-6v6',

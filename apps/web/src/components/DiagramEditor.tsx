@@ -148,6 +148,9 @@ function Editor(param) {
     const [q, setQ] = useState('');
     const [results, setResults] = useState([]);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    // what deleting the diagram would take with it, and whether the person chose to take the unshared elements too
+    const [impact, setImpact] = useState(null);
+    const [withElements, setWithElements] = useState(false);
     const loaded = useRef(false);
     useEffect(()=>{
         if (diagram) document.title = "".concat(diagram.name, " \xb7 ").concat(t('app.name'));
@@ -353,12 +356,31 @@ function Editor(param) {
             setSaving(false);
         }
     }
+    useEffect(()=>{
+        if (!confirmDelete) {
+            setImpact(null);
+            setWithElements(false);
+            return;
+        }
+        let live = true;
+        api("/diagrams/".concat(id, "/deletion-impact")).then((r)=>live && setImpact(r)).catch(()=>live && setImpact(null));
+        return ()=>{
+            live = false;
+        };
+    }, [
+        confirmDelete,
+        id
+    ]);
     async function deleteDiagram() {
         try {
-            await api("/diagrams/".concat(id), {
+            const r = await api("/diagrams/".concat(id).concat(withElements ? '?withElements=true' : ''), {
                 method: 'DELETE'
             });
-            toast(t('diag.deleted'));
+            toast(withElements ? t('diag.deletedWith', {
+                n: r.deleted.length,
+                m: r.sentForApproval.length,
+                k: r.kept.length
+            }) : t('diag.deleted'));
             router.push('/diagrams');
         } catch (e) {
             onError(e);
@@ -792,10 +814,65 @@ function Editor(param) {
                     onClick: deleteDiagram,
                     children: t('common.delete')
                 }),
-                children: /*#__PURE__*/ _jsx("p", {
-                    children: t('diag.deleteBody', {
-                        name: diagram.name
-                    })
+                children: /*#__PURE__*/ _jsxs("div", {
+                    className: "diag-delete",
+                    children: [
+                        /*#__PURE__*/ _jsx("p", {
+                            children: t('diag.deleteBody', {
+                                name: diagram.name
+                            })
+                        }),
+                        impact ? impact.summary.removable > 0 ? /*#__PURE__*/ _jsxs("div", {
+                            className: "banner",
+                            "data-tone": withElements ? 'danger' : 'warning',
+                            role: "group",
+                            children: [
+                                /*#__PURE__*/ _jsxs("label", {
+                                    className: "check-row",
+                                    children: [
+                                        /*#__PURE__*/ _jsx("input", {
+                                            type: "checkbox",
+                                            checked: withElements,
+                                            disabled: !can('repo.write'),
+                                            onChange: (e)=>setWithElements(e.target.checked)
+                                        }),
+                                        ' ',
+                                        t('diag.deleteWith', {
+                                            n: impact.summary.removable,
+                                            m: impact.summary.relationshipsOfRemovable
+                                        })
+                                    ]
+                                }),
+                                /*#__PURE__*/ _jsx("ul", {
+                                    className: "small",
+                                    children: impact.elements.filter((e)=>e.exclusive && !e.blocked).map((e)=>/*#__PURE__*/ _jsxs("li", {
+                                            children: [
+                                                loc(e.name, e.nameAr),
+                                                ' · ',
+                                                t('diag.deleteRels', {
+                                                    n: e.relationships
+                                                })
+                                            ]
+                                        }, e.id))
+                                }),
+                                /*#__PURE__*/ _jsx("p", {
+                                    className: "small",
+                                    children: t('diag.deleteWithNote')
+                                })
+                            ]
+                        }) : /*#__PURE__*/ _jsx("p", {
+                            className: "small",
+                            children: t('diag.deleteNothing', {
+                                n: impact.summary.elements
+                            })
+                        }) : null,
+                        impact && impact.summary.shared + impact.summary.blocked > 0 ? /*#__PURE__*/ _jsx("p", {
+                            className: "small",
+                            children: t('diag.deleteShared', {
+                                n: impact.summary.shared + impact.summary.blocked
+                            })
+                        }) : null
+                    ]
                 })
             }) : null
         ]

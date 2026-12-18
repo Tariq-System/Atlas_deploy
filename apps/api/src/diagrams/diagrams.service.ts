@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { autoLayout } from '@bunyan/metamodel';
+import { autoLayout, can } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';
 import { isUuid, str } from '../common/util';
 import { compareNames } from '../common/names';
 import { DbService, Q, json } from '../db/db.service';
-import { badRequest, conflict, notFound } from '../errors';
+import { badRequest, conflict, forbidden, notFound } from '../errors';
+import { RepositoryService } from '../repository/repository.service';
 
 export interface DiagramNode {
   objectId: string;
@@ -46,6 +47,7 @@ export class DiagramsService {
     private readonly db: DbService,
     private readonly audit: AuditService,
     private readonly auth: AuthService,
+    private readonly repo: RepositoryService,
   ) {}
 
   private clean(raw: any): DiagramContent {
@@ -208,14 +210,85 @@ export class DiagramsService {
     });
   }
 
-  async remove(ctx: AuthCtx, id: string) {
+  /**
+   * What deleting a diagram would take with it. A diagram only draws elements that live in the repository, and the same element is
+   * usually drawn in several diagrams, so the elements that appear in no other diagram are the only ones that could go with it.
+   */
+  async deletionImpact(ctx: AuthCtx, id: string) {
     if (!isUuid(id)) throw notFound('diagram_not_found');
     return this.db.tx(ctx, async (q) => {
+      const d = (await q.query('select id, name, content from diagrams where id = $1', [id])).rows[0];
+      if (!d) throw notFound('diagram_not_found');
+      const ids = [...new Set(((d.content?.nodes ?? []) as { objectId: string }[]).map((n) => n.objectId).filter(isUuid))];
+      const rows = ids.length
+        ? (
+            await q.query(
+              `select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr",
+                      (select count(*)::int from relationships r where r.source_id = o.id or r.target_id = o.id) as relationships,
+                      (select count(*)::int from diagrams x where x.id <> $2 and x.content->'nodes' @> jsonb_build_array(jsonb_build_object('objectId', o.id::text))) as "otherDiagrams",
+                      (select count(*)::int from decision_elements e where e.object_id = o.id) as decisions,
+                      (select count(*)::int from licenses l where l.asset_object_id = o.id) as licenses,
+                      (select count(*)::int from departments p where p.org_object_id = o.id) as departments
+               from objects o where o.id = any($1::uuid[]) order by o.type_key, o.name`,
+              [ids, id],
+            )
+          ).rows
+        : [];
+      const elements = rows.map((o: any) => ({
+        id: o.id,
+        typeKey: o.typeKey,
+        name: o.name,
+        nameAr: o.nameAr,
+        relationships: Number(o.relationships),
+        otherDiagrams: Number(o.otherDiagrams),
+        // an element is removed with the diagram only when no other diagram draws it and nothing else depends on it
+        exclusive: Number(o.otherDiagrams) === 0,
+        blocked: Number(o.decisions) ? 'decisions' : Number(o.licenses) ? 'licenses' : Number(o.departments) ? 'department' : null,
+      }));
+      const removable = elements.filter((e) => e.exclusive && !e.blocked);
+      return {
+        id: d.id,
+        name: d.name,
+        elements,
+        summary: {
+          elements: elements.length,
+          shared: elements.filter((e) => !e.exclusive).length,
+          removable: removable.length,
+          blocked: elements.filter((e) => e.exclusive && e.blocked).length,
+          relationshipsOfRemovable: removable.reduce((a, e) => a + e.relationships, 0),
+        },
+      };
+    });
+  }
+
+  /**
+   * Delete a diagram. With `withElements` the elements that appear in no other diagram go too, with their relationships, each one through
+   * the repository path, so the review policy still applies: an element the policy sends to approval stays until it is approved.
+   */
+  async remove(ctx: AuthCtx, id: string, withElements = false) {
+    if (!isUuid(id)) throw notFound('diagram_not_found');
+    if (withElements && !can(ctx.role, 'repo.write')) throw forbidden('forbidden');
+    const impact = withElements ? await this.deletionImpact(ctx, id) : null;
+    await this.db.tx(ctx, async (q) => {
       const r = await q.query('delete from diagrams where id = $1 returning name', [id]);
       if (!r.rows[0]) throw notFound('diagram_not_found');
-      await this.audit.log(q, this.auth.actor(ctx), { action: 'diagram.deleted', entityType: 'diagram', entityId: id, details: { name: r.rows[0].name } });
-      return { ok: true };
+      await this.audit.log(q, this.auth.actor(ctx), { action: 'diagram.deleted', entityType: 'diagram', entityId: id, details: { name: r.rows[0].name, withElements } });
     });
+    const out = { ok: true, deleted: [] as string[], sentForApproval: [] as string[], kept: [] as { id: string; name: string; reason: string }[] };
+    if (!impact) return out;
+    for (const e of impact.elements) {
+      if (!e.exclusive) out.kept.push({ id: e.id, name: e.name, reason: 'shared' });
+      else if (e.blocked) out.kept.push({ id: e.id, name: e.name, reason: e.blocked });
+      else {
+        try {
+          const w = await this.repo.write(ctx, { op: 'delete_object', targetId: e.id, payload: {} });
+          (w.routed ? out.sentForApproval : out.deleted).push(e.name);
+        } catch {
+          out.kept.push({ id: e.id, name: e.name, reason: 'refused' });
+        }
+      }
+    }
+    return out;
   }
 
   async versions(ctx: AuthCtx, id: string) {

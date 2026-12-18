@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Collapsible } from '@/components/Collapsible';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, Metric, PageHead, Tabs, useErrorToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { STATUS_TONE } from '@/lib/decisions';
@@ -11,6 +12,9 @@ import { displayName } from '@/lib/people';
 import { useI18n } from '@/i18n';
 
 const TABS = ['all', 'review', 'due', 'mine', 'structural'];
+/** The road of a decision, left to right (right to left in Arabic), and the two ends it can take instead. */
+const ROAD = ['draft', 'in_review', 'approved', 'implemented', 'verified'];
+const OFF_ROAD = ['rejected', 'superseded'];
 
 export default function DecisionsPage() {
   const { t, locale, fmtNumber, fmtDate } = useI18n();
@@ -18,11 +22,12 @@ export default function DecisionsPage() {
   const router = useRouter();
   const onError = useErrorToast();
   const [tab, setTab] = useState('all');
+  const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ title: '', structural: false });
   const [busy, setBusy] = useState(false);
-  const list = useFetch(`/decisions?filter=${tab}&q=${encodeURIComponent(q)}`);
+  const list = useFetch(`/decisions?filter=${tab}&status=${status}&q=${encodeURIComponent(q)}`);
   const stats = useFetch('/decisions/stats');
 
   const create = async () => {
@@ -37,6 +42,9 @@ export default function DecisionsPage() {
   };
 
   const s = stats.data;
+  const coverage = s && s.elements ? Math.round((100 * s.covered) / s.elements) : 0;
+  const pickStatus = (k) => setStatus(status === k ? '' : k);
+
   return (
     <>
       <PageHead
@@ -52,13 +60,72 @@ export default function DecisionsPage() {
           ) : null
         }
       />
-      {s ? (
-        <div className="metrics" role="group" aria-label={t('dec.title')}>
-          <Metric label={t('dec.metric.total')} value={fmtNumber(s.total)} />
-          <Metric label={t('dec.metric.review')} value={fmtNumber(s.byStatus.in_review ?? 0)} />
-          <Metric label={t('dec.metric.due')} value={fmtNumber(s.due)} tone={s.due ? 'warning' : undefined} />
-          <Metric label={t('dec.metric.structural')} value={fmtNumber(s.structural)} />
+
+      <Collapsible id="dec-guide" title={t('dec.guide.title')} boxed>
+        <div className="dec-guide">
+          <div className="dec-guide-card" data-k="why">
+            <h3>{t('dec.guide.why')}</h3>
+            <ul>
+              {['why1', 'why2', 'why3', 'why4'].map((k) => (
+                <li key={k}>{t(`dec.guide.${k}`)}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="dec-guide-card" data-k="how">
+            <h3>{t('dec.guide.how')}</h3>
+            <ol>
+              {['how1', 'how2', 'how3', 'how4', 'how5'].map((k) => (
+                <li key={k}>{t(`dec.guide.${k}`)}</li>
+              ))}
+            </ol>
+          </div>
+          <div className="dec-guide-card" data-k="effect">
+            <h3>{t('dec.guide.effect')}</h3>
+            <dl>
+              {['add', 'edit', 'discard', 'approve', 'supersede', 'delete'].map((k) => (
+                <div key={k}>
+                  <dt>{t(`dec.guide.e.${k}`)}</dt>
+                  <dd>{t(`dec.guide.e.${k}.text`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
+      </Collapsible>
+
+      {s ? (
+        <div className="metrics rm-metrics" role="group" aria-label={t('dec.title')}>
+          <Metric label={t('dec.metric.total')} value={fmtNumber(s.total)} />
+          <Metric label={t('dec.metric.review')} value={fmtNumber(s.byStatus.in_review ?? 0)} tone={s.byStatus.in_review ? 'warning' : undefined} />
+          <Metric label={t('dec.metric.due')} value={fmtNumber(s.due)} tone={s.due ? 'warning' : undefined} />
+          <Metric label={t('dec.metric.coverage')} value={`${fmtNumber(coverage)}%`} hint={t('dec.metric.coverage.hint', { n: fmtNumber(s.covered), m: fmtNumber(s.elements) })} />
+        </div>
+      ) : null}
+
+      {s ? (
+        <nav className="dec-road" aria-label={t('dec.road')}>
+          <ol>
+            {ROAD.map((k, i) => (
+              <li key={k}>
+                <button type="button" className="dec-step" data-tone={STATUS_TONE[k] ?? 'neutral'} data-active={status === k ? 'true' : undefined} aria-pressed={status === k} onClick={() => pickStatus(k)}>
+                  <span className="dec-step-n">{fmtNumber(s.byStatus[k] ?? 0)}</span>
+                  <span className="dec-step-l">{t(`dec.status.${k}`)}</span>
+                </button>
+                {i < ROAD.length - 1 ? <span className="dec-arrow" aria-hidden="true" /> : null}
+              </li>
+            ))}
+          </ol>
+          <ul className="dec-off">
+            {OFF_ROAD.map((k) => (
+              <li key={k}>
+                <button type="button" className="dec-step small" data-tone={STATUS_TONE[k] ?? 'neutral'} data-active={status === k ? 'true' : undefined} aria-pressed={status === k} onClick={() => pickStatus(k)}>
+                  <span className="dec-step-n">{fmtNumber(s.byStatus[k] ?? 0)}</span>
+                  <span className="dec-step-l">{t(`dec.status.${k}`)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
       ) : null}
 
       <section className="section" aria-label={t('dec.title')}>
@@ -66,44 +133,61 @@ export default function DecisionsPage() {
           <Tabs label={t('dec.title')} value={tab} onChange={setTab} tabs={TABS.map((k) => ({ key: k, label: t(`dec.tab.${k}`) }))} />
           <input type="search" className="field" aria-label={t('dec.search')} placeholder={t('dec.search')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        {list.loading && !list.data ? <Loading /> : list.error ? <ErrorBox error={list.error} /> : !list.data.rows.length ? (
+        {status ? (
+          <p className="small">
+            <Badge tone={STATUS_TONE[status]}>{t(`dec.status.${status}`)}</Badge>{' '}
+            <Button size="sm" onClick={() => setStatus('')}>
+              {t('dec.clearStatus')}
+            </Button>
+          </p>
+        ) : null}
+        {list.loading && !list.data ? (
+          <Loading />
+        ) : list.error ? (
+          <ErrorBox error={list.error} />
+        ) : !list.data.rows.length ? (
           <Empty>{t('dec.empty')}</Empty>
         ) : (
-          <div className="bunyan-surface table-scroll">
-            <table className="data-table">
-              <caption className="impact-cap">{t('dec.count', { n: fmtNumber(list.data.total) })}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('dec.col.code')}</th>
-                  <th scope="col">{t('dec.col.title')}</th>
-                  <th scope="col">{t('dec.col.status')}</th>
-                  <th scope="col">{t('dec.col.elements')}</th>
-                  <th scope="col">{t('dec.col.revisit')}</th>
-                  <th scope="col">{t('dec.col.author')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.data.rows.map((d) => (
-                  <tr key={d.id}>
-                    <td>
-                      <Link href={`/decisions/${d.id}`}>{d.code}</Link>
-                    </td>
-                    <td>
-                      <Link href={`/decisions/${d.id}`}>{d.title}</Link> {d.structural ? <Badge>{t('dec.structural')}</Badge> : null}
-                    </td>
-                    <td>
-                      <Badge tone={STATUS_TONE[d.status]}>{t(`dec.status.${d.status}`)}</Badge>
-                    </td>
-                    <td>{fmtNumber(d.elementCount)}</td>
-                    <td>
-                      {d.revisitDate ? fmtDate(d.revisitDate) : '-'} {d.revisitDue ? <Badge tone="warning">{t('dec.due')}</Badge> : null}
-                    </td>
-                    <td>{displayName(d.createdByName, locale)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <p className="small">{t('dec.count', { n: fmtNumber(list.data.total) })}</p>
+            <ul className="dec-cards">
+              {list.data.rows.map((d) => (
+                <li key={d.id} className="dec-card" data-tone={STATUS_TONE[d.status] ?? 'neutral'}>
+                  <div className="dec-card-top">
+                    <Link href={`/decisions/${d.id}`} className="dec-code">
+                      {d.code}
+                    </Link>
+                    <Badge tone={STATUS_TONE[d.status]}>{t(`dec.status.${d.status}`)}</Badge>
+                    {d.structural ? <Badge tone="accent">{t('dec.structural')}</Badge> : null}
+                    {d.revisitDue ? <Badge tone="warning">{t('dec.due')}</Badge> : null}
+                  </div>
+                  <h3>
+                    <Link href={`/decisions/${d.id}`}>{d.title}</Link>
+                  </h3>
+                  {d.status === 'in_review' ? (
+                    <div className="dec-progress" role="img" aria-label={t('dec.approvalsOf', { n: fmtNumber(d.approvals), m: fmtNumber(d.required) })}>
+                      <span style={{ width: `${Math.min(100, Math.round((100 * d.approvals) / d.required))}%` }} />
+                      <small>{t('dec.approvalsOf', { n: fmtNumber(d.approvals), m: fmtNumber(d.required) })}</small>
+                    </div>
+                  ) : null}
+                  <dl className="dec-meta">
+                    <div>
+                      <dt>{t('dec.col.elements')}</dt>
+                      <dd>{fmtNumber(d.elementCount)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('dec.col.revisit')}</dt>
+                      <dd>{d.revisitDate ? fmtDate(d.revisitDate) : '-'}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('dec.col.author')}</dt>
+                      <dd>{displayName(d.createdByName, locale)}</dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
 

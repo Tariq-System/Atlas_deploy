@@ -2,7 +2,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ProposalNotice } from '@/components/ProposalNotice';
 import { Badge, Button, Empty, ErrorBox, Field, Icon, LimitNote, Loading, PageHead, useErrorToast } from '@/components/ui';
 import { api, ApiError, useFetch } from '@/lib/api';
@@ -10,7 +10,138 @@ import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
 
 const MAX_DESCRIPTION = 1500;
+const MAX_SECONDS = 90;
+const VOICE_LANGUAGES = [
+  ['ar', 'العربية'],
+  ['en', 'English'],
+  ['fr', 'Français'],
+];
+const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
 const STATUS_TONE = { draft: 'info', submitted: 'warning', applied: 'success', discarded: undefined };
+
+/**
+ * Voice input for the description: records from the microphone, sends the recording to the server (which holds the key of the
+ * speech-to-text service) and hands the text back. The text is added to the box, so it can be read and changed before generating.
+ */
+function VoiceInput({ onText, disabled }) {
+  const { t, locale, fmtNumber } = useI18n();
+  const onError = useErrorToast();
+  const [phase, setPhase] = useState('idle'); // idle | recording | sending
+  const [seconds, setSeconds] = useState(0);
+  const [language, setLanguage] = useState(locale === 'en' ? 'en' : 'ar');
+  const [problem, setProblem] = useState('');
+  const rec = useRef(null);
+  const stream = useRef(null);
+  const timer = useRef(null);
+  const chunks = useRef([]);
+  const sink = useRef(onText);
+  sink.current = onText;
+
+  const release = () => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+    stream.current?.getTracks().forEach((x) => x.stop());
+    stream.current = null;
+  };
+  useEffect(() => release, []);
+
+  const send = async (blob) => {
+    setPhase('sending');
+    try {
+      const res = await fetch(`/api/proxy/smart-create/transcribe?language=${language}`, { method: 'POST', headers: { 'content-type': blob.type || 'audio/webm' }, body: blob, credentials: 'same-origin' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new ApiError(res.status, data?.code ?? 'unknown', data?.params ?? {});
+      sink.current(data.text);
+    } catch (e) {
+      onError(e instanceof ApiError ? e : new ApiError(0, 'network_error'));
+    } finally {
+      setPhase('idle');
+    }
+  };
+
+  const start = async () => {
+    setProblem('');
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setProblem(t('sc.voice.unsupported'));
+      return;
+    }
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (e) {
+      // tell the cases apart: refused, no microphone, or one that another program is holding
+      const n = e?.name;
+      setProblem(t(n === 'NotFoundError' || n === 'OverconstrainedError' ? 'sc.voice.noDevice' : n === 'NotReadableError' || n === 'AbortError' ? 'sc.voice.busy' : 'sc.voice.denied'));
+      return;
+    }
+    const mime = MIME_TYPES.find((m) => MediaRecorder.isTypeSupported(m));
+    const r = new MediaRecorder(stream.current, mime ? { mimeType: mime } : undefined);
+    chunks.current = [];
+    r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
+    r.onstop = () => {
+      release();
+      const blob = new Blob(chunks.current, { type: r.mimeType || mime || 'audio/webm' });
+      chunks.current = [];
+      if (blob.size < 1200) {
+        setPhase('idle');
+        setProblem(t('sc.voice.tooShort'));
+      } else void send(blob);
+    };
+    rec.current = r;
+    r.start();
+    setSeconds(0);
+    setPhase('recording');
+    timer.current = setInterval(() => {
+      setSeconds((n) => {
+        if (n + 1 >= MAX_SECONDS && rec.current?.state === 'recording') rec.current.stop();
+        return n + 1;
+      });
+    }, 1000);
+  };
+  const stop = () => rec.current?.state === 'recording' && rec.current.stop();
+
+  return (
+    <div className="sc-voice">
+      <div className="sc-voice-row">
+        {phase === 'recording' ? (
+          <Button variant="primary" onClick={stop} className="sc-voice-stop">
+            <Icon name="stop" /> {t('sc.voice.stop')}
+          </Button>
+        ) : (
+          <Button onClick={start} disabled={disabled || phase === 'sending'} aria-describedby="sc-voice-hint">
+            <Icon name="mic" /> {t('sc.voice.start')}
+          </Button>
+        )}
+        <label className="small sc-voice-lang">
+          {t('sc.voice.lang')}{' '}
+          <select className="field" aria-label={t('sc.voice.lang')} value={language} disabled={phase !== 'idle'} onChange={(e) => setLanguage(e.target.value)}>
+            {VOICE_LANGUAGES.map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span role="status" aria-live="polite" className="small sc-voice-state" data-phase={phase}>
+          {phase === 'recording' ? (
+            <>
+              <span className="sc-rec-dot" aria-hidden="true" /> {t('sc.voice.recording', { n: fmtNumber(seconds), max: fmtNumber(MAX_SECONDS) })}
+            </>
+          ) : phase === 'sending' ? (
+            t('sc.voice.sending')
+          ) : null}
+        </span>
+      </div>
+      {problem ? (
+        <p className="small" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      <p className="small muted" id="sc-voice-hint">
+        {t('sc.voice.hint')}
+      </p>
+    </div>
+  );
+}
 
 export default function SmartCreatePage() {
   const { t, loc, fmtNumber, fmtDate } = useI18n();
@@ -20,7 +151,7 @@ export default function SmartCreatePage() {
   const status = useFetch('/smart-create/status');
   const depts = useFetch('/departments');
   const list = useFetch('/smart-create/proposals');
-  const [form, setForm] = useState({ title: '', description: '', mainDepartmentId: '', subDepartmentIds: [], beneficiaryId: '', supportingId: '', consultedId: '' });
+  const [form, setForm] = useState({ title: '', description: '', mainDepartmentId: '' });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState('');
@@ -37,8 +168,18 @@ export default function SmartCreatePage() {
       setConfirmed(false);
     }
   };
-  const toggleSub = (id) => set('subDepartmentIds', form.subDepartmentIds.includes(id) ? form.subDepartmentIds.filter((x) => x !== id) : [...form.subDepartmentIds, id]);
-
+  // the spoken text joins what is already written, and stops at the length limit of the box
+  const addSpoken = (text) => {
+    setForm((f) => {
+      const next = `${f.description.trim()} ${text}`.trim();
+      return { ...f, description: next.slice(0, MAX_DESCRIPTION) };
+    });
+    setErrors((e) => ({ ...e, description: undefined }));
+    if (warning) {
+      setWarning(null);
+      setConfirmed(false);
+    }
+  };
   const validate = () => {
     const e = {};
     if (!form.title.trim()) e.title = t('sc.required');
@@ -52,10 +193,6 @@ export default function SmartCreatePage() {
     title: form.title.trim(),
     description: form.description.trim(),
     mainDepartmentId: form.mainDepartmentId,
-    subDepartmentIds: form.subDepartmentIds.filter((x) => x !== form.mainDepartmentId),
-    ...(form.beneficiaryId ? { beneficiaryId: form.beneficiaryId } : {}),
-    ...(form.supportingId ? { supportingId: form.supportingId } : {}),
-    ...(form.consultedId ? { consultedId: form.consultedId } : {}),
   });
 
   const generate = async () => {
@@ -90,11 +227,6 @@ export default function SmartCreatePage() {
       {loc(d.nameEn, d.nameAr)}
     </option>
   );
-  const extra = [
-    ['beneficiaryId', 'sc.f.beneficiary'],
-    ['supportingId', 'sc.f.supporting'],
-    ['consultedId', 'sc.f.consulted'],
-  ];
 
   return (
     <>
@@ -120,6 +252,7 @@ export default function SmartCreatePage() {
                   <span id="sc-desc-count">
                     <LimitNote value={form.description} max={MAX_DESCRIPTION} />
                   </span>
+                  {status.data?.sttEnabled ? <VoiceInput disabled={busy} onText={addSpoken} /> : null}
                 </>
               )}
             </Field>
@@ -131,31 +264,6 @@ export default function SmartCreatePage() {
                 </select>
               )}
             </Field>
-            <fieldset className="form-field" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend>{t('sc.f.subs')}</legend>
-              <span className="help">{t('sc.f.subs.hint')}</span>
-              <div style={{ display: 'grid', gap: 6, maxHeight: 200, overflow: 'auto', paddingBlock: 6 }}>
-                {rows
-                  .filter((d) => d.id !== form.mainDepartmentId)
-                  .map((d) => (
-                    <label key={d.id} className="check-row">
-                      <input type="checkbox" checked={form.subDepartmentIds.includes(d.id)} onChange={() => toggleSub(d.id)} /> {loc(d.nameEn, d.nameAr)}
-                    </label>
-                  ))}
-              </div>
-            </fieldset>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-              {extra.map(([k, label]) => (
-                <Field key={k} label={`${t(label)} (${t('sc.f.optional')})`}>
-                  {(id) => (
-                    <select id={id} className="field" value={form[k]} onChange={(e) => set(k, e.target.value)}>
-                      <option value="">{t('sc.f.none')}</option>
-                      {rows.map(deptOption)}
-                    </select>
-                  )}
-                </Field>
-              ))}
-            </div>
 
             {warning ? (
               <div className="banner" data-tone="warning" role="alert">
@@ -216,6 +324,7 @@ export default function SmartCreatePage() {
                   <th scope="col">{t('sc.col.title')}</th>
                   <th scope="col">{t('sc.col.status')}</th>
                   <th scope="col">{t('sc.col.department')}</th>
+                  <th scope="col">{t('sc.col.with')}</th>
                   <th scope="col">{t('sc.col.changeSet')}</th>
                   <th scope="col">{t('sc.col.date')}</th>
                 </tr>
@@ -231,6 +340,7 @@ export default function SmartCreatePage() {
                       <Badge tone={STATUS_TONE[p.status]}>{t(`sc.status.${p.status}`)}</Badge>
                     </td>
                     <td>{loc(p.mainNameEn, p.mainNameAr)}</td>
+                    <td>{p.status === 'draft' ? t('sc.with.author', { name: p.createdByName }) : p.status === 'submitted' ? t('sc.with.approvers') : t('sc.with.none')}</td>
                     <td>{p.changeSetId ? <Link href={`/governance/change-sets/${p.changeSetId}`}>#{fmtNumber(p.changeSetNumber)}</Link> : '-'}</td>
                     <td>{fmtDate(p.createdAt)}</td>
                   </tr>

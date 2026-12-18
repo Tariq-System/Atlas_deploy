@@ -429,4 +429,20 @@ describe('atomic application', () => {
     expect(dec.elements.map((e: any) => e.name)).toContain('Atomic Probe System');
     expect(done.diagram.name).toBe('Atomic Full Title');
   });
+
+  it('shows what the metamodel allows for a relationship and lets the reviewer turn it around', async () => {
+    const p = (await admin.post('/smart-create/proposals', input({ title: 'Relationship fix probe' }))).body;
+    const rel = items(p, 'relationship').find((x: any) => x.valid);
+    // the kinds allowed between the two ends are listed, and the one in use is among them
+    expect(rel.allowed.forward).toContain(rel.data.relation);
+    expect(Array.isArray(rel.allowed.reverse)).toBe(true);
+    // a relation the metamodel does not allow is refused, and the allowed kinds are there to choose from
+    const bad = (await admin.patch(`/smart-create/proposals/${p.id}/items/${rel.id}`, { data: { relation: 'influence' } })).body.items.find((x: any) => x.id === rel.id);
+    if (!bad.allowed.forward.includes('influence')) expect(bad.issues).toContain('relationship_not_allowed');
+    // turning it around swaps the two ends and checks it again
+    const back = (await admin.patch(`/smart-create/proposals/${p.id}/items/${rel.id}`, { data: { relation: rel.data.relation, reverse: true } })).body.items.find((x: any) => x.id === rel.id);
+    expect(back.data.source).toBe(rel.data.target);
+    expect(back.data.target).toBe(rel.data.source);
+    expect(back.valid).toBe(back.allowed.forward.includes(back.data.relation));
+  });
 });

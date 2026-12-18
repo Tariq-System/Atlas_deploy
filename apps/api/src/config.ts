@@ -55,6 +55,12 @@ export interface AppConfig {
   aiModel: string;
   aiKey?: string;
   aiTimeoutMs: number;
+  /** Speech to text (Deepgram-compatible API) for the voice button of Smart create. */
+  sttEnabled: boolean;
+  sttUrl: string;
+  sttModel: string;
+  sttKey?: string;
+  sttTimeoutMs: number;
 }
 
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
@@ -92,6 +98,11 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     aiModel: process.env.BUNYAN_AI_MODEL ?? 'gemma4:31b',
     aiKey: process.env.BUNYAN_AI_KEY || undefined,
     aiTimeoutMs: num(process.env.BUNYAN_AI_TIMEOUT_MS, 45000),
+    sttEnabled: Boolean(process.env.BUNYAN_STT_KEY),
+    sttUrl: (process.env.BUNYAN_STT_URL ?? 'https://api.deepgram.com').replace(/\/+$/, ''),
+    sttModel: process.env.BUNYAN_STT_MODEL ?? 'nova-3',
+    sttKey: process.env.BUNYAN_STT_KEY || undefined,
+    sttTimeoutMs: num(process.env.BUNYAN_STT_TIMEOUT_MS, 60000),
     ...overrides,
   };
 }

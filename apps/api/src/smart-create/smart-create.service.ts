@@ -41,6 +41,8 @@ export interface Item {
   note?: string;
   autoRejected?: boolean;
   aiReview?: { verdict: 'ok' | 'concern'; note: string };
+  /** For a relationship: the kinds the metamodel allows between its two ends, as written and with the ends swapped (so the reviewer can fix it). */
+  allowed?: { forward: string[]; reverse: string[] };
 }
 
 /** Types shown to the model with their allowed relationship rules (the full catalogue would not fit in a prompt). */
@@ -231,7 +233,7 @@ export class SmartCreateService {
     const bySource = new Map<string, string[]>();
     for (const r of catalog.rules) if (common.has(r.source) && common.has(r.target)) bySource.set(r.source, [...(bySource.get(r.source) ?? []), `${r.relation}>${r.target}`]);
     const rules = [...bySource.entries()].map(([s, v]) => `${s}: ${v.join(' ')}`).join('\n');
-    const workflows = (await q.query('select key from workflow_definitions where enabled')).rows.map((r: any) => r.key).join(', ');
+    const workflows = (await q.query("select distinct key from workflow_definitions where enabled and status = 'published'")).rows.map((r: any) => r.key).join(', ');
     const policy = await this.gov.loadPolicy(q);
 
     const user =
@@ -446,6 +448,12 @@ export class SmartCreateService {
       } catch (e) {
         it.issues.push(codeOf(e));
       }
+      // what the metamodel does allow between these two kinds of element, so the reviewer can change the relation or turn it around
+      const endType = async (ref: string) => typeOfItem.get(ref) ?? (isUuid(ref) ? (await q.query('select type_key as "typeKey" from objects where id = $1', [ref])).rows[0]?.typeKey : undefined);
+      const st = await endType(String(d.source));
+      const tt = await endType(String(d.target));
+      const kinds = async (a?: string, b?: string) => (a && b ? (await q.query('select relation from relationship_types where source_type = $1 and target_type = $2 order by relation', [a, b])).rows.map((r) => r.relation as string) : []);
+      it.allowed = { forward: await kinds(st, tt), reverse: await kinds(tt, st) };
     }
 
     const objectTypes = new Set(typeOfItem.values());
@@ -464,7 +472,7 @@ export class SmartCreateService {
         else if (await this.diagramNameTaken(q, name)) it.issues.push('duplicate_diagram');
       } else if (it.kind === 'governance') {
         if (!clean(it.data.changeSetTitle, 200)) it.issues.push('title_required');
-        const wf = (await q.query('select enabled from workflow_definitions where key = $1', [it.data.workflowKey])).rows[0];
+        const wf = (await q.query("select enabled from workflow_definitions where key = $1 and status = 'published' order by version desc limit 1", [it.data.workflowKey])).rows[0];
         if (!wf?.enabled) it.issues.push('invalid_workflow');
       } else if (it.kind === 'decision') {
         if (clean(it.data.title, 200).length < 3) it.issues.push('decision_title_short');
@@ -533,6 +541,11 @@ export class SmartCreateService {
     const roles = (p.items as Item[]).find((i) => i.kind === 'governance')?.data.approverRoles ?? policy.approverRoles;
     const approvers = (await q.query("select name, role from users where status = 'active' and role = any($1::text[]) and id <> $2 order by name", [roles, p.created_by])).rows;
     const items = p.items as Item[];
+    // proposals made before the allowed relations were kept get them now, so the reviewer can fix a relationship
+    if (p.status === 'draft' && items.some((i) => i.kind === 'relationship' && !i.allowed)) {
+      await this.revalidate(q, items, await this.mm.loadCatalog(q));
+      await this.save(q, id, items);
+    }
     const decided = items.filter((i) => i.status !== 'pending').length;
     // names of the existing elements the items point at, and of the catalogue entries (viewpoints, components, templates)
     const uuids = new Set<string>();
@@ -587,7 +600,7 @@ export class SmartCreateService {
 
   private static readonly EDITABLE: Record<ItemKind, string[]> = {
     object: ['typeKey', 'name', 'nameAr', 'description', 'attributes'],
-    relationship: ['relation', 'label'],
+    relationship: ['relation', 'label', 'reverse'],
     placement: [],
     viewpoint: [],
     component: [],
@@ -614,7 +627,14 @@ export class SmartCreateService {
         const allowed = SmartCreateService.EDITABLE[it.kind];
         const keys = Object.keys(body.data);
         if (!keys.length || keys.some((k) => !allowed.includes(k))) throw badRequest('item_not_editable');
-        for (const k of keys) it.data[k] = this.cleanField(it.kind, k, body.data[k]);
+        for (const k of keys) {
+          // turning a relationship around swaps its two ends (the relation is chosen with it)
+          if (k === 'reverse') {
+            if (body.data[k] === true) [it.data.source, it.data.target] = [it.data.target, it.data.source];
+            continue;
+          }
+          it.data[k] = this.cleanField(it.kind, k, body.data[k]);
+        }
         if (it.status === 'accepted') it.status = 'pending';
         if (it.autoRejected) {
           it.autoRejected = false;
@@ -768,7 +788,7 @@ export class SmartCreateService {
         description: `مقترح الإنشاء الذكي رقم ${p.number} للنظام «${p.title}» — Smart Create proposal #${p.number} for the system "${p.title}"`,
         source: 'ai',
       });
-      if (gv) await q.query('update change_sets set workflow_key = $2 where id = $1', [csId, gv.data.workflowKey]);
+      if (gv) await q.query("update change_sets set workflow_key = $2, workflow_version = (select max(version) from workflow_definitions where key = $2::text and status = 'published') where id = $1", [csId, gv.data.workflowKey]);
 
       const owner = (await q.query('select name_ar from departments where id = $1', [p.main_department_id])).rows[0]?.name_ar ?? '';
       const seqMap: Record<string, number> = {};

@@ -36,7 +36,7 @@ export class AdminController {
     return this.db.tx(ctx, async (q) =>
       (
         await q.query(
-          `select id, username, name, role, status, mfa_enabled as "mfaEnabled", locked_until as "lockedUntil", failed_attempts as "failedAttempts", last_login_at as "lastLoginAt", locale,
+          `select id, username, name, role, status, mfa_enabled as "mfaEnabled", locked_until as "lockedUntil", failed_attempts as "failedAttempts", last_login_at as "lastLoginAt", locale, username like '%.retired.%' as retired,
                   (select count(*)::int from sessions s where s.user_id = users.id and s.revoked_at is null and s.expires_at > now() and not s.pending_mfa) as "activeSessions"
            from users order by name`,
         )
