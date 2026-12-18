@@ -97,6 +97,12 @@ const families = {
   'lic.cycle.': ['one_time', 'monthly', 'quarterly', 'yearly'],
   'lic.status.': ['ok', 'warning', 'critical', 'expired', 'none'],
   'req.event.': ['submitted', 'auto_approved', 'auto_rejected', 'forwarded_to_advisor', 'consult_requested', 'advisor_approve', 'advisor_clarify', 'advisor_reject', 'clarified'],
+  'sc.kind.': ['object', 'relationship', 'placement', 'viewpoint', 'component', 'template', 'diagram', 'impact', 'roadmap', 'governance', 'decision'],
+  'sc.status.': ['draft', 'submitted', 'applied', 'discarded'],
+  'sc.item.': ['pending', 'accepted', 'rejected', 'auto'],
+  'sc.ai.': ['ok', 'concern'],
+  'sc.field.': ['typeKey', 'name', 'nameAr', 'description', 'relation', 'label', 'title', 'titleAr', 'date', 'summary', 'changeSetTitle', 'workflowKey', 'context', 'decision', 'rationale', 'consequences', 'tradeoffs', 'revisitDate'],
+  'sc.issue.': ['duplicate_in_proposal', 'dangling_reference', 'viewpoint_not_covered', 'component_not_covered', 'date_in_past', 'date_before_predecessor', 'chain_cycle'],
   'iso.check.': ['foreign_context_reads_nothing', 'own_context_reads_own_rows', 'cannot_write_rows_of_another_organization', 'cannot_move_rows_to_another_organization', 'audit_log_cannot_be_updated', 'audit_log_cannot_be_deleted', 'audit_log_cannot_be_truncated'],
 };
 for (const [prefix, values] of Object.entries(families)) for (const v of values) check(`${prefix}${v}` in en && `${prefix}${v}` in ar, 'keys', `dynamic key missing: ${prefix}${v}`);

@@ -40,6 +40,8 @@ import { NotificationsService } from './notifications/notifications.service';
 import { RepositoryOps } from './repository/repository-ops';
 import { RepositoryController } from './repository/repository.controller';
 import { RepositoryService } from './repository/repository.service';
+import { SmartCreateController } from './smart-create/smart-create.controller';
+import { SmartCreateService } from './smart-create/smart-create.service';
 import { SeedService } from './seed/seed.service';
 import { BackupService } from './security/backup.service';
 import { CryptoService } from './security/crypto.service';
@@ -68,6 +70,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       KpisController,
       DashboardController,
       ArchitectureController,
+      SmartCreateController,
     ],
     providers: [
       { provide: CONFIG, useValue: config },
@@ -93,6 +96,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       KpisService,
       DashboardService,
       ArchitectureService,
+      SmartCreateService,
       BackupService,
       IsolationService,
       SchedulerService,

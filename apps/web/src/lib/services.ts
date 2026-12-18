@@ -132,6 +132,27 @@ export const SERVICES: Service[] = [
     gap: { ar: 'تحليل الأثر التقني (S8-أ) يعمل. ينقص: إرفاق التقرير تلقائياً بمجموعات التغييرات عالية الخطورة، والحمولة البشرية على الفرق (S8-ب).', en: 'Technical impact analysis (S8-a) works. Missing: attaching the report to high-risk change sets automatically, and the human change load on teams (S8-b).' },
   },
   {
+    id: 'smart-create',
+    domain: 'architecture',
+    icon: 'clipboard',
+    href: '/smart-create',
+    name: { ar: 'الإنشاء الذكي', en: 'Smart create' },
+    summary: {
+      ar: 'صِف نظاماً جديداً بنص واحد، فيقترح النموذج اللغوي عناصره وعلاقاته ومنظوراته وموضعه في القدرات والعمليات ومخططه وأثره وخارطة طريقه وخطة اعتماده وقراراته المعمارية. المخرج مقترح تراجعه بنداً بنداً، ولا يُطبَّق إلا في مجموعة تغييرات واحدة تمرّ بالاعتماد.',
+      en: 'Describe a new system in one text and the language model proposes its elements, relationships, viewpoints, capability and process placement, diagram, impact, roadmap, approval plan and architecture decisions. The output is a proposal you review item by item; it is applied only in one change set that goes through approval.',
+    },
+    bench: ['S1', 'S6'],
+    status: 'partial',
+    steps: {
+      ar: ['افتح «الإنشاء الذكي» واكتب عنوان النظام ووصفه (حتى ١٥٠٠ حرف) واختر الإدارة الرئيسية والإدارات المشاركة.', 'اضغط «ولّد»: يتحقق النظام أولاً من وجود نظام مشابه ويعرض روابطه قبل أي استدعاء للنموذج.', 'راجع كل بند: اقبله أو عدّله أو ارفضه، ويفحص الخادم كل بند وفق النموذج الوصفي.', 'اضغط «أرسل للاعتماد» فتُنشأ مجموعة تغييرات واحدة بالمقبول فقط.', 'يعتمدها مراجع غير كاتبها ثم يطبّقها، وعندها يُنشأ المخطط وبنود خارطة الطريق ومسودات القرارات.'],
+      en: ['Open Smart create, write the title and description (up to 1500 characters) and choose the main and sharing departments.', 'Press Generate: the system first checks whether a similar system exists and shows links before the model is called.', 'Review each item: accept, edit or reject it; the server checks every item against the metamodel.', 'Press Send for approval: one change set is created with the accepted items only.', 'A reviewer other than the author approves it, then applies it; the diagram, roadmap entries and decision drafts are created at that point.'],
+    },
+    gap: {
+      ar: 'ينقص: تطبيق القالب المقترح تلقائياً (يبقى توصية)، وربط عناصر خارطة الطريق بعلاقات تسلسل في المستودع (النموذج الوصفي لا يسمح بعلاقة بين حزمتي عمل، فيُسجَّل التسلسل في الوصف والتواريخ).',
+      en: 'Missing: applying the suggested template automatically (it stays a recommendation), and linking roadmap entries with sequence relationships in the repository (the metamodel has no relationship between two work packages, so the order is kept in the description and the dates).',
+    },
+  },
+  {
     id: 'decisions',
     domain: 'governance',
     icon: 'book',
