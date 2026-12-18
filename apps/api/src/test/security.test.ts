@@ -260,9 +260,12 @@ describe('abuse prevention', () => {
 
   it('limits field sizes', async () => {
     const res = await admin.post('/repository/objects', { typeKey: 'goal', name: 'n'.repeat(500) });
-    expect(res.status).toBe(201);
-    const obj = await admin.get(`/repository/objects/${res.body.id}`);
-    expect(obj.body.name.length).toBeLessThanOrEqual(200);
+    // a name over the limit is refused with a clear reason; it is never cut silently
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('name_too_long');
+    const ok = await admin.post('/repository/objects', { typeKey: 'goal', name: 'n'.repeat(200) });
+    expect(ok.status).toBe(201);
+    expect((await admin.get(`/repository/objects/${ok.body.id}`)).body.name.length).toBe(200);
   });
 
   it('safe retries: the same Idempotency-Key never creates a duplicate', async () => {

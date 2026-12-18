@@ -58,6 +58,52 @@ function ObjectNode(param) {
 const nodeTypes = {
     bunyan: ObjectNode
 };
+const LEGEND_LAYERS = ['motivation', 'strategy', 'business', 'application', 'data', 'technology', 'physical', 'implementation', 'other'];
+/** The colour key of the canvas: each colour in use, what the layer means, and the element types of that layer drawn here. */
+function DiagramLegend({ objects }) {
+    const { t } = useI18n();
+    const { typeLayer, typeName } = useCatalog();
+    const groups = useMemo(()=>{
+        const by = new Map();
+        for (const o of objects){
+            const layer = typeLayer(o.typeKey) || 'other';
+            if (!by.has(layer)) by.set(layer, new Set());
+            by.get(layer).add(o.typeKey);
+        }
+        return LEGEND_LAYERS.filter((l)=>by.has(l)).map((l)=>({ layer: l, types: [...by.get(l)] }));
+    }, [objects, typeLayer]);
+    return /*#__PURE__*/ _jsxs("section", {
+        className: "diagram-legend",
+        "aria-label": t('diag.legendTitle'),
+        children: [
+            /*#__PURE__*/ _jsx("h2", { style: { fontSize: 15 }, children: t('diag.legendTitle') }),
+            /*#__PURE__*/ _jsx("p", { className: "small muted", children: t('diag.legendIntro') }),
+            groups.length ? /*#__PURE__*/ _jsx("ul", {
+                className: "diagram-legend-list",
+                children: groups.map((g)=>/*#__PURE__*/ _jsxs("li", {
+                        children: [
+                            /*#__PURE__*/ _jsx("span", { className: "bunyan-node legend-swatch", "data-layer": g.layer, "aria-hidden": "true" }),
+                            /*#__PURE__*/ _jsxs("div", {
+                                children: [
+                                    /*#__PURE__*/ _jsx("strong", { children: t(`layer.${g.layer}`) }),
+                                    /*#__PURE__*/ _jsx("p", { className: "small", children: t(`layer.hint.${g.layer}`) }),
+                                    /*#__PURE__*/ _jsx("p", { className: "small muted", children: g.types.map((k)=>typeName(k)).join(' · ') })
+                                ]
+                            })
+                        ]
+                    }, g.layer))
+            }) : /*#__PURE__*/ _jsx("p", { className: "small muted", children: t('diag.legendEmpty') }),
+            /*#__PURE__*/ _jsxs("ul", {
+                className: "diagram-legend-list diagram-legend-marks",
+                children: [
+                    /*#__PURE__*/ _jsxs("li", { children: [ /*#__PURE__*/ _jsx("span", { className: "legend-line", "aria-hidden": "true" }), /*#__PURE__*/ _jsx("span", { className: "small", children: t('diag.legendEdge') }) ] }),
+                    /*#__PURE__*/ _jsxs("li", { children: [ /*#__PURE__*/ _jsx("span", { className: "legend-line legend-line-dashed", "aria-hidden": "true" }), /*#__PURE__*/ _jsx("span", { className: "small", children: t('diag.legendPending') }) ] }),
+                    /*#__PURE__*/ _jsxs("li", { children: [ /*#__PURE__*/ _jsx("span", { className: "legend-node-sample", "aria-hidden": "true", children: [ /*#__PURE__*/ _jsx("small", { children: t('diag.legendSampleType') }), /*#__PURE__*/ _jsx("strong", { children: t('diag.legendSampleName') }) ] }), /*#__PURE__*/ _jsx("span", { className: "small", children: t('diag.legendNode') }) ] })
+                ]
+            })
+        ]
+    });
+}
 function toNode(n) {
     return {
         id: n.objectId,
@@ -677,6 +723,9 @@ function Editor(param) {
                     }) : /*#__PURE__*/ _jsx("p", {
                         className: "small",
                         children: t('diag.readOnly')
+                    }),
+                    /*#__PURE__*/ _jsx(DiagramLegend, {
+                        objects: nodes.map((n)=>n.data.object)
                     }),
                     /*#__PURE__*/ _jsx("div", {
                         className: "banner",

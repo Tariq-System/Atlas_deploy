@@ -254,9 +254,12 @@ export class GovernanceService {
     if (!['user', 'import', 'ai', 'questionnaire'].includes(source)) throw badRequest('invalid_source');
     const policy = await this.loadPolicy(q);
     const number = await this.nextNumber(q, actor.orgId);
+    // every change set carries a purpose: when none is given, one is written from the title and where it came from
+    const purpose = str(input.description, 2000);
+    const description = purpose.length >= 10 ? purpose : `مجموعة تغييرات (${source}) — Change set (${source}): ${title}`.slice(0, 2000);
     const r = await q.query(
       `insert into change_sets(org_id, number, title, description, source, status, workflow_key, created_by) values ($1,$2,$3,$4,$5,'draft',$6,$7) returning id`,
-      [actor.orgId, number, title, str(input.description, 2000) || null, source, policy.workflowKey, actor.userId],
+      [actor.orgId, number, title, description, source, policy.workflowKey, actor.userId],
     );
     await this.audit.log(q, actor, { action: 'change_set.created', entityType: 'change_set', entityId: r.rows[0].id, details: { number, source } });
     return r.rows[0].id;
@@ -486,7 +489,8 @@ export class GovernanceService {
    */
   async routeSingle(ctx: AuthCtx, q: Q, o: Operation, title: string) {
     const actor = this.auth.actor(ctx) as Actor & { userId: string };
-    const id = await this.createDraft(q, actor, { title, source: 'user' });
+    // an edit routed by the policy still says what it is for, so the reviewer is never handed a bare title
+    const id = await this.createDraft(q, actor, { title, source: 'user', description: `طلب تغيير من ${ctx.name} عبر المستودع وفق سياسة الحوكمة — Repository change by ${ctx.name} under the governance policy: ${title}` });
     await this.appendItem(q, ctx.orgId, id, o);
     const res = await this.performTransition(q, ctx, id, 'submit');
     const cs = (await q.query('select number from change_sets where id = $1', [id])).rows[0];

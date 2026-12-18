@@ -58,7 +58,9 @@ export class RepositoryService {
     const nameAr = String(input?.nameAr ?? '').trim().slice(0, 200);
     const description = String(input?.description ?? '').trim().slice(0, 2000);
     const exclude = input?.excludeId && isUuid(input.excludeId) ? input.excludeId : null;
-    const rows: any[] = await this.db.tx(ctx, async (q) => (await q.query(`select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.description, o.status from objects o ${exclude ? 'where o.id <> $1' : ''} limit 5000`, exclude ? [exclude] : [])).rows);
+    const rows: any[] = await this.db.tx(ctx, async (q) => (await q.query(`select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.description, o.status from objects o ${exclude ? 'where o.id <> $1' : ''} limit 20001`, exclude ? [exclude] : [])).rows);
+    const truncated = rows.length > 20000;
+    if (truncated) rows.length = 20000;
     const matches: { id: string; typeKey: string; name: string; nameAr: string | null; match: 'exact' | 'similar'; sameType: boolean; by?: 'description' }[] = [];
     const descKey = normName(description);
     for (const o of rows) {
@@ -86,15 +88,19 @@ export class RepositoryService {
         }
       }
     }
-    return { matches: matches.slice(0, 8), ai: review, aiEnabled: this.ai.enabled };
+    return { matches: matches.slice(0, 8), ai: review, aiEnabled: this.ai.enabled, truncated };
   }
 
-  /** Creating an element with the name of an existing element of the same type is refused. */
-  async assertNoExactDuplicate(ctx: AuthCtx, payload: any) {
-    const typeKey = payload?.typeKey;
-    const { matches } = await this.check(ctx, { typeKey, name: payload?.name, nameAr: payload?.nameAr, description: payload?.description });
-    const hit = matches.find((m) => m.match === 'exact' && (m.typeKey === typeKey || m.by === 'description'));
-    if (hit) throw conflict(hit.by === 'description' ? 'duplicate_description' : 'duplicate_object', { id: hit.id, name: hit.name });
+  /**
+   * A new element whose description repeats another's word for word is refused when it comes from the form. The name rule lives in the
+   * core (`RepositoryOps.validate`); descriptions stay here because bulk loads legitimately share boilerplate text.
+   */
+  async assertNoRepeatedDescription(ctx: AuthCtx, payload: any) {
+    const description = String(payload?.description ?? '').trim();
+    if (normName(description).length < 20 || !String(payload?.name ?? '').trim()) return; // an empty name is reported as such first
+    const { matches } = await this.check(ctx, { typeKey: payload?.typeKey, name: payload?.name, nameAr: payload?.nameAr, description });
+    const hit = matches.find((m) => m.by === 'description');
+    if (hit) throw conflict('duplicate_description', { id: hit.id, name: hit.name });
   }
 
   // ---------------------------------------------------------------- reads

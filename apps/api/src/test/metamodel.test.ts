@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EXTENSION_TEMPLATES } from '@bunyan/metamodel';
 import { Client, Harness, startHarness } from './harness';
 
 let h: Harness;
@@ -18,12 +19,12 @@ afterAll(async () => {
   await h?.close();
 });
 
-describe('metamodel (57 object types, 138 relationship types, 67 viewpoints, 47 components)', () => {
+describe('metamodel (57 object types, 141 relationship types, 67 viewpoints, 47 components)', () => {
   it('stores the full standard catalogue for the organization', async () => {
     const o = await viewer.get('/metamodel/overview');
-    expect(o.body).toMatchObject({ objectTypes: 57, relationshipTypes: 138, viewpoints: 67, definitionComponents: 47 });
+    expect(o.body).toMatchObject({ objectTypes: 57, relationshipTypes: 141, viewpoints: 67, definitionComponents: 47 });
     expect((await viewer.get('/metamodel/object-types')).body).toHaveLength(57);
-    expect((await viewer.get('/metamodel/relationship-types')).body).toHaveLength(138);
+    expect((await viewer.get('/metamodel/relationship-types')).body).toHaveLength(141);
     expect((await viewer.get('/metamodel/viewpoints')).body).toHaveLength(67);
     expect((await viewer.get('/metamodel/definition-model')).body).toHaveLength(47);
   });
@@ -51,7 +52,7 @@ describe('metamodel (57 object types, 138 relationship types, 67 viewpoints, 47 
     expect(res.status).toBe(201);
     const after = (await viewer.get('/metamodel/overview')).body;
     expect(after.objectTypes).toBe(before.objectTypes + 3);
-    expect(after.relationshipTypes).toBe(before.relationshipTypes + 5);
+    expect(after.relationshipTypes).toBe(before.relationshipTypes + EXTENSION_TEMPLATES.find((x) => x.key === 'government-services')!.relationshipTypes.length);
     expect(after.standardObjectTypes).toBe(57);
     const types = (await viewer.get('/metamodel/object-types')).body;
     const gs = types.find((t: any) => t.key === 'government_service');

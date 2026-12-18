@@ -72,6 +72,18 @@ export class MetamodelService {
         [orgId, r.key, r.relation, r.source, r.target, r.en, r.ar],
       );
     }
+    // templates already applied gain the relationships that were added to them since (nothing is changed or removed)
+    for (const row of (await q.query('select template_key from applied_templates where org_id = $1', [orgId])).rows as { template_key: string }[]) {
+      const tpl = findTemplate(row.template_key);
+      if (!tpl) continue;
+      for (const r of expandTemplate(tpl).relationshipTypes) {
+        await q.query(
+          `insert into relationship_types(org_id, key, relation, source_type, target_type, name_en, name_ar, is_standard, source)
+           values ($1,$2,$3,$4,$5,$6,$7,false,$8) on conflict do nothing`,
+          [orgId, r.key, r.relation, r.source, r.target, r.en, r.ar, row.template_key],
+        );
+      }
+    }
     for (const v of VIEWPOINTS) {
       await q.query(
         'insert into viewpoints(org_id, key, name_en, name_ar, domain, origin, types) values ($1,$2,$3,$4,$5,$6,$7::jsonb) on conflict do nothing',

@@ -76,9 +76,42 @@ describe('duplicates of objects', () => {
     expect((await admin.post('/repository/objects/check', { typeKey: type, name: 'A name nobody used' })).body.matches).toHaveLength(0);
   });
 
-  it('is for people who may write; the read-only roles are refused', async () => {
+  it('is open to readers (it writes nothing), while adding an element still needs the right to write', async () => {
     const viewer = await h.login('lina.alqasim');
-    expect((await viewer.post('/repository/objects/check', { name: 'x' })).status).toBe(403);
+    expect((await viewer.post('/repository/objects/check', { name: 'x' })).status).toBe(200);
+    expect((await viewer.post('/repository/objects', { typeKey: 'location', name: 'Viewer site' })).status).toBe(403);
+  });
+
+  it('refuses a rename into the name of another element of the same type, but lets an element keep its own name', async () => {
+    const tag = Math.random().toString(36).slice(2, 6);
+    const a = await admin.post('/repository/objects', { typeKey: 'location', name: `Rename site A ${tag}`, description: `Rename probe A ${tag}, first site.` });
+    const b = await admin.post('/repository/objects', { typeKey: 'location', name: `Rename site B ${tag}`, description: `Rename probe B ${tag}, second site.` });
+    if (a.status !== 201 || b.status !== 201) return; // routed by the policy: nothing is stored yet
+    const clash = await admin.put(`/repository/objects/${b.body.id}`, { name: `rename SITE a ${tag}` });
+    expect(clash.status).toBe(409);
+    expect(clash.body.code).toBe('duplicate_object');
+    expect((await admin.put(`/repository/objects/${b.body.id}`, { name: `Rename site B ${tag}`, description: `Rename probe B ${tag}, edited.` })).status).toBe(200);
+  });
+
+  it('says what is wrong first: an empty name is a missing name, not a repeated description; a long name is refused, not cut', async () => {
+    const description = `A description long enough to be compared ${Math.random().toString(36).slice(2, 8)}.`;
+    await admin.post('/repository/objects', { typeKey: 'location', name: `Desc holder ${description.slice(-8)}`, description });
+    const empty = await admin.post('/repository/objects', { typeKey: 'location', name: '  ', description });
+    expect(empty.status).toBe(400);
+    expect(empty.body.code).toBe('name_required');
+    const long = await admin.post('/repository/objects', { typeKey: 'location', name: 'x'.repeat(250) });
+    expect(long.status).toBe(400);
+    expect(long.body.code).toBe('name_too_long');
+  });
+
+  it('is enforced in a change set too: an item that repeats an existing name is refused when it is added', async () => {
+    const name = `Set probe ${Math.random().toString(36).slice(2, 6)}`;
+    const first = await admin.post('/repository/objects', { typeKey: 'location', name, description: `The first site named ${name}.` });
+    if (first.status !== 201) return;
+    const cs = await admin.post('/governance/change-sets', { title: `Dup probe ${name}`, description: 'Tries to add a name that already exists.' });
+    const item = await admin.post(`/governance/change-sets/${cs.body.id}/items`, { op: 'create_object', payload: { typeKey: 'location', name, description: 'Another copy.' } });
+    expect(item.status).toBe(409);
+    expect(item.body.code).toBe('duplicate_object');
   });
 });
 

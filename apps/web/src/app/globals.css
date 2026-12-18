@@ -1363,6 +1363,17 @@ fieldset.plain legend {
   padding: var(--space-4);
   overflow: auto;
 }
+.diagram-legend { margin-top: var(--space-4); padding-top: var(--space-3); border-top: var(--hairline) solid var(--border); }
+.diagram-legend-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-3); }
+.diagram-legend-list > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-2); align-items: start; }
+.diagram-legend-list p { margin: 2px 0 0; }
+.diagram-legend .legend-swatch { min-width: 0; max-width: none; width: 28px; height: 20px; padding: 0; margin-top: 2px; }
+.diagram-legend-marks { margin-top: var(--space-4); padding-top: var(--space-3); border-top: var(--hairline) solid var(--border); }
+.diagram-legend-marks > li { align-items: center; }
+.legend-line { display: block; width: 28px; height: 0; border-top: 2px solid var(--text-secondary); }
+.legend-line-dashed { border-top: 2px dashed #d97706; }
+.legend-node-sample { display: grid; width: 28px; gap: 1px; line-height: 1; border: 1.5px solid var(--border-strong); border-radius: 4px; padding: 2px; font-size: 6px; background: var(--surface-1); overflow: hidden; }
+.legend-node-sample small, .legend-node-sample strong { font-size: 6px; }
 .bunyan-node {
   min-width: 170px;
   max-width: 230px;

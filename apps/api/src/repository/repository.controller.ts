@@ -67,7 +67,7 @@ export class RepositoryController {
   }
 
   /** Same or similar names, and the opinion of the language model on the description: advice shown while the form is filled. */
-  @RequirePermission('repo.write')
+  @RequirePermission('repo.read')
   @HttpCode(200)
   @Post('objects/check')
   check(@Auth() ctx: AuthCtx, @Body() body: any) {
@@ -78,7 +78,7 @@ export class RepositoryController {
   @Post('objects')
   async create(@Auth() ctx: AuthCtx, @Body() body: any, @Res({ passthrough: true }) res: Response) {
     const { changeSetId, ...payload } = body ?? {};
-    await this.repo.assertNoExactDuplicate(ctx, payload);
+    await this.repo.assertNoRepeatedDescription(ctx, payload);
     return reply(res, await this.repo.write(ctx, { op: 'create_object', payload }, changeSetId), true);
   }
 

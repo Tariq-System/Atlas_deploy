@@ -150,6 +150,9 @@ triggering implementation_event work_package
 flow business_process business_process
 flow application_function application_function
 flow application_component application_component
+flow application_service business_process
+flow business_service business_process
+flow application_interface application_component
 specialization business_actor business_actor
 specialization business_role business_role
 specialization business_process business_process

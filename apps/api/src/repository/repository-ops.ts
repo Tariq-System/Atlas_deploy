@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { validateAttributes } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
 import { Actor } from '../common/auth-context';
+import { compareNames } from '../common/names';
 import { isUuid, str } from '../common/util';
 import { Q, json } from '../db/db.service';
 import { AppError, badRequest, conflict, notFound } from '../errors';
@@ -39,6 +40,15 @@ export class RepositoryOps {
     private readonly audit: AuditService,
   ) {}
 
+  /** "Source → Target" for a relationship title, so a reviewer knows what it connects. */
+  private async endNames(q: Q, sourceId: unknown, targetId: unknown): Promise<string> {
+    const ids = [sourceId, targetId].filter(isUuid);
+    if (ids.length !== 2) return '';
+    const rows = (await q.query('select id, name from objects where id = any($1::uuid[])', [ids])).rows as { id: string; name: string }[];
+    const name = (id: unknown) => rows.find((r) => r.id === id)?.name;
+    return name(sourceId) && name(targetId) ? `${name(sourceId)} → ${name(targetId)}` : '';
+  }
+
   /** Normalize and validate the payload of an operation. Throws AppError with a stable code on problems. */
   async validate(q: Q, o: Operation, catalog: Catalog, itemTypes?: Map<number, string>): Promise<Operation> {
     const p = o.payload ?? {};
@@ -46,25 +56,30 @@ export class RepositoryOps {
       case 'create_object': {
         const type = catalog.types.get(String(p.typeKey ?? ''));
         if (!type) throw badRequest('unknown_object_type');
-        const name = str(p.name, MAX_NAME);
+        const name = this.cleanName(p.name);
         if (!name) throw badRequest('name_required');
+        const nameAr = this.cleanName(p.nameAr) || null;
         const attributes = this.cleanAttributes(type.attributes, p.attributes);
-        return {
-          ...o,
-          payload: { typeKey: type.key, name, nameAr: str(p.nameAr, MAX_NAME) || null, description: str(p.description, 5000) || null, attributes },
-        };
+        const description = str(p.description, 5000) || null;
+        // the same name is refused here, so every path that creates an element is covered (forms, change sets, their application)
+        await this.assertUnique(q, { typeKey: type.key, name, nameAr });
+        return { ...o, payload: { typeKey: type.key, name, nameAr, description, attributes } };
       }
       case 'update_object': {
         if (!isUuid(o.targetId)) throw notFound('object_not_found');
-        const cur = (await q.query('select type_key, attributes, status from objects where id = $1', [o.targetId])).rows[0];
+        const cur = (await q.query('select type_key, name, name_ar, attributes, status from objects where id = $1', [o.targetId])).rows[0];
         if (!cur) throw notFound('object_not_found');
         const type = catalog.types.get(cur.type_key)!;
         const out: Record<string, any> = {};
         if (p.name !== undefined) {
-          out.name = str(p.name, MAX_NAME);
+          out.name = this.cleanName(p.name);
           if (!out.name) throw badRequest('name_required');
         }
-        if (p.nameAr !== undefined) out.nameAr = str(p.nameAr, MAX_NAME) || null;
+        if (p.nameAr !== undefined) out.nameAr = this.cleanName(p.nameAr) || null;
+        // renaming into the name of another element of the same type is refused, like creating one
+        if ((out.name !== undefined && out.name !== cur.name) || (p.nameAr !== undefined && out.nameAr !== (cur.name_ar ?? null))) {
+          await this.assertUnique(q, { typeKey: cur.type_key, name: out.name ?? cur.name, nameAr: p.nameAr !== undefined ? out.nameAr : cur.name_ar, excludeId: o.targetId });
+        }
         if (p.description !== undefined) out.description = str(p.description, 5000) || null;
         if (p.status !== undefined) {
           if (p.status !== 'active' && p.status !== 'retired') throw badRequest('invalid_status');
@@ -123,6 +138,23 @@ export class RepositoryOps {
       }
       default:
         throw badRequest('unknown_operation');
+    }
+  }
+
+  /** A name is trimmed and refused when it is too long (it is never cut silently). */
+  private cleanName(v: unknown): string {
+    const name = String(v ?? '').trim();
+    if (name.length > MAX_NAME) throw badRequest('name_too_long', { max: MAX_NAME });
+    return name;
+  }
+
+  /** Refuse an element whose name is the same as another element of its type (English or Arabic). */
+  private async assertUnique(q: Q, d: { typeKey: string; name: string; nameAr?: string | null; excludeId?: string }): Promise<void> {
+    const ex = d.excludeId && isUuid(d.excludeId);
+    const same = (await q.query(`select id, name, name_ar as "nameAr" from objects where type_key = $1 ${ex ? 'and id <> $2' : ''}`, ex ? [d.typeKey, d.excludeId] : [d.typeKey])).rows as { id: string; name: string; nameAr: string | null }[];
+    for (const o of same) {
+      const hit = [compareNames(d.name, o.name), compareNames(d.nameAr, o.nameAr), compareNames(d.name, o.nameAr), compareNames(d.nameAr, o.name)].includes('exact');
+      if (hit) throw conflict('duplicate_object', { id: o.id, name: o.name });
     }
   }
 
@@ -268,10 +300,15 @@ export class RepositoryOps {
         const cur = (await q.query('select name from objects where id = $1', [o.targetId])).rows[0];
         return `Delete ${cur?.name ?? o.targetId}`;
       }
-      case 'create_relationship':
-        return `Create ${p.relation} relationship`;
-      case 'delete_relationship':
-        return 'Delete relationship';
+      case 'create_relationship': {
+        const ends = await this.endNames(q, p.sourceId, p.targetId);
+        return `Create ${p.relation} relationship${ends ? `: ${ends}` : ''}`;
+      }
+      case 'delete_relationship': {
+        const r = (await q.query('select relation, source_id, target_id from relationships where id = $1', [o.targetId])).rows[0];
+        const ends = r ? await this.endNames(q, r.source_id, r.target_id) : '';
+        return `Delete ${r?.relation ?? ''} relationship${ends ? `: ${ends}` : ''}`.replace('  ', ' ');
+      }
     }
   }
 }

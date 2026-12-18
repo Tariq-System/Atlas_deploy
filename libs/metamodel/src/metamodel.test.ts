@@ -23,7 +23,7 @@ const hasArabic = (s: string) => /[؀-ۿ]/.test(s);
 
 describe('metamodel catalogue (matches the Bunyan selected-points file)', () => {
   it('has 57 object types', () => expect(OBJECT_TYPES).toHaveLength(57));
-  it('has 138 relationship types', () => expect(RELATIONSHIP_TYPES).toHaveLength(138));
+  it('has 141 relationship types', () => expect(RELATIONSHIP_TYPES).toHaveLength(141));
   it('has 67 viewpoints', () => expect(VIEWPOINTS).toHaveLength(67));
   it('has 47 definition-model components', () => expect(DEFINITION_COMPONENTS).toHaveLength(47));
 

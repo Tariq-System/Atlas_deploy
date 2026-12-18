@@ -46,14 +46,20 @@ export class AuthService {
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
-  /** What a person may do: the role decides, except that only the named editors add objects, relationships and departments. */
+  /**
+   * What a person may do: the role decides. Everyone in the enterprise architecture office (administrators and architects) can
+   * write to the repository; only the named editors, when a list is set, also manage departments, and the other roles
+   * keep repository writing only when named.
+   */
   permissionsOf(role: Role, username: string): Permission[] {
     const base = ROLE_PERMISSIONS[role] ?? [];
     const editors = this.cfg.structureEditors;
     if (!editors) return base;
-    const STRUCTURE: Permission[] = ['repo.write', 'dept.manage'];
-    if (!editors.includes(String(username).toLowerCase())) return base.filter((p) => !STRUCTURE.includes(p));
-    return role === 'administrator' || role === 'architect' ? [...new Set([...base, ...STRUCTURE])] : base;
+    const office = role === 'administrator' || role === 'architect';
+    if (!editors.includes(String(username).toLowerCase())) {
+      return base.filter((p) => p !== 'dept.manage' && (p !== 'repo.write' || office));
+    }
+    return office ? [...new Set([...base, 'repo.write', 'dept.manage'] as Permission[])] : base;
   }
 
   allows(role: Role, username: string, permission: Permission): boolean {

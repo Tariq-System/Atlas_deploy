@@ -187,7 +187,10 @@ export default function MetamodelPage() {
     const [open, setOpen] = useState(null);
     const [adding, setAdding] = useState(null);
     const [creating, setCreating] = useState(false);
-    const rows = types.filter((x)=>(!layer || x.layer === layer) && (!q || "".concat(x.nameEn, " ").concat(x.nameAr, " ").concat(x.key).toLowerCase().includes(q.toLowerCase())));
+    const [usage, setUsage] = useState('');
+    const [sort, setSort] = useState('name');
+    const emptyTypes = types.filter((x)=>x.objectCount === 0).length;
+    const rows = types.filter((x)=>(!layer || x.layer === layer) && (!usage || (usage === 'none' ? x.objectCount === 0 : x.objectCount > 0)) && (!q || "".concat(x.nameEn, " ").concat(x.nameAr, " ").concat(x.key).toLowerCase().includes(q.toLowerCase()))).sort((a, b)=>sort === 'fewest' ? a.objectCount - b.objectCount || loc(a.nameEn, a.nameAr).localeCompare(loc(b.nameEn, b.nameAr)) : sort === 'most' ? b.objectCount - a.objectCount || loc(a.nameEn, a.nameAr).localeCompare(loc(b.nameEn, b.nameAr)) : 0);
     return /*#__PURE__*/ _jsxs(_Fragment, {
         children: [
             /*#__PURE__*/ _jsxs("div", {
@@ -220,6 +223,34 @@ export default function MetamodelPage() {
                                             value: l,
                                             children: t("layer.".concat(l))
                                         }, l))
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('mm.usage'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: usage,
+                                onChange: (e)=>setUsage(e.target.value),
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", { value: "", children: t('common.all') }),
+                                    /*#__PURE__*/ _jsx("option", { value: "with", children: t('mm.usage.with') }),
+                                    /*#__PURE__*/ _jsx("option", { value: "none", children: t('mm.usage.none', { n: emptyTypes }) })
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
+                        label: t('mm.sort'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: sort,
+                                onChange: (e)=>setSort(e.target.value),
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", { value: "name", children: t('mm.sort.name') }),
+                                    /*#__PURE__*/ _jsx("option", { value: "fewest", children: t('mm.sort.fewest') }),
+                                    /*#__PURE__*/ _jsx("option", { value: "most", children: t('mm.sort.most') })
                                 ]
                             })
                     }),
