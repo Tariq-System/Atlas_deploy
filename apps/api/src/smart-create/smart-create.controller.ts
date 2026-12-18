@@ -1,0 +1,78 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { AuthCtx, RequirePermission } from '../common/auth-context';
+import { Auth } from '../common/decorators';
+import { SmartCreateService } from './smart-create.service';
+
+@Controller('smart-create')
+export class SmartCreateController {
+  constructor(private readonly smart: SmartCreateService) {}
+
+  /** Whether the language model is connected, and the limits the page must show. */
+  @RequirePermission('repo.read')
+  @Get('status')
+  status() {
+    return this.smart.status();
+  }
+
+  /** The existing systems that look like the one being described (asked before the model is). */
+  @RequirePermission('changeset.create')
+  @Post('check')
+  @HttpCode(200)
+  check(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.smart.check(ctx, body ?? {});
+  }
+
+  @RequirePermission('repo.read')
+  @Get('proposals')
+  list(@Auth() ctx: AuthCtx) {
+    return this.smart.list(ctx);
+  }
+
+  /** Ask the model for a proposal. Nothing is written to the repository; the proposal is stored as a draft. */
+  @RequirePermission('changeset.create')
+  @Post('proposals')
+  generate(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.smart.generate(ctx, body ?? {});
+  }
+
+  @RequirePermission('repo.read')
+  @Get('proposals/:id')
+  get(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.smart.get(ctx, id);
+  }
+
+  @RequirePermission('changeset.create')
+  @Patch('proposals/:id/items/:itemId')
+  review(@Auth() ctx: AuthCtx, @Param('id') id: string, @Param('itemId') itemId: string, @Body() body: any) {
+    return this.smart.reviewItem(ctx, id, itemId, body ?? {});
+  }
+
+  @RequirePermission('changeset.create')
+  @Post('proposals/:id/accept-valid')
+  @HttpCode(200)
+  acceptValid(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.smart.acceptValid(ctx, id);
+  }
+
+  @RequirePermission('changeset.create')
+  @Post('proposals/:id/ai-review')
+  @HttpCode(200)
+  aiReview(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.smart.aiReview(ctx, id);
+  }
+
+  /** Turn the accepted items into ONE change set and send it for approval (approval and application stay with the workflow). */
+  @RequirePermission('changeset.create')
+  @Post('proposals/:id/submit')
+  @HttpCode(200)
+  submit(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.smart.submit(ctx, id);
+  }
+
+  @RequirePermission('changeset.create')
+  @Post('proposals/:id/discard')
+  @HttpCode(200)
+  discard(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.smart.discard(ctx, id);
+  }
+}

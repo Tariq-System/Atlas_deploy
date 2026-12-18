@@ -20,6 +20,9 @@ import { MetamodelService } from '../metamodel/metamodel.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OP_KINDS, Operation, OpKind, RefMap, RepositoryOps } from '../repository/repository-ops';
 
+/** Runs inside the transaction that applies a change set, after its items; `refs` maps the sequence number of a created item to its new id. */
+export type AfterApplyHook = (q: Q, actor: Actor, cs: any, refs: RefMap) => Promise<void>;
+
 export const DEFAULT_GOVERNED_TYPES = [
   'application_component',
   'application_service',
@@ -458,6 +461,13 @@ export class GovernanceService {
     if (kind) await this.notifications.notify(q, ctx.orgId, [cs.created_by], kind as any, params, link);
   }
 
+  private readonly afterApply: AfterApplyHook[] = [];
+
+  /** Register work that must happen in the same transaction as the application of a change set (for example the diagram a proposal came with). */
+  onApplied(hook: AfterApplyHook): void {
+    this.afterApply.push(hook);
+  }
+
   /** Apply all items atomically (inside the caller's transaction). Any failure aborts the whole change set. */
   async applyChangeSet(q: Q, actor: Actor, cs: any): Promise<void> {
     const items = (await q.query('select * from change_set_items where change_set_id = $1 order by seq', [cs.id])).rows;
@@ -481,6 +491,7 @@ export class GovernanceService {
         throw e;
       }
     }
+    for (const hook of this.afterApply) await hook(q, actor, cs, refs);
   }
 
   /**

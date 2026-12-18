@@ -76,6 +76,11 @@ const NAV = [
                 href: '/roadmap',
                 label: 'nav.roadmap',
                 icon: 'flow'
+            },
+            {
+                href: '/smart-create',
+                label: 'nav.smartCreate',
+                icon: 'clipboard'
             }
         ]
     },

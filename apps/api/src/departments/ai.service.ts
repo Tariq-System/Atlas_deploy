@@ -126,11 +126,16 @@ export class AiService {
     return this.cfg.aiEnabled;
   }
 
+  /** The name of the model in use (the key is never exposed). */
+  get model(): string {
+    return this.cfg.aiModel;
+  }
+
   /** One chat turn. Returns the text of the answer, or `null` when the model is not connected or fails. */
-  async chat(system: string, user: string): Promise<string | null> {
+  async chat(system: string, user: string, opts: { timeoutMs?: number } = {}): Promise<string | null> {
     if (!this.cfg.aiEnabled) return null;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), this.cfg.aiTimeoutMs);
+    const timer = setTimeout(() => ctrl.abort(), Math.max(this.cfg.aiTimeoutMs, opts.timeoutMs ?? 0));
     try {
       const res = await fetch(`${this.cfg.aiUrl}/api/chat`, {
         method: 'POST',
