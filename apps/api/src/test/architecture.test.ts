@@ -88,6 +88,25 @@ describe('architecture views and the roadmap', () => {
     expect(y2027.items.some((i: any) => i.href === `/repository/${wp.id}`)).toBe(true);
     expect(r.years.map((y: any) => y.year)).toEqual(expect.arrayContaining([r.currentYear, r.currentYear + 1, r.currentYear + 2]));
   });
+
+  it('places the review date of an architecture decision in its year, with the date, and follows the date when it moves', async () => {
+    const dated = (await admin.post('/decisions', { title: 'Review the integration style', context: 'The systems exchange data in several ways today and nobody owns the rule.', revisitDate: '2031-03-15' })).body;
+    const undated = (await admin.post('/decisions', { title: 'A decision without a review date', context: 'This one has no review date, so the roadmap has nothing to place.' })).body;
+    expect(dated.id && undated.id).toBeTruthy();
+    const find = async (year: number, id: string) => (await admin.get('/architecture/roadmap')).body.years.find((y: any) => y.year === year)?.items.find((i: any) => i.href === `/decisions/${id}`);
+    const item = await find(2031, dated.id);
+    expect(item.kind).toBe('decision_review');
+    expect(item.date).toBe('2031-03-15');
+    expect(item.title).toMatch(/^ADR-\d{4} Review the integration style$/);
+    expect(item.note).toBe('draft');
+    expect(item.due).toBe(false);
+    const all = (await admin.get('/architecture/roadmap')).body.years.flatMap((y: any) => y.items);
+    expect(all.some((i: any) => i.href === `/decisions/${undated.id}`)).toBe(false);
+    // the date moves, the item moves with it
+    expect((await admin.put(`/decisions/${dated.id}`, { revisitDate: '2032-01-10' })).status).toBe(200);
+    expect(await find(2031, dated.id)).toBeUndefined();
+    expect((await find(2032, dated.id)).date).toBe('2032-01-10');
+  });
 });
 
 describe('owners and filters in the repository', () => {

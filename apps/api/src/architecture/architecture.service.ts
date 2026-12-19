@@ -75,11 +75,12 @@ export class ArchitectureService {
   /**
    * The roadmap by year: what is dated in the platform. Projects run from their start year for their length; licences count in the
    * year they expire and the year their next payment falls; elements with a target date (work packages, plateaus, deliverables...)
-   * count in the year of that date. Only titles are returned; each carries the page it opens.
+   * count in the year of that date; the review date of an architecture decision counts in its year, with the date. Only titles are
+   * returned; each carries the page it opens.
    */
   async roadmap(ctx: AuthCtx) {
     return this.db.tx(ctx, async (q) => {
-      const items: { year: number; kind: string; title: string; titleAr: string | null; href: string; note?: string }[] = [];
+      const items: { year: number; kind: string; title: string; titleAr: string | null; href: string; note?: string; date?: string; due?: boolean }[] = [];
       const projects = (await q.query("select id, seq::text as seq, title, start_year as \"startYear\", years, execution_status as \"executionStatus\" from project_requests where status = 'approved' and execution_status <> 'cancelled'")).rows as any[];
       for (const p of projects) {
         for (let i = 0; i < Math.max(1, p.years); i++) {
@@ -93,12 +94,15 @@ export class ArchitectureService {
       }
       const objs = (await q.query("select id, name, name_ar as \"nameAr\", type_key as \"typeKey\", extract(year from (attributes->>'target_date')::date)::int as y from objects where status = 'active' and attributes->>'target_date' ~ '^\\d{4}-\\d{2}-\\d{2}$'")).rows as any[];
       for (const o of objs) items.push({ year: o.y, kind: 'element', title: o.name, titleAr: o.nameAr, href: `/repository/${o.id}`, note: o.typeKey });
+      // the review date of an architecture decision: it counts in the year of that date, beside the other dated work
+      const reviews = (await q.query("select id, number, title, status, to_char(revisit_date, 'YYYY-MM-DD') as date, extract(year from revisit_date)::int as y, revisit_date <= current_date as due from decisions where revisit_date is not null and status in ('draft','in_review','approved','implemented','verified')")).rows as any[];
+      for (const d of reviews) items.push({ year: d.y, kind: 'decision_review', title: `ADR-${String(d.number).padStart(4, '0')} ${d.title}`, titleAr: null, href: `/decisions/${d.id}`, note: d.status, date: d.date, due: Boolean(d.due) && ['approved', 'implemented', 'verified'].includes(d.status) });
       const now = new Date().getFullYear();
       const years = new Set<number>([now, now + 1, now + 2]);
       for (const i of items) years.add(i.year);
       return {
         currentYear: now,
-        years: [...years].sort((a, b) => a - b).map((y) => ({ year: y, items: items.filter((i) => i.year === y).sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title)) })),
+        years: [...years].sort((a, b) => a - b).map((y) => ({ year: y, items: items.filter((i) => i.year === y).sort((a, b) => a.kind.localeCompare(b.kind) || (a.date ?? '').localeCompare(b.date ?? '') || a.title.localeCompare(b.title)) })),
         total: items.length,
       };
     });

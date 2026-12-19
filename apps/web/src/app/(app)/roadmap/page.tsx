@@ -5,14 +5,14 @@ import { useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/i18n';
 
-const KIND_TONE: Record<string, string> = { project: 'brand', license_expiry: 'danger', license_payment: 'warning', element: 'accent' };
+const KIND_TONE: Record<string, string> = { project: 'brand', license_expiry: 'danger', license_payment: 'warning', element: 'accent', decision_review: 'info' };
 
 /**
  * The roadmap by year (waves): the current situation and what is planned. Each year lists, by title only, the projects that run in
- * it, the licences that expire or fall due in it and the elements with a target date in it. A title opens its page.
+ * it, the licences that expire or fall due in it and the elements with a target date in it. A title opens its page. The review date of an architecture decision is listed in its year, with the date and the state of the decision.
  */
 export default function RoadmapPage() {
-  const { t, loc, fmtNumber } = useI18n();
+  const { t, loc, fmtNumber, fmtDate } = useI18n();
   const { typeName } = useCatalog();
   const res = useFetch<any>('/architecture/roadmap');
   const d = res.data;
@@ -37,6 +37,15 @@ export default function RoadmapPage() {
                       <Badge tone={KIND_TONE[i.kind]}>{i.kind === 'element' ? typeName(i.note) : t(`roadmap.kind.${i.kind}`)}</Badge>{' '}
                       <Link href={i.href}>{i.kind === 'element' ? loc(i.title, i.titleAr) : i.title}</Link>
                       {i.kind === 'project' && i.note ? <span className="small muted"> · {t(`roadmap.note.${i.note}`)}</span> : null}
+                      {i.kind === 'decision_review' ? (
+                        <span className="small muted">
+                          {' · '}
+                          {t('roadmap.review.on', { date: fmtDate(i.date) })}
+                          {' · '}
+                          {t(`dec.status.${i.note}`)}
+                          {i.due ? <> {' '}<Badge tone="danger">{t('roadmap.review.due')}</Badge></> : null}
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
