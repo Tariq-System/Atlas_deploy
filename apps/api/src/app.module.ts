@@ -14,6 +14,8 @@ import { RateLimiter } from './common/rate-limiter';
 import { AppConfig, CONFIG, loadConfig } from './config';
 import { DbService } from './db/db.service';
 import { AssistantController } from './assistant/assistant.controller';
+import { MetaController } from './meta/meta.controller';
+import { MetaService } from './meta/meta.service';
 import { AssistantService } from './assistant/assistant.service';
 import { AiService } from './departments/ai.service';
 import { BudgetController } from './departments/budget.controller';
@@ -68,6 +70,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       WorkController,
       DepartmentsController,
       AssistantController,
+      MetaController,
       BudgetController,
       LicensesController,
       DecisionsController,
@@ -96,6 +99,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       AiService,
       DepartmentsService,
       AssistantService,
+      MetaService,
       BudgetService,
       LicensesService,
       DecisionsService,

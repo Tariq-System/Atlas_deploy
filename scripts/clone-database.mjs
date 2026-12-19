@@ -21,7 +21,8 @@
 //    changing the log are switched off inside the transaction and switched on again before it ends.
 //  - For the copied data to be readable on the target, the target must use the same keys as this computer:
 //    run  node scripts/export-render-env.mjs  and put those settings in the Render environment first.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -37,10 +38,26 @@ const YES = flag('--yes');
 const RESTORE = opt('--restore');
 const FROM = opt('--from', 'data/pgdata');
 const TARGET_PGLITE = opt('--target-pglite');
-const URL_ = process.env.TARGET_DATABASE_URL ?? '';
+/** The address of the target: the environment variable, or the line TARGET_DATABASE_URL=... of private/target.env (a file kept out of Git). */
+function targetUrl() {
+  if (process.env.TARGET_DATABASE_URL) return process.env.TARGET_DATABASE_URL;
+  const file = join(process.cwd(), 'private', 'target.env');
+  if (!existsSync(file)) return '';
+  const m = /^\s*TARGET_DATABASE_URL\s*=\s*(.+?)\s*$/m.exec(readFileSync(file, 'utf8'));
+  return m ? m[1].replace(/^["']|["']$/g, '') : '';
+}
+const URL_ = targetUrl();
+
+/** True when something listens on the local ports of the application: a copy taken while it runs may be incomplete. */
+const listening = (port) => new Promise((resolve) => {
+  const s = net.connect({ port, host: '127.0.0.1', timeout: 800 });
+  s.on('connect', () => { s.destroy(); resolve(true); });
+  s.on('error', () => resolve(false));
+  s.on('timeout', () => { s.destroy(); resolve(false); });
+});
 
 if (!TARGET_PGLITE && !URL_) {
-  console.error('Set TARGET_DATABASE_URL in your terminal first (the External Database URL of the database on Render), or use --target-pglite <dir>.');
+  console.error('Set TARGET_DATABASE_URL in your terminal, or put the line TARGET_DATABASE_URL=... in private/target.env (the External Database URL of the database on Render), or use --target-pglite <dir>.');
   process.exit(2);
 }
 
@@ -123,6 +140,26 @@ function order(tables, fks) {
   return out;
 }
 
+/** The tables the content fingerprint covers (keep in step with FINGERPRINT_TABLES in apps/api/src/meta/meta.service.ts). */
+const FINGERPRINT_TABLES = ['objects', 'object_versions', 'relationships', 'diagrams', 'diagram_versions', 'decisions', 'change_sets', 'project_requests', 'request_events', 'departments', 'licenses'];
+/** A short fingerprint of what people built: the same on two databases that hold the same content. It is what the footer of the platform shows. */
+async function fingerprintOf(end) {
+  return end.tx(async (q) => {
+    await q("set local time zone 'UTC'");
+    const parts = [];
+    for (const t of FINGERPRINT_TABLES) {
+      const r = (await q(`select count(*)::int as n, coalesce(md5(string_agg(md5(to_jsonb(x)::text), '' order by md5(to_jsonb(x)::text))), '') as h from ${qi(t)} x`))[0];
+      parts.push(`${t}:${r.n}:${r.h}`);
+    }
+    return (await q('select md5($1) as h', [parts.join('|')]))[0].h.slice(0, 7);
+  });
+}
+const versionLabel = (n) => `v${String(Math.floor(n / 10000) + 1).padStart(2, '0')}.${Math.floor(n / 100) % 100}.${n % 100}d`;
+async function dbCounter(end) {
+  const r = (await end.q("select value from app_meta where key = 'db_version'"))[0];
+  return Math.max(0, Math.floor(Number(r?.value) || 0));
+}
+
 const rowsOf = async (q, t) => (await q(`select to_jsonb(x) as j from ${qi(t)} x`)).map((r) => r.j);
 const insertRows = async (q, t, rows, whole) => {
   if (!rows.length) return;
@@ -189,6 +226,9 @@ try {
     }
   } else {
     // ---------------------------------------------------------------- clone
+    if (!flag('--force') && ((await listening(4000)) || (await listening(3000)))) {
+      throw new Error('The local application is running. Stop it first (Ctrl+C in its window) so that the copy of the local data is complete, or add --force.');
+    }
     cpSync(FROM, join(tmp, 'db'), { recursive: true });
     source = pgliteEnd(join(tmp, 'db'), 'local');
     const sdesc = await describe(source);
@@ -219,9 +259,29 @@ try {
     }
     console.log(`\nNot copied: ${NOT_COPIED.filter((t) => t !== 'schema_migrations').join(', ')}.`);
 
+    // work done on the target that this computer does not have (found in the audit log, sign-ins and backups left out): it would be lost
+    const have = new Set((await source.q('select id from audit_log')).map((r) => r.id));
+    const onlineOnly = (await target.q("select id, action from audit_log where action not like 'auth.%' and action not like 'audit.%' and action not like 'backup.%' and action not like 'seed.%'")).filter((r) => !have.has(r.id));
+    if (onlineOnly.length) {
+      const by = {};
+      for (const r of onlineOnly) by[r.action.split('.')[0]] = (by[r.action.split('.')[0]] ?? 0) + 1;
+      console.log(`\nWork found only on the target (it would be lost): ${onlineOnly.length} recorded actions (${Object.entries(by).map(([k, v]) => `${k} ${v}`).join(', ')}).`);
+    }
+
+    if (!sdesc.tables.includes('app_meta')) throw new Error('This computer has no version counter yet: start the application once (npm start) so that it updates its database, stop it, and run this again.');
+    const hereN = await dbCounter(source);
+    const thereN = await dbCounter(target);
+    const fpHere = await fingerprintOf(source);
+    const fpThere = await fingerprintOf(target);
+    console.log(`\nDatabase version: here ${versionLabel(hereN)}, target ${versionLabel(thereN)}  ->  after this upload the target shows ${versionLabel(hereN + 1)}`);
+    console.log(`Content fingerprint: here #${fpHere}, target #${fpThere}${fpHere === fpThere ? '  (the same content)' : '  (different content)'}`);
+
     if (!APPLY) {
       console.log(same ? '\nThe row counts are the same already.' : '\nPlan only: nothing was written. Run again with --apply to replace the target with the data above.');
     } else {
+      if (onlineOnly.length && !flag('--allow-online-loss')) {
+        throw new Error(`The target holds ${onlineOnly.length} actions that this computer does not have, so replacing it would lose them. If that is what you want (for example the first time), run again with --allow-online-loss.`);
+      }
       await confirmTarget('This REPLACES ALL DATA of the target with the data of this computer. A backup file is saved first.');
       // 1) what is there now, to a file, so that this can be undone
       const backupFile = join(process.cwd(), 'private', `target-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
@@ -240,6 +300,9 @@ try {
         for (const t of copyTables) data[t] = await rowsOf(q, t);
         counters = await readSequences(q);
       });
+      // this upload counts: the copy that is written carries the next number of the database version
+      const nextN = hereN + 1;
+      data.app_meta = data.app_meta.map((r) => (r.key === 'db_version' ? { ...r, value: String(nextN), updated_at: new Date().toISOString() } : r));
       await target.tx(async (q) => {
         await q('alter table audit_log disable trigger user');
         await q(`truncate table ${[...new Set([...copyTables, ...NOT_COPIED.filter((t) => t !== 'schema_migrations' && tdesc.tables.includes(t))])].map(qi).join(', ')} restart identity cascade`);
@@ -257,6 +320,20 @@ try {
         const live = (await q("select count(*)::int as n from pg_trigger where tgrelid = 'audit_log'::regclass and not tgisinternal and tgenabled = 'O'"))[0].n;
         if (live !== AUDIT_TRIGGERS.length) throw new Error('The audit triggers are not all on again. Nothing was changed.');
       });
+      // the local database takes the same number, so that both show the same version (the application is stopped: the folder is free)
+      let localNote = '';
+      if (!flag('--force')) {
+        const local = new PGlite(FROM);
+        try {
+          await local.query("update app_meta set value = $1, updated_at = now() where key = 'db_version'", [String(nextN)]);
+        } finally {
+          await local.close();
+        }
+      } else {
+        localNote = '  (--force was used: set the local counter yourself, or run again without it)';
+      }
+      const fpAfter = await fingerprintOf(target);
+      console.log(`\nDatabase version now: ${versionLabel(nextN)} on both.${localNote}\nContent fingerprint: here #${fpHere}, target #${fpAfter}${fpHere === fpAfter ? '  -> identical' : '  -> DIFFERENT, check before relying on it'}`);
       console.log('\nDone: the target now holds the same data as this computer.');
       console.log(`To undo:  node scripts/clone-database.mjs --restore "${backupFile}" --apply`);
       console.log('Everyone has to sign in again on the target.');

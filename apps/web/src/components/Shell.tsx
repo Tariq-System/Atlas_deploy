@@ -12,6 +12,7 @@ import { useI18n } from '@/i18n';
 import { Icon, Loading, Logo, ToastProvider } from './ui';
 import { NotificationBell } from './NotificationBell';
 import { Assistant } from './Assistant';
+import { VersionFooter } from './VersionFooter';
 import { RequestAttention } from './RequestAttention';
 import { NavTree } from './NavTree';
 import { CommandPalette } from './CommandPalette';
@@ -479,7 +480,8 @@ export function Shell(param) {
                                 children: /*#__PURE__*/ _jsxs(CatalogProvider, {
                                     children: [
                                         bleed ? null : /*#__PURE__*/ _jsx(RequestAttention, {}),
-                                        children
+                                        children,
+                                        bleed ? null : /*#__PURE__*/ _jsx(VersionFooter, {})
                                     ]
                                 })
                             })
