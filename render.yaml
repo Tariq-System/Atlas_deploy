@@ -32,6 +32,14 @@ services:
         value: gemma4:31b
       - key: BUNYAN_AI_KEY
         sync: false
+      # the signing key of the audit checkpoints (base64 of the PEM): the same value as the copy of the data that is loaded
+      - key: BUNYAN_AUDIT_SIGNING_KEY_B64
+        sync: false
+      # speech to text for Smart create (Deepgram): the microphone button appears only when the key is set
+      - key: BUNYAN_STT_KEY
+        sync: false
+      - key: BUNYAN_STT_MODEL
+        value: nova-3
 
 databases:
   - name: dte661-db
