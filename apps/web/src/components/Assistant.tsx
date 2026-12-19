@@ -2,6 +2,7 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { ApiError, api } from '@/lib/api';
 import { errorMessage, useI18n } from '@/i18n';
 import { Icon } from './ui';
@@ -12,6 +13,7 @@ const SUGGESTIONS = [
 ];
 /** Help chat for the platform. Each question is answered on its own, in at most 80 words (enforced by the server). */ export function Assistant() {
     const { t } = useI18n();
+    const pathname = usePathname();
     const [open, setOpen] = useState(false);
     const [messages, setMessages] = useState([]);
     const [question, setQuestion] = useState('');
@@ -49,7 +51,9 @@ const SUGGESTIONS = [
             const r = await api('/assistant/ask', {
                 method: 'POST',
                 body: {
-                    question: q
+                    question: q,
+                    page: pathname,
+                    history: messages.filter((m)=>m.from !== 'error').slice(-6)
                 }
             });
             setMessages((m)=>[
@@ -148,7 +152,7 @@ const SUGGESTIONS = [
                                 id: "assistant-question",
                                 className: "field",
                                 rows: 3,
-                                maxLength: 400,
+                                maxLength: 600,
                                 value: question,
                                 placeholder: t('assist.placeholder'),
                                 "aria-label": t('assist.placeholder'),

@@ -69,6 +69,8 @@ describe('repository quality', () => {
   it('computes the score over every element, so unfilled attributes lower it', async () => {
     const q = (await admin.get('/repository/quality')).body;
     expect(q.elements.length).toBe(q.total);
+    // every element carries when it was added, so the page can sort by the date of addition
+    expect(q.elements.every((e: any) => !Number.isNaN(Date.parse(e.createdAt)))).toBe(true);
     const mean = q.elements.reduce((s: number, e: any) => s + e.score, 0) / q.elements.length;
     expect(Math.abs(q.score - mean)).toBeLessThan(0.06); // the repository score is the mean of the element scores
     expect(Object.values(q.bands).reduce((s: number, n: any) => s + n, 0)).toBe(q.total);

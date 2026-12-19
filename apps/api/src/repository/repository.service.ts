@@ -37,6 +37,8 @@ export interface QualityElement {
   attrPossible: number;
   missing: string[];
   flags: string[];
+  /** when the element was added to the repository (ISO time) */
+  createdAt: string;
 }
 
 @Injectable()
@@ -354,7 +356,7 @@ export class RepositoryService {
       const catalog = await this.mm.loadCatalog(q);
       const rows = (
         await q.query(
-          `select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.attributes,
+          `select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.attributes, o.created_at as "createdAt",
                   coalesce(trim(o.description),'') <> '' as "hasDescription",
                   o.owner_unit_id is not null as "ownerLinked",
                   coalesce(o.attributes->>'owner','') as "ownerText",
@@ -413,6 +415,7 @@ export class RepositoryService {
           attrFilled: attrs.length - missing.length,
           attrPossible: attrs.length,
           missing,
+          createdAt: new Date(r.createdAt).toISOString(),
           flags: [
             ...(!r.connected ? ['isolated'] : []),
             ...(dims.owner === 0 ? ['noOwner'] : dims.owner === 50 ? ['ownerNotLinked'] : []),

@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Collapsible } from '@/components/Collapsible';
+import { ElementHelp } from '@/components/ElementHelp';
 import { TypeBadge } from '@/components/common';
-import { Button, ErrorBox, Loading, PageHead, Pager, Tabs } from '@/components/ui';
+import { Button, ErrorBox, Icon, Loading, PageHead, Pager, Tabs } from '@/components/ui';
 import { useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/i18n';
@@ -38,12 +39,13 @@ function Bar({ value, band }) {
 }
 
 export default function QualityPage() {
-  const { t, loc, fmtNumber } = useI18n();
+  const { t, loc, fmtNumber, fmtDate } = useI18n();
   const { getType, attrLabel } = useCatalog();
   const res = useFetch('/repository/quality');
   const [tab, setTab] = useState('elements');
   const [f, setF] = useState({ search: '', type: '', band: '', flag: '', attr: '', sort: 'worst' });
   const [offset, setOffset] = useState(0);
+  const [help, setHelp] = useState(null);
 
   const q = res.data;
   const attrName = (typeKey, key) => {
@@ -75,6 +77,8 @@ export default function QualityPage() {
       best: (a, b) => b.score - a.score,
       missing: (a, b) => b.missing.length - a.missing.length || a.score - b.score,
       name: (a, b) => loc(a.name, a.nameAr).localeCompare(loc(b.name, b.nameAr)),
+      newest: (a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || a.score - b.score,
+      oldest: (a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.score - b.score,
     }[f.sort];
     return [...list].sort(by);
   }, [q, f, loc]);
@@ -89,9 +93,9 @@ export default function QualityPage() {
 
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const head = ['name', 'name_ar', 'type', 'score', 'rating', 'attributes_filled', 'attributes_total', 'missing_attributes', 'problems'];
+    const head = ['name', 'name_ar', 'type', 'score', 'rating', 'attributes_filled', 'attributes_total', 'missing_attributes', 'problems', 'added_at'];
     const lines = shown.map((e) =>
-      [e.name, e.nameAr, e.typeKey, e.score, e.band, e.attrFilled, e.attrPossible, e.missing.join('|'), e.flags.join('|')].map(esc).join(','),
+      [e.name, e.nameAr, e.typeKey, e.score, e.band, e.attrFilled, e.attrPossible, e.missing.join('|'), e.flags.join('|'), e.createdAt].map(esc).join(','),
     );
     const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -227,7 +231,7 @@ export default function QualityPage() {
             <label className="q-f">
               <span>{t('quality.sort.label')}</span>
               <select className="field" aria-label={t('quality.sort.label')} value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
-                {['worst', 'best', 'missing', 'name'].map((k) => (
+                {['worst', 'best', 'missing', 'name', 'newest', 'oldest'].map((k) => (
                   <option key={k} value={k}>{t(`quality.sort.${k}`)}</option>
                 ))}
               </select>
@@ -262,6 +266,7 @@ export default function QualityPage() {
                       <td>
                         <Link href={`/repository/${e.id}`}>{loc(e.name, e.nameAr)}</Link>
                         <div><TypeBadge type={e.typeKey} /></div>
+                        {e.createdAt ? <div className="small q-added">{t('quality.col.added', { date: fmtDate(e.createdAt) })}</div> : null}
                       </td>
                       <td>
                         <div className="q-score-cell" data-band={e.band}>
@@ -285,6 +290,13 @@ export default function QualityPage() {
                             <span key={k} className="q-chip" data-flag={k}>{t(`quality.flag.${k}`)}</span>
                           ))}
                         </span>
+                        {e.flags.length || e.missing.length ? (
+                          <div className="q-help">
+                            <Button size="sm" onClick={() => setHelp(e)} aria-label={`${t('qh.button')}: ${loc(e.name, e.nameAr)}`}>
+                              <Icon name="help" /> {t('qh.button')}
+                            </Button>
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
                   ))}
@@ -293,6 +305,7 @@ export default function QualityPage() {
             </div>
           )}
           <Pager total={shown.length} offset={offset} limit={PAGE} onChange={setOffset} />
+          {help ? <ElementHelp element={help} flags={help.flags} missing={help.missing} attrName={attrName} onClose={() => setHelp(null)} /> : null}
         </section>
       )}
 

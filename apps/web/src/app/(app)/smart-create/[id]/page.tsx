@@ -247,9 +247,19 @@ export default function ProposalPage() {
       </div>
 
       <section className="section" aria-label={t('sc.now.title')}>
-        <div className="banner" data-tone={p.status === 'applied' ? 'success' : p.status === 'draft' && !canEdit ? 'info' : 'warning'} role="status">
-          <p>
-            <strong>{t('sc.now.title')}: </strong>
+        <div className="sc-now" data-tone={p.status === 'applied' ? 'success' : p.status === 'draft' && !canEdit ? 'info' : 'warning'} role="status">
+          <div className="sc-now-head">
+            <h2>{t('sc.now.title')}</h2>
+            {draftMode && pr.total > 0 ? (
+              <span className="sc-now-count">{t('sc.now.decided', { done: fmtNumber(pr.total - pending), total: fmtNumber(pr.total) })}</span>
+            ) : null}
+          </div>
+          {draftMode && pr.total > 0 ? (
+            <div className="sc-now-bar" role="progressbar" aria-valuemin={0} aria-valuemax={pr.total} aria-valuenow={pr.total - pending} aria-label={t('sc.progress.label')}>
+              <span style={{ width: `${Math.round(((pr.total - pending) / pr.total) * 100)}%` }} />
+            </div>
+          ) : null}
+          <p className="sc-now-msg">
             {p.status === 'draft'
               ? canEdit
                 ? pending
@@ -263,21 +273,42 @@ export default function ProposalPage() {
                   : t('sc.now.discarded')}
           </p>
           {draftMode && canEdit && pending > 0 ? (
-            <>
-              <p className="small">{t('sc.now.where')}</p>
-              <ul className="small">
-                {p.items
-                  .filter((i) => i.status === 'pending')
-                  .map((i) => (
-                    <li key={i.id}>
-                      <a href={`#sc-i-${i.id}`}>
-                        {t(`sc.kind.${i.kind}`)} {i.data.relation ? t(`rel.${i.data.relation}`) : i.data.name ?? ''}
-                      </a>{' '}
-                      {i.valid ? <Badge tone="success">{t('sc.now.valid')}</Badge> : <Badge tone="danger">{t('sc.now.invalid')}</Badge>}
-                    </li>
-                  ))}
-              </ul>
-            </>
+            <div className="sc-now-list">
+              <p className="small sc-now-hint">{t('sc.now.where')}</p>
+              {KINDS.map((kind) => {
+                const open = p.items.filter((i) => i.kind === kind && i.status === 'pending');
+                if (!open.length) return null;
+                const bad = open.filter((i) => !i.valid).length;
+                return (
+                  <div key={kind} className="sc-now-group">
+                    <h3>
+                      {t(`sc.kind.${kind}`)} <span className="sc-now-n">{fmtNumber(open.length)}</span>
+                      {bad ? <span className="sc-now-n sc-now-n-bad">{t('sc.now.badCount', { n: fmtNumber(bad) })}</span> : null}
+                    </h3>
+                    <ul className="sc-now-chips">
+                      {open.map((i) => {
+                        const d = i.data;
+                        const label =
+                          i.kind === 'relationship'
+                            ? `${objectName(d.source)} ‹${t(`rel.${d.relation}`)}› ${objectName(d.target)}`
+                            : i.kind === 'object'
+                              ? loc(d.name, d.nameAr)
+                              : d.name ?? d.title ?? t(`sc.kind.${i.kind}`);
+                        return (
+                          <li key={i.id}>
+                            <a href={`#sc-i-${i.id}`} className="sc-now-chip" data-ok={i.valid ? 'yes' : 'no'}>
+                              <span className="sc-now-dot" aria-hidden="true" />
+                              <span className="sc-now-label">{label}</span>
+                              <span className="sc-now-state">{i.valid ? t('sc.now.chipValid') : t('sc.now.chipInvalid')}</span>
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
           ) : null}
         </div>
       </section>
