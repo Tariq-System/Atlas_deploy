@@ -203,7 +203,8 @@ export class SmartCreateService {
 
   private async nextNumber(q: Q, orgId: string): Promise<number> {
     await q.query('select pg_advisory_xact_lock(hashtext($1))', [`smart:${orgId}`]);
-    return Number((await q.query('select coalesce(max(number), 0)::int + 1 as n from smart_proposals')).rows[0].n);
+    // a number is never given twice: the numbers of proposals that were deleted (kept in the audit log) count too
+    return Number((await q.query("select greatest(coalesce((select max(number) from smart_proposals), 0), coalesce((select max((details->>'number')::int) from audit_log where action = 'smart_create.deleted'), 0))::int + 1 as n")).rows[0].n);
   }
 
   /** What the model is told: the request, the departments, the metamodel it must respect, and the existing elements it can reuse. */
@@ -515,12 +516,13 @@ export class SmartCreateService {
     return this.db.tx(ctx, async (q) => {
       const rows = (
         await q.query(
-          `select p.id, p.number, p.title, p.status, p.created_at as "createdAt", u.name as "createdByName", p.created_by as "createdBy", cs.number as "changeSetNumber", cs.status as "changeSetStatus", p.change_set_id as "changeSetId",
+          `select p.id, p.number, p.title, p.status, p.created_at as "createdAt", u.name as "createdByName", p.created_by as "createdBy", cs.number as "changeSetNumber", cs.status as "changeSetStatus", p.change_set_id as "changeSetId", (p.status = 'draft' or p.status = 'discarded' or p.status = 'applied' or (p.status = 'submitted' and cs.status in ('rejected','withdrawn'))) as "removable",
                   jsonb_array_length(p.items)::int as "itemCount", d.name_ar as "mainNameAr", d.name_en as "mainNameEn"
            from smart_proposals p join users u on u.id = p.created_by join departments d on d.id = p.main_department_id left join change_sets cs on cs.id = p.change_set_id order by p.number desc limit 200`,
         )
       ).rows;
-      return { rows };
+      // the author and the administrator may delete a proposal that has nothing in flight
+      return { rows: rows.map(({ removable, ...r }: any) => ({ ...r, canDelete: Boolean(removable) && (r.createdBy === ctx.userId || ctx.role === 'administrator') })) };
     });
   }
 
@@ -722,6 +724,25 @@ export class SmartCreateService {
       await q.query("update smart_proposals set status = 'discarded', updated_at = now() where id = $1", [id]);
       await this.audit.log(q, this.auth.actor(ctx), { action: 'smart_create.discarded', entityType: 'smart_proposal', entityId: id, details: { number: p.number } });
       return this.detail(q, ctx, id);
+    });
+  }
+
+  /**
+   * Takes a proposal out of the list for good, so that the same name can be used again. Only the proposal goes: its change set stays as it
+   * is (change sets are the record of what was reviewed, and nothing refers to the proposal), and so does everything that was created
+   * from it in the repository. A proposal whose change set is still being reviewed or approved cannot be deleted.
+   */
+  async remove(ctx: AuthCtx, id: string) {
+    if (!isUuid(id)) throw notFound('proposal_not_found');
+    return this.db.tx(ctx, async (q) => {
+      const p = (await q.query('select p.id, p.number, p.title, p.status, p.created_by, cs.number as cs_number, cs.status as cs_status from smart_proposals p left join change_sets cs on cs.id = p.change_set_id where p.id = $1 for update of p', [id])).rows[0];
+      if (!p) throw notFound('proposal_not_found');
+      if (p.created_by !== ctx.userId && ctx.role !== 'administrator') throw forbidden('proposal_not_author');
+      const free = ['draft', 'discarded', 'applied'].includes(p.status) || (p.status === 'submitted' && ['rejected', 'withdrawn'].includes(p.cs_status));
+      if (!free) throw conflict('proposal_in_progress');
+      await q.query('delete from smart_proposals where id = $1', [id]);
+      await this.audit.log(q, this.auth.actor(ctx), { action: 'smart_create.deleted', entityType: 'smart_proposal', entityId: id, details: { number: p.number, title: p.title, status: p.status, changeSetNumber: p.cs_number ?? null } });
+      return { ok: true, number: p.number, title: p.title };
     });
   }
 

@@ -1,8 +1,9 @@
 // @ts-nocheck
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { DeleteProposalDialog } from '@/components/DeleteProposal';
 import { ProposalNotice } from '@/components/ProposalNotice';
 import { Badge, Button, Dialog, ErrorBox, Field, Icon, Loading, Metric, PageHead, useErrorToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
@@ -35,6 +36,8 @@ export default function ProposalPage() {
   const [draft, setDraft] = useState({});
 
   const p = q.data;
+  const [removing, setRemoving] = useState(false);
+  const router = useRouter();
   const run = async (key, fn) => {
     setBusy(key);
     try {
@@ -374,7 +377,7 @@ export default function ProposalPage() {
             <Button variant="primary" disabled={!!busy || pending > 0 || !pr.accepted} onClick={() => run('submit', () => api(`${base}/submit`, { method: 'POST', body: {} }))}>
               <Icon name="flow" /> {t('sc.submit')}
             </Button>
-            <Button disabled={!!busy} onClick={() => run('discard', () => api(`${base}/discard`, { method: 'POST', body: {} }))}>
+            <Button disabled={!!busy} onClick={() => setRemoving(true)}>
               <Icon name="trash" /> {t('sc.discard')}
             </Button>
             {busy === 'ai' ? (
@@ -475,6 +478,13 @@ export default function ProposalPage() {
             </Field>
           ))}
         </Dialog>
+      ) : null}
+      {removing ? (
+        <DeleteProposalDialog
+          proposal={{ id: p.id, number: p.number, title: p.title, status: p.status, changeSetNumber: p.changeSet?.number }}
+          onClose={() => setRemoving(false)}
+          onDone={() => router.push('/smart-create')}
+        />
       ) : null}
     </>
   );

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { DeleteProposalDialog } from '@/components/DeleteProposal';
 import { ProposalNotice } from '@/components/ProposalNotice';
 import { Badge, Button, Empty, ErrorBox, Field, Icon, LimitNote, Loading, PageHead, useErrorToast } from '@/components/ui';
 import { api, ApiError, useFetch } from '@/lib/api';
@@ -157,6 +158,7 @@ export default function SmartCreatePage() {
   const [phase, setPhase] = useState('');
   const [warning, setWarning] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [removing, setRemoving] = useState(null);
 
   const rows = depts.data?.rows ?? [];
   const aiOff = status.data && !status.data.aiEnabled;
@@ -327,6 +329,7 @@ export default function SmartCreatePage() {
                   <th scope="col">{t('sc.col.with')}</th>
                   <th scope="col">{t('sc.col.changeSet')}</th>
                   <th scope="col">{t('sc.col.date')}</th>
+                  <th scope="col">{t('sc.col.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -340,15 +343,34 @@ export default function SmartCreatePage() {
                       <Badge tone={STATUS_TONE[p.status]}>{t(`sc.status.${p.status}`)}</Badge>
                     </td>
                     <td>{loc(p.mainNameEn, p.mainNameAr)}</td>
-                    <td>{p.status === 'draft' ? t('sc.with.author', { name: p.createdByName }) : p.status === 'submitted' ? t('sc.with.approvers') : t('sc.with.none')}</td>
+                    <td>{p.status === 'draft' ? t('sc.with.author', { name: p.createdByName }) : p.status === 'submitted' ? t('sc.with.approvers') : p.status === 'applied' ? t('sc.with.done') : t('sc.with.none')}</td>
                     <td>{p.changeSetId ? <Link href={`/governance/change-sets/${p.changeSetId}`}>#{fmtNumber(p.changeSetNumber)}</Link> : '-'}</td>
                     <td>{fmtDate(p.createdAt)}</td>
+                    <td>
+                      {p.canDelete ? (
+                        <Button size="sm" onClick={() => setRemoving(p)} aria-label={`${t('sc.delete.button')} ${p.title}`}>
+                          <Icon name="trash" /> {t('sc.delete.button')}
+                        </Button>
+                      ) : p.status === 'submitted' ? (
+                        <span className="small muted">{t('sc.delete.wait')}</span>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        {removing ? (
+          <DeleteProposalDialog
+            proposal={removing}
+            onClose={() => setRemoving(null)}
+            onDone={() => {
+              setRemoving(null);
+              list.reload();
+            }}
+          />
+        ) : null}
       </section>
     </>
   );

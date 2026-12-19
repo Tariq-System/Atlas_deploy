@@ -21,6 +21,7 @@
     "publish:env": "node scripts/export-render-env.mjs",
     "publish:plan": "node scripts/clone-database.mjs",
     "publish:data": "node scripts/clone-database.mjs --apply",
+    "publish:rehearse": "node scripts/clone-database.mjs --apply --allow-online-loss --rehearse",
     "publish:force": "node scripts/clone-database.mjs --apply --allow-online-loss",
     "test:e2e": "node scripts/e2e-smoke.mjs",
     "typecheck": "npm run typecheck -w @bunyan/metamodel && npm run typecheck -w @bunyan/api && npm run typecheck -w @bunyan/web",

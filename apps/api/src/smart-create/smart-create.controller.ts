@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { AuthCtx, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
 import { SmartCreateService } from './smart-create.service';
@@ -79,6 +79,13 @@ export class SmartCreateController {
   @HttpCode(200)
   submit(@Auth() ctx: AuthCtx, @Param('id') id: string) {
     return this.smart.submit(ctx, id);
+  }
+
+  /** Delete a proposal from the list (its change set is kept). */
+  @RequirePermission('changeset.create')
+  @Delete('proposals/:id')
+  remove(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.smart.remove(ctx, id);
   }
 
   @RequirePermission('changeset.create')

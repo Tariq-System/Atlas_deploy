@@ -34,6 +34,13 @@ const opt = (n, d = '') => {
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d;
 };
 const APPLY = flag('--apply');
+/** --rehearse: does every step of --apply on the target, checks it, and then rolls the whole transaction back: nothing stays changed. */
+const REHEARSE = flag('--rehearse');
+let finished = false;
+process.on('exit', (code) => {
+  if (!finished) console.error(`\nThe program ended before it finished (exit code ${code}). Nothing was changed unless the line "Done" was printed above.`);
+});
+const step = (s) => console.log(`... ${s}`);
 const YES = flag('--yes');
 const RESTORE = opt('--restore');
 const FROM = opt('--from', 'data/pgdata');
@@ -84,7 +91,8 @@ async function postgresEnd(url) {
   const u = new globalThis.URL(url);
   const local = ['localhost', '127.0.0.1', '::1'].includes(u.hostname);
   u.searchParams.delete('sslmode');
-  const pool = new pg.Pool({ connectionString: u.toString(), ssl: local ? false : { rejectUnauthorized: false }, max: 1, connectionTimeoutMillis: 15000 });
+  const pool = new pg.Pool({ connectionString: u.toString(), ssl: local ? false : { rejectUnauthorized: false }, max: 1, connectionTimeoutMillis: 15000, keepAlive: true });
+  pool.on('error', (e) => console.error(`(the connection reported: ${e.message})`));
   return {
     label: `PostgreSQL at ${u.hostname}`,
     host: u.hostname,
@@ -294,6 +302,7 @@ try {
       console.log(`Saved what the target holds now: ${backupFile}`);
 
       // 2) read everything from here, then replace in one transaction
+      step('reading the local data');
       const data = {};
       let counters = {};
       await source.tx(async (q) => {
@@ -303,11 +312,15 @@ try {
       // this upload counts: the copy that is written carries the next number of the database version
       const nextN = hereN + 1;
       data.app_meta = data.app_meta.map((r) => (r.key === 'db_version' ? { ...r, value: String(nextN), updated_at: new Date().toISOString() } : r));
+      step(`replacing the target (${REHEARSE ? 'rehearsal: it will be rolled back' : 'one transaction'})`);
       await target.tx(async (q) => {
         await q('alter table audit_log disable trigger user');
+        step('the audit protection is off inside this transaction; emptying the tables');
         await q(`truncate table ${[...new Set([...copyTables, ...NOT_COPIED.filter((t) => t !== 'schema_migrations' && tdesc.tables.includes(t))])].map(qi).join(', ')} restart identity cascade`);
+        step('writing the rows');
         for (const t of copyTables) await insertRows(q, t, data[t], sdesc.fks.some((f) => f.a === t && f.b === t));
         await resetSequences(q, copyTables, counters);
+        step('checking the rows');
         // 3) the same rows and the same audit chain
         for (const t of copyTables) {
           const n = Number((await q(`select count(*)::int as n from ${qi(t)}`))[0].n);
@@ -315,10 +328,23 @@ try {
         }
         const here = await source.q('select seq, hash from audit_log order by seq desc limit 1');
         const there = await q('select seq, hash from audit_log order by seq desc limit 1');
-        if (JSON.stringify(here) !== JSON.stringify(there)) throw new Error('The last audit entry differs after the copy. Nothing was changed.');
+        // PostgreSQL returns a bigint (seq) as text and the local engine as a number: compare them as text
+        const tip = (rows) => JSON.stringify(rows.map((r) => ({ seq: String(r.seq), hash: r.hash })));
+        if (tip(here) !== tip(there)) throw new Error('The last audit entry differs after the copy. Nothing was changed.');
         await q('alter table audit_log enable trigger user');
         const live = (await q("select count(*)::int as n from pg_trigger where tgrelid = 'audit_log'::regclass and not tgisinternal and tgenabled = 'O'"))[0].n;
         if (live !== AUDIT_TRIGGERS.length) throw new Error('The audit triggers are not all on again. Nothing was changed.');
+        if (REHEARSE) throw new Error('REHEARSAL_OK');
+      }).catch((e) => {
+        if (e?.message === 'REHEARSAL_OK') {
+          console.log('\nRehearsal complete: every step worked on the target and was rolled back. Nothing was changed.');
+          finished = true;
+          return source.close().catch(() => undefined).then(() => target.close()).catch(() => undefined).then(() => {
+            rmSync(tmp, { recursive: true, force: true });
+            process.exit(0);
+          });
+        }
+        throw e;
       });
       // the local database takes the same number, so that both show the same version (the application is stopped: the folder is free)
       let localNote = '';
@@ -339,10 +365,12 @@ try {
       console.log('Everyone has to sign in again on the target.');
     }
   }
+  finished = true;
 } catch (e) {
   // never print the address or the password: only what went wrong
   console.error(`\nStopped, nothing was changed: ${e?.code ? `${e.code} ` : ''}${String(e?.message ?? '').replace(/postgres(ql)?:\/\/\S+/gi, '[address]') || 'could not reach the target database'}`);
   process.exitCode = 1;
+  finished = true;
 } finally {
   await source?.close().catch(() => undefined);
   await target?.close().catch(() => undefined);

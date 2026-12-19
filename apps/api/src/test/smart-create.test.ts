@@ -446,3 +446,74 @@ describe('atomic application', () => {
     expect(back.valid).toBe(back.allowed.forward.includes(back.data.relation));
   });
 });
+
+describe('deleting a proposal from the list', () => {
+  const rowOf = async (client: Client, id: string) => (await client.get('/smart-create/proposals')).body.rows.find((r: any) => r.id === id);
+
+  it('removes a draft for good, so that the same name can be generated again, and writes it to the audit log', async () => {
+    const title = 'Obsidian Canyon Index';
+    const first = (await admin.post('/smart-create/proposals', input({ title }))).body;
+    expect(first.status).toBe('draft');
+    expect((await rowOf(admin, first.id)).canDelete).toBe(true);
+    const gone = await admin.del(`/smart-create/proposals/${first.id}`);
+    expect(gone.status).toBe(200);
+    expect(gone.body).toMatchObject({ ok: true, number: first.number, title });
+    expect(await rowOf(admin, first.id)).toBeUndefined();
+    expect((await admin.get(`/smart-create/proposals/${first.id}`)).status).toBe(404);
+    // the name is free: no draft is left to warn about, and a new proposal with the same name is made
+    expect((await admin.post('/smart-create/check', { title, description: 'Anything about the system.' })).body.drafts).toHaveLength(0);
+    const again = await admin.post('/smart-create/proposals', input({ title }));
+    expect(again.status).toBe(201);
+    // numbers are never given twice, even when the last proposal was deleted
+    expect(again.body.number).toBeGreaterThan(first.number);
+    const log = (await admin.get('/admin/audit?action=smart_create.deleted')).body;
+    expect(log.rows.some((x: any) => x.entity_id === first.id && x.details.number === first.number)).toBe(true);
+  });
+
+  it('only its author or an administrator may delete it, and the viewer cannot', async () => {
+    const mine = (await sara.post('/smart-create/proposals', input({ title: 'Zeta Mercury Ledger' }))).body;
+    expect((await rowOf(sara, mine.id)).canDelete).toBe(true);
+    expect((await rowOf(lina, mine.id)).canDelete).toBe(false);
+    expect((await lina.del(`/smart-create/proposals/${mine.id}`)).status).toBe(403);
+    const other = (await admin.post('/smart-create/proposals', input({ title: 'Quasar Orchard Gateway' }))).body;
+    expect((await rowOf(sara, other.id)).canDelete).toBe(false);
+    expect((await sara.del(`/smart-create/proposals/${other.id}`)).body.code).toBe('proposal_not_author');
+    // an administrator may delete the proposal of somebody else
+    expect((await admin.del(`/smart-create/proposals/${mine.id}`)).status).toBe(200);
+    expect((await admin.del(`/smart-create/proposals/${other.id}`)).status).toBe(200);
+    expect((await admin.del('/smart-create/proposals/not-an-id')).status).toBe(404);
+  });
+
+  it('keeps the change set: a proposal under review cannot be deleted, and a deleted one leaves its change set as it was', async () => {
+    const p = (await admin.post('/smart-create/proposals', input({ title: 'Nimbus Harbor Registry' }))).body;
+    for (const it of p.items.filter((i: any) => i.valid && i.status === 'pending')) await admin.patch(`/smart-create/proposals/${p.id}/items/${it.id}`, { status: 'accepted' });
+    const sub = await admin.post(`/smart-create/proposals/${p.id}/submit`);
+    expect(sub.status).toBe(200);
+    const csId = sub.body.changeSet.id;
+    const csNumber = sub.body.changeSet.number;
+    // in review: refused, and the list says so
+    expect((await rowOf(admin, p.id)).canDelete).toBe(false);
+    const blocked = await admin.del(`/smart-create/proposals/${p.id}`);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.code).toBe('proposal_in_progress');
+    // the change set is withdrawn: now the proposal can go, and the change set is still there with the same number
+    expect((await admin.post(`/governance/change-sets/${csId}/transition`, { transition: 'withdraw', comment: 'not needed' })).status).toBe(200);
+    expect((await rowOf(admin, p.id)).canDelete).toBe(true);
+    expect((await admin.del(`/smart-create/proposals/${p.id}`)).status).toBe(200);
+    const cs = (await admin.get(`/governance/change-sets/${csId}`)).body;
+    expect(cs.number).toBe(csNumber);
+    expect(cs.status).toBe('withdrawn');
+    expect(cs.items.length).toBeGreaterThan(0);
+  });
+
+  it('removes the record of an applied proposal but leaves everything it created and its change set', async () => {
+    const applied = (await admin.get('/smart-create/proposals')).body.rows.find((r: any) => r.status === 'applied');
+    expect(applied.canDelete).toBe(true);
+    const detail = (await admin.get(`/smart-create/proposals/${applied.id}`)).body;
+    const diagramId = detail.diagram.id;
+    expect((await admin.del(`/smart-create/proposals/${applied.id}`)).status).toBe(200);
+    expect(await rowOf(admin, applied.id)).toBeUndefined();
+    expect((await admin.get(`/diagrams/${diagramId}`)).status).toBe(200);
+    expect((await admin.get(`/governance/change-sets/${applied.changeSetId}`)).body.number).toBe(applied.changeSetNumber);
+  });
+});
