@@ -15,6 +15,7 @@ import { Assistant } from './Assistant';
 import { VersionFooter } from './VersionFooter';
 import { RequestAttention } from './RequestAttention';
 import { InventoryAttention } from './InventoryAttention';
+import { useAttention } from '@/lib/attention';
 import { NavTree } from './NavTree';
 import { CommandPalette } from './CommandPalette';
 const NAV = [
@@ -229,23 +230,13 @@ export function Shell(param) {
     const me = useFetch('/auth/me');
     // a department manager has no repository or governance: nothing to ask for
     const inbox = useFetch(me.data && me.data.permissions.includes('repo.read') ? '/governance/inbox' : null);
-    // what waits for this person on a service: the number shows on the item of the menu (inventory requests, project requests)
-    const invAttn = useFetch(me.data && me.data.permissions.some((p)=>p.startsWith('inventory.')) ? '/inventory/attention' : null);
-    const reqAttn = useFetch(me.data ? '/requests/attention' : null);
+    // what waits for this person on a service (shared with the banners and the dashboard): the number shows on the item of the menu
+    const attn = useAttention();
     useEffect(()=>{
-        if (!me.data) return;
-        invAttn.reload();
-        reqAttn.reload();
+        attn.refresh();
     }, [
         pathname
     ]);
-    useEffect(()=>{
-        const id = setInterval(()=>{
-            invAttn.reload();
-            reqAttn.reload();
-        }, 60000);
-        return ()=>clearInterval(id);
-    }, []);
     const main = useRef(null);
     useEffect(()=>setOpen(false), [
         pathname
@@ -267,9 +258,9 @@ export function Shell(param) {
     const user = me.data;
     var _inbox_data_awaitingMe_length;
     const approvals = (_inbox_data_awaitingMe_length = (_inbox_data = inbox.data) === null || _inbox_data === void 0 ? void 0 : _inbox_data.awaitingMe.length) !== null && _inbox_data_awaitingMe_length !== void 0 ? _inbox_data_awaitingMe_length : 0;
-    const ra = reqAttn.data;
+    const ra = attn.requests;
     const badges = {
-        inventory: invAttn.data ? invAttn.data.count : 0,
+        inventory: attn.inventory ? attn.inventory.count : 0,
         requests: ra ? (ra.awaitingAdvice?.count ?? 0) + (ra.autoRejected?.count ?? 0) + (ra.needsClarification?.count ?? 0) : 0
     };
     const bleed = BLEED.test(pathname);

@@ -6,8 +6,10 @@ import { useState } from 'react';
 import { ItemFormDialog, STATUS_TONE } from '@/components/InventoryForm';
 import { InventoryTrack } from '@/components/InventoryTrack';
 import { InventorySuggestions } from '@/components/InventorySuggestions';
+import { RemovalImpact } from '@/components/RemovalImpact';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
+import { useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/i18n';
 
 /** What a record says, in one line. */
@@ -34,14 +36,28 @@ function Line({ label, children }) {
   );
 }
 
-function ItemBody({ it, type, refs, enums, tpl }) {
+function ItemBody({ it, type, refs, enums, tpl, applied }) {
   const { t, loc, locale } = useI18n();
   const p = it.payload ?? {};
   const en = (list, code) => {
     const v = (enums[list] ?? []).find((x) => x.code === code);
     return v ? (locale === 'ar' ? v.ar : v.en) : null;
   };
-  const nm = (id) => (id && String(id).startsWith('item:') ? t('inv.proposed') : id && refs[id] ? loc(refs[id].name, refs[id].nameAr) : null);
+  // an element that was in the repository and was deleted since is said so, instead of showing its identifier
+  const nm = (id) => (id && String(id).startsWith('item:') ? t('inv.proposed') : id && refs[id] ? loc(refs[id].name, refs[id].nameAr) : id ? t('inv.deletedObject') : null);
+  // a name proposed in the request: before the approval it is a proposal; after it, the element it became (with its link, if it still exists)
+  const made = (name) => {
+    const hit = (it.appliedIds ?? []).map((x) => refs[x]).find((o) => o && (o.name === name || o.nameAr === name));
+    return applied ? (
+      <>
+        {hit ? <Link href={`/repository/${hit.id}`}>{name}</Link> : name} <Badge tone={hit ? 'success' : undefined}>{hit ? t('inv.createdOnApproval') : t('inv.createdThenDeleted')}</Badge>
+      </>
+    ) : (
+      <>
+        {name} <Badge tone="warning">{t('inv.proposed')}</Badge>
+      </>
+    );
+  };
   const label = (k) => {
     const d = tpl.fields.find((f) => f.key === k);
     return d ? (locale === 'ar' ? d.label.ar : d.label.en) : k;
@@ -83,8 +99,8 @@ function ItemBody({ it, type, refs, enums, tpl }) {
   if (type === 'EXPERIENCE')
     return (
       <dl className="inv-lines">
-        <Line label={label('journey_ref')}>{p.journey_ref?.id ? nm(p.journey_ref.id) : p.journey_ref?.name ? <>{p.journey_ref.name} <Badge tone="warning">{t('inv.proposed')}</Badge></> : null}</Line>
-        <Line label={label('stage_ref')}>{p.stage_ref?.id ? nm(p.stage_ref.id) : p.stage_ref?.name ? <>{p.stage_ref.name} <Badge tone="warning">{t('inv.proposed')}</Badge></> : null}</Line>
+        <Line label={label('journey_ref')}>{p.journey_ref?.id ? nm(p.journey_ref.id) : p.journey_ref?.name ? made(p.journey_ref.name) : null}</Line>
+        <Line label={label('stage_ref')}>{p.stage_ref?.id ? nm(p.stage_ref.id) : p.stage_ref?.name ? made(p.stage_ref.name) : null}</Line>
         <Line label={label('gap_description')}>{p.gap_description}</Line>
         <Line label={label('improvement_description')}>{p.improvement_description}</Line>
         <Line label={label('expected_impact')}>{en('IMPACT', p.expected_impact)}</Line>
@@ -111,6 +127,7 @@ export default function InventoryRequestPage() {
   const { id } = useParams();
   const { t, loc, fmtDate, fmtDateTime, fmtNumber } = useI18n();
   const { toast } = useToast();
+  const { typeName } = useCatalog();
   const onError = useErrorToast();
   const res = useFetch(`/inventory/requests/${id}`);
   const lookups = useFetch('/inventory/lookups');
@@ -123,6 +140,7 @@ export default function InventoryRequestPage() {
   const [busy, setBusy] = useState(false);
   const [impact, setImpact] = useState(null);
   const [withObjects, setWith] = useState(false);
+  const [force, setForce] = useState([]);
   const router = useRouter();
   const r = res.data;
   const type = r?.templateType;
@@ -137,6 +155,7 @@ export default function InventoryRequestPage() {
   // the name of the field in the words of the template, never its key
   const fieldLabel = (field) => {
     const key = field.replace(/^attributes\.\d+\./, '');
+    if (key === 'target') return t('inv.field.target');
     const d = tpl.fields.find((f) => f.key === key);
     return d ? loc(d.label.en, d.label.ar) : key;
   };
@@ -170,6 +189,7 @@ export default function InventoryRequestPage() {
     try {
       setImpact(await api(`/inventory/requests/${id}/deletion-impact`));
       setWith(false);
+      setForce([]);
       setDialog('delete');
     } catch (x) {
       onError(x);
@@ -178,7 +198,7 @@ export default function InventoryRequestPage() {
   async function doDelete() {
     setBusy(true);
     try {
-      const res = await api(`/inventory/requests/${id}${withObjects ? '?withObjects=1' : ''}`, { method: 'DELETE' });
+      const res = await api(`/inventory/requests/${id}${withObjects ? `?withObjects=1${force.length ? `&force=${force.join(',')}` : ''}` : ''}`, { method: 'DELETE' });
       toast(withObjects ? t('inv.deletedWith', { n: res.number, a: res.elementsDeleted.length, b: res.elementsKept.length }) : t('inv.deletedOnly', { n: res.number }));
       router.push('/inventory');
     } catch (x) {
@@ -273,7 +293,7 @@ export default function InventoryRequestPage() {
                     </span>
                   ) : null}
                 </header>
-                <ItemBody it={it} type={type} refs={r.refs} enums={enums} tpl={tpl} />
+                <ItemBody it={it} type={type} refs={r.refs} enums={enums} tpl={tpl} applied={r.status === 'APPLIED'} />
                 {errs.length ? (
                   <ul className="inv-item-errors">
                     {errs.map((e, k) => <li key={k}><b>{fieldLabel(e.field)}</b>: {t(`inv.err.${e.code}`)}</li>)}
@@ -281,7 +301,7 @@ export default function InventoryRequestPage() {
                 ) : null}
                 {r.status === 'APPLIED' && it.appliedIds?.length ? (
                   <p className="inv-created">
-                    {t('inv.createdObjects')}: {it.appliedIds.map((oid) => <Link key={oid} href={`/repository/${oid}`}>{r.refs[oid] ? loc(r.refs[oid].name, r.refs[oid].nameAr) : oid.slice(0, 8)}</Link>)}
+                    {t('inv.createdObjects')}: {it.appliedIds.map((oid) => (r.refs[oid] ? <Link key={oid} href={`/repository/${oid}`}>{loc(r.refs[oid].name, r.refs[oid].nameAr)}</Link> : <span key={oid} className="inv-gone" title={t('inv.deletedObjectHint')}>{t('inv.deletedObject')}</span>))}
                   </p>
                 ) : null}
               </li>
@@ -349,22 +369,7 @@ export default function InventoryRequestPage() {
           actions={<><Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button><Button variant="danger" disabled={busy} onClick={doDelete}><Icon name="trash" /> {t('inv.deleteConfirm')}</Button></>}
         >
           <p>{t('inv.deleteBody', { n: impact.number, records: fmtNumber(impact.records) })}</p>
-          {impact.status === 'APPLIED' && impact.objects.length > 0 ? (
-            <>
-              <label className="inv-check">
-                <input type="checkbox" checked={withObjects} onChange={(e) => setWith(e.target.checked)} /> {t('inv.deleteWithObjects', { n: fmtNumber(impact.objects.filter((o) => o.removable).length) })}
-              </label>
-              <p className="inv-hint">{t('inv.deleteWithNote')}</p>
-              <ul className="inv-impact">
-                {impact.objects.map((o) => (
-                  <li key={o.id} data-keep={o.removable ? undefined : '1'}>
-                    <b>{loc(o.name, o.nameAr)}</b> <small>{t(`inv.type.${o.typeKey}`)}</small>
-                    {o.removable ? <Badge tone={withObjects ? 'danger' : undefined}>{withObjects ? t('inv.willDelete') : t('inv.canDelete')}</Badge> : <Badge tone="success">{t(`inv.keepWhy.${o.reason}`)}</Badge>}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : impact.status === 'APPLIED' ? <p className="inv-hint">{t('inv.deleteNothingWritten')}</p> : null}
+          {impact.status === 'APPLIED' ? <RemovalImpact objects={impact.objects} withObjects={withObjects} setWith={setWith} force={force} setForce={setForce} /> : null}
         </Dialog>
       ) : null}
       {dialog === 'reassign' ? (

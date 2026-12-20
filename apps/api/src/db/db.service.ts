@@ -22,6 +22,8 @@ export interface OrgCtx {
 /** JSON helper: always send JSON as text and cast with ::jsonb so both drivers behave the same. */
 export const json = (v: unknown): string => JSON.stringify(v ?? null);
 
+const SLOW_TX_MS = Number(process.env.BUNYAN_SLOW_TX_MS) || 700;
+
 type PgliteDb = import('@electric-sql/pglite').PGlite;
 
 /**
@@ -105,7 +107,38 @@ export class DbService implements OnModuleDestroy {
     return this.run(fn);
   }
 
+  /**
+   * Every transaction is timed. One that takes longer than the limit is written to the log with its slowest query, so that a slow
+   * page can be traced to the query behind it (the embedded database runs one transaction at a time, so one slow query delays every request).
+   */
   private async run<T>(fn: (q: Q) => Promise<T>): Promise<T> {
+    const t0 = Date.now();
+    let slowest = 0;
+    let slowSql = '';
+    const timed = (q: Q): Q => ({
+      query: async (sql, params) => {
+        const t = Date.now();
+        try {
+          return await q.query(sql, params);
+        } finally {
+          const ms = Date.now() - t;
+          if (ms > slowest) {
+            slowest = ms;
+            slowSql = sql;
+          }
+        }
+      },
+      exec: q.exec,
+    });
+    try {
+      return await this.runRaw((q) => fn(timed(q)));
+    } finally {
+      const total = Date.now() - t0;
+      if (total > SLOW_TX_MS) this.log.warn(`slow transaction: ${total} ms (slowest query ${slowest} ms) ${slowSql.replace(/\s+/g, ' ').slice(0, 200)}`);
+    }
+  }
+
+  private async runRaw<T>(fn: (q: Q) => Promise<T>): Promise<T> {
     if (this.lite) {
       return this.lite.transaction(async (tx) =>
         fn({

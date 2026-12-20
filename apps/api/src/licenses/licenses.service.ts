@@ -240,6 +240,8 @@ export class LicensesService {
       if (!base) throw notFound('license_not_found');
       if (!(await this.visible(q, ctx, base.department_id)) || !this.canManage(ctx, base.manager_id, base.department_id)) throw forbidden('permission_denied');
       await q.query('delete from licenses where id = $1', [id]);
+      // the reminders about its expiry and payments point at it
+      await q.query("delete from notifications n where n.link like '%' || $1::text || '%'", [id]);
       await this.audit.log(q, this.auth.actor(ctx), { action: 'license.deleted', entityType: 'license', entityId: id, details: { name: base.name } });
       return { ok: true };
     });

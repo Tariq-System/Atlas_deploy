@@ -169,9 +169,9 @@ export class MetamodelService {
       }
       return (
         await q.query(
-          `select key, relation, source_type as "sourceType", target_type as "targetType", name_en as "nameEn", name_ar as "nameAr", is_standard as "isStandard", source,
-                  (select count(*)::int from relationships r where r.type_key = relationship_types.key) as "instanceCount"
-           from relationship_types ${where.length ? 'where ' + where.join(' and ') : ''} order by relation, source_type, target_type`,
+          `select key, relation, source_type as "sourceType", target_type as "targetType", name_en as "nameEn", name_ar as "nameAr", is_standard as "isStandard", source, coalesce(c.n, 0)::int as "instanceCount"
+           from relationship_types left join (select type_key, count(*)::int as n from relationships group by type_key) c on c.type_key = relationship_types.key
+           ${where.length ? 'where ' + where.join(' and ') : ''} order by relation, source_type, target_type`,
           params,
         )
       ).rows;
@@ -506,6 +506,8 @@ export class MetamodelService {
     return this.db.tx(ctx, async (q) => {
       if (!(await q.query('select 1 from viewpoints where key = $1', [key])).rows.length) throw notFound('viewpoint_not_found');
       await q.query('delete from viewpoints where key = $1', [key]);
+      // a diagram drawn with it keeps its drawing and loses the name of the viewpoint
+      await q.query('update diagrams set viewpoint_key = null where viewpoint_key = $1', [key]);
       await this.logChange(q, ctx, 'metamodel.viewpoint_deleted', 'viewpoint', key);
       return { ok: true };
     });

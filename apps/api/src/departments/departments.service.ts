@@ -288,8 +288,14 @@ export class DepartmentsService {
     return this.db.tx(ctx, async (q) => {
       const d = (await q.query('select name_en from departments where id = $1 for update', [id])).rows[0];
       if (!d) throw notFound('department_not_found');
-      const used = Number((await q.query('select (select count(*) from departments where parent_id = $1) + (select count(*) from project_requests where department_id = $1) as n', [id])).rows[0].n);
-      if (used > 0) throw conflict('department_in_use');
+      // everything that still points at the department keeps it: sub-departments, project requests, inventory requests, Smart create proposals, licences
+      const use = (await q.query(
+        `select (select count(*)::int from departments where parent_id = $1) as subs, (select count(*)::int from project_requests where department_id = $1) as projects,
+                (select count(*)::int from inventory_requests where department_id = $1) as inventories, (select count(*)::int from smart_proposals where main_department_id = $1) as proposals,
+                (select count(*)::int from licenses where department_id = $1) as licenses`,
+        [id],
+      )).rows[0];
+      if (Number(use.subs) + Number(use.projects) + Number(use.inventories) + Number(use.proposals) + Number(use.licenses) > 0) throw conflict('department_in_use', { subs: Number(use.subs), projects: Number(use.projects), inventories: Number(use.inventories), proposals: Number(use.proposals), licenses: Number(use.licenses) });
       await q.query('delete from departments where id = $1', [id]);
       await this.audit.log(q, this.auth.actor(ctx), { action: 'department.deleted', entityType: 'department', entityId: id, details: { name: d.name_en } });
       return { ok: true };

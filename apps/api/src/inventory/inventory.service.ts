@@ -10,6 +10,7 @@ import { badRequest, conflict, forbidden, notFound } from '../errors';
 import { MetamodelService } from '../metamodel/metamodel.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RepositoryOps } from '../repository/repository-ops';
+import { assessObjects, removeObjects } from '../repository/removal';
 import {
   ENUMS,
   FieldDef,
@@ -159,8 +160,8 @@ export class InventoryService {
       }
       return (
         await q.query(
-          `select o.id, o.type_key as "typeKey", o.name, o.name_ar as "nameAr", o.status
-           from objects o ${join}
+          `select o.id, o.type_key as "typeKey", t.name_en as "typeNameEn", t.name_ar as "typeNameAr", o.name, o.name_ar as "nameAr", o.status
+           from objects o left join object_types t on t.key = o.type_key ${join}
            where o.type_key = any($1::text[]) and o.status <> 'retired' and ($3 = '' or o.name ilike $2 or o.name_ar ilike $2 or o.id::text = $3)
            order by o.name limit 30`,
           params,
@@ -771,62 +772,34 @@ ${prep.views.map((v: any) => `${v.key} | ${(v.types as string[]).join(',')}`).jo
     const r = await this.load(q, id);
     const records = Number((await q.query('select count(*)::int as n from inventory_items where request_id = $1', [id])).rows[0].n);
     const w = r.status === 'APPLIED' ? await this.written(q, id) : { objects: [], relationships: [] };
-    const objects: { id: string; name: string; nameAr: string | null; typeKey: string; removable: boolean; reason?: string }[] = [];
-    if (w.objects.length) {
-      const rows = (await q.query('select id, name, name_ar as "nameAr", type_key as "typeKey", version from objects where id = any($1::uuid[])', [w.objects])).rows;
-      for (const o of rows) {
-        let reason: string | undefined;
-        // an element that somebody changed, linked, drew, or decided on after the inventory is not this request's any more
-        if (Number(o.version) > 1) reason = 'edited';
-        else if (Number((await q.query('select count(*)::int as n from relationships where (source_id = $1 or target_id = $1) and not (id = any($2::uuid[]))', [o.id, w.relationships])).rows[0].n) > 0) reason = 'linked_elsewhere';
-        else if ((await q.query('select 1 from decision_elements where object_id = $1 limit 1', [o.id])).rows.length) reason = 'has_decisions';
-        else if ((await q.query('select 1 from diagrams where content::text like $1 limit 1', [`%${o.id}%`])).rows.length) reason = 'in_diagram';
-        else if ((await q.query('select 1 from inventory_items where request_id <> $1 and (target_object_id = $2 or payload::text like $3) limit 1', [id, o.id, `%${o.id}%`])).rows.length) reason = 'used_by_other_request';
-        objects.push({ id: o.id, name: o.name, nameAr: o.nameAr, typeKey: o.typeKey, removable: !reason, reason });
-      }
-    }
-    return { number: Number(r.number), status: r.status, records, relationships: w.relationships.length, objects };
+    const objects = await assessObjects(q, w.objects, w.relationships, { inventoryRequestId: id });
+    return { number: Number(r.number), code: r.code, status: r.status, records, relationships: w.relationships.length, objects };
   }
 
   /**
    * Delete a request with everything that hangs on it: its records, events and notifications. With `withObjects`, also what the request
-   * wrote in the repository, but only the elements that nobody else changed, linked, drew or decided on: the others stay, and so does every other request.
+   * wrote in the repository: the elements nobody else depends on go; the ones others depend on (a core system, for example) go only when
+   * the person names them in `force` after reading the warning, and an element an architecture decision depends on never goes.
+   * Other requests are never touched.
    */
-  async remove(ctx: AuthCtx, id: string, withObjects = false) {
+  async remove(ctx: AuthCtx, id: string, withObjects = false, force: string[] = []) {
     if (!this.can(ctx, 'inventory.manage')) throw forbidden('forbidden');
     return this.db.tx(ctx, async (q) => {
       const r = await this.load(q, id, true);
       if (withObjects && r.status !== 'APPLIED') throw badRequest('inventory_not_applied');
       const actor = this.auth.actor(ctx);
-      const kept: { id: string; name: string; reason?: string }[] = [];
-      const removed: string[] = [];
+      let removed: string[] = [];
+      let kept: { id: string; name: string; reason: string }[] = [];
       if (withObjects) {
-        const imp = await this.impact(q, id);
         const w = await this.written(q, id);
-        const catalog = await this.mm.loadCatalog(q);
-        // the links the request made go first (some join two elements that both stay), then the elements that may go
-        for (const rid of w.relationships) {
-          if (!(await q.query('select 1 from relationships where id = $1', [rid])).rows.length) continue;
-          const op = await this.ops.validate(q, { op: 'delete_relationship', targetId: rid, payload: {} }, catalog);
-          await this.ops.apply(q, { actor }, op);
-        }
-        for (const o of imp.objects) {
-          if (!o.removable) {
-            kept.push({ id: o.id, name: o.name, reason: o.reason });
-            continue;
-          }
-          try {
-            const op = await this.ops.validate(q, { op: 'delete_object', targetId: o.id, payload: {} }, catalog);
-            await this.ops.apply(q, { actor }, op);
-            removed.push(o.name);
-          } catch {
-            kept.push({ id: o.id, name: o.name, reason: 'refused' });
-          }
-        }
+        const impacts = await assessObjects(q, w.objects, w.relationships, { inventoryRequestId: id });
+        const res = await removeObjects(q, this.ops, await this.mm.loadCatalog(q), actor, impacts, w.relationships, new Set(force.filter(isUuid)));
+        removed = res.removed;
+        kept = res.kept;
       }
       await q.query("delete from notifications n where n.link like '%' || $1::text || '%'", [id]);
       await q.query('delete from inventory_requests where id = $1', [id]); // its records and events go with it
-      await this.audit.log(q, actor, { action: 'inventory.deleted', entityType: 'inventory_request', entityId: id, details: { number: Number(r.number), template: r.template_type, department: r.department_id, status: r.status, withObjects, elementsDeleted: removed, elementsKept: kept } });
+      await this.audit.log(q, actor, { action: 'inventory.deleted', entityType: 'inventory_request', entityId: id, details: { number: Number(r.number), template: r.template_type, department: r.department_id, status: r.status, withObjects, forced: force.filter(isUuid), elementsDeleted: removed, elementsKept: kept } });
       return { ok: true, number: Number(r.number), elementsDeleted: removed, elementsKept: kept };
     });
   }
@@ -976,8 +949,9 @@ ${prep.views.map((v: any) => `${v.key} | ${(v.types as string[]).join(',')}`).jo
       if (seen.has(k) && seen.get(k) !== it.id) out.push({ field, code: 'duplicate_in_request' });
       else seen.set(k, it.id);
     };
-    const lists = out.push(...this.fixedListErrors(type, p));
-    void lists;
+    out.push(...this.fixedListErrors(type, p));
+    // the existing record a record links to or updates was deleted from the repository since it was chosen
+    if (it.operation !== 'CREATE' && !it.targetObjectId) out.push({ field: 'target', code: 'target_missing' });
     if (type === 'DATA') {
       if (it.operation === 'CREATE') {
         need('name_ar', p.name_ar);

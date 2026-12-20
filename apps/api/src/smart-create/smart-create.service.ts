@@ -13,6 +13,7 @@ import { Catalog, MetamodelService } from '../metamodel/metamodel.service';
 import { Operation, RefMap, RepositoryOps } from '../repository/repository-ops';
 import { RepositoryService } from '../repository/repository.service';
 import { deleteChangeSets } from '../governance/change-set-delete';
+import { assessObjects, removeObjects } from '../repository/removal';
 
 /** The description of a new system is at most this long (the page shows a counter, the server refuses more). */
 export const MAX_DESCRIPTION = 1500;
@@ -732,19 +733,70 @@ export class SmartCreateService {
    * Takes a proposal out of the list for good, so that the same name can be used again. Its change set goes with it when nobody applied it;
    * what was created from it in the repository stays (an applied change set stays too, as the record of the approval). A proposal whose change set is still being reviewed or approved cannot be deleted.
    */
-  async remove(ctx: AuthCtx, id: string) {
+  /** What the proposal wrote when it was applied: the elements and links its change set made, its diagram, and the decision drafts. */
+  private async written(q: Q, p: any) {
+    if (!p.change_set_id || p.status !== 'applied') return { objects: [] as string[], relationships: [] as string[], diagramId: null as string | null, decisionIds: [] as string[] };
+    const objects = (await q.query("select distinct object_id from object_versions where change_set_id = $1 and action = 'create'", [p.change_set_id])).rows.map((r: any) => r.object_id as string);
+    const relationships = (await q.query("select entity_id from audit_log where action = 'relationship.created' and details->>'changeSet' = $1", [p.change_set_id])).rows.map((r: any) => r.entity_id as string).filter(isUuid);
+    return { objects, relationships, diagramId: (p.diagram_id as string | null) ?? null, decisionIds: ((p.decision_ids as string[]) ?? []).filter(isUuid) };
+  }
+
+  async deletionImpact(ctx: AuthCtx, id: string) {
     if (!isUuid(id)) throw notFound('proposal_not_found');
     return this.db.tx(ctx, async (q) => {
-      const p = (await q.query('select p.id, p.number, p.title, p.status, p.created_by, p.change_set_id, cs.number as cs_number, cs.status as cs_status from smart_proposals p left join change_sets cs on cs.id = p.change_set_id where p.id = $1 for update of p', [id])).rows[0];
+      const p = (await q.query('select p.*, cs.number as cs_number from smart_proposals p left join change_sets cs on cs.id = p.change_set_id where p.id = $1', [id])).rows[0];
+      if (!p) throw notFound('proposal_not_found');
+      if (p.created_by !== ctx.userId && ctx.role !== 'administrator') throw forbidden('proposal_not_author');
+      const w = await this.written(q, p);
+      const decisions = w.decisionIds.length
+        ? (await q.query("select d.id, d.number, d.title, d.status, (select count(*)::int from decision_events e where e.decision_id = d.id and e.action <> 'create') as history from decisions d where d.id = any($1::uuid[])", [w.decisionIds])).rows.map((d: any) => ({ id: d.id, code: `ADR-${String(d.number).padStart(4, '0')}`, title: d.title, removable: d.status === 'draft' && d.history === 0 }))
+        : [];
+      // its own diagram and the decision drafts that go with it are not dependents
+      const objects = await assessObjects(q, w.objects, w.relationships, { diagramId: w.diagramId, decisionIds: decisions.filter((d: any) => d.removable).map((d: any) => d.id) });
+      const diagram = w.diagramId ? (await q.query('select id, name from diagrams where id = $1', [w.diagramId])).rows[0] ?? null : null;
+      return { number: Number(p.number), title: p.title, status: p.status, changeSetNumber: p.cs_number ? Number(p.cs_number) : null, objects, diagram, decisions };
+    });
+  }
+
+  /**
+   * Takes a proposal out of the list for good, so that the same name can be used again. Its change set goes with it when nobody applied it.
+   * For an applied proposal, `withObjects` also takes back what it wrote: its diagram, its decision drafts that were never used, and the
+   * elements nobody else depends on; the ones others depend on (a core system, for example) go only when named in `force` after the
+   * warning, and an element an architecture decision depends on never goes. An applied change set stays as the record of the approval.
+   */
+  async remove(ctx: AuthCtx, id: string, withObjects = false, force: string[] = []) {
+    if (!isUuid(id)) throw notFound('proposal_not_found');
+    return this.db.tx(ctx, async (q) => {
+      const p = (await q.query('select p.*, cs.number as cs_number, cs.status as cs_status from smart_proposals p left join change_sets cs on cs.id = p.change_set_id where p.id = $1 for update of p', [id])).rows[0];
       if (!p) throw notFound('proposal_not_found');
       if (p.created_by !== ctx.userId && ctx.role !== 'administrator') throw forbidden('proposal_not_author');
       const free = ['draft', 'discarded', 'applied'].includes(p.status) || (p.status === 'submitted' && ['rejected', 'withdrawn'].includes(p.cs_status));
       if (!free) throw conflict('proposal_in_progress');
+      if (withObjects && p.status !== 'applied') throw badRequest('proposal_not_applied');
+      const actor = this.auth.actor(ctx);
+      let removed: string[] = [];
+      let kept: { id: string; name: string; reason: string }[] = [];
+      const alsoDeleted: string[] = [];
+      if (withObjects) {
+        const w = await this.written(q, p);
+        if (w.diagramId && (await q.query('delete from diagrams where id = $1 returning id', [w.diagramId])).rows.length) alsoDeleted.push('diagram');
+        for (const did of w.decisionIds) {
+          const d = (await q.query("select id, status, (select count(*)::int from decision_events e where e.decision_id = decisions.id and e.action <> 'create') as history from decisions where id = $1", [did])).rows[0];
+          if (d && d.status === 'draft' && d.history === 0) {
+            await q.query('delete from decisions where id = $1', [did]);
+            alsoDeleted.push('decision');
+          }
+        }
+        const impacts = await assessObjects(q, w.objects, w.relationships);
+        const res = await removeObjects(q, this.ops, await this.mm.loadCatalog(q), actor, impacts, w.relationships, new Set(force.filter(isUuid)));
+        removed = res.removed;
+        kept = res.kept;
+      }
       await q.query('delete from smart_proposals where id = $1', [id]);
       // its change set goes too, unless it was applied (then what it changed is in the repository and the change set is the record of the approval)
-      const csGone = p.change_set_id && p.cs_status !== 'applied' ? await deleteChangeSets(q, this.audit, this.auth.actor(ctx), [p.change_set_id], 'proposal_deleted') : [];
-      await this.audit.log(q, this.auth.actor(ctx), { action: 'smart_create.deleted', entityType: 'smart_proposal', entityId: id, details: { number: p.number, title: p.title, status: p.status, changeSetNumber: p.cs_number ?? null } });
-      return { ok: true, number: p.number, title: p.title, changeSetsDeleted: csGone.map((c) => c.number) };
+      const csGone = p.change_set_id && p.cs_status !== 'applied' ? await deleteChangeSets(q, this.audit, actor, [p.change_set_id], 'proposal_deleted') : [];
+      await this.audit.log(q, actor, { action: 'smart_create.deleted', entityType: 'smart_proposal', entityId: id, details: { number: p.number, title: p.title, status: p.status, changeSetNumber: p.cs_number ?? null, withObjects, forced: force.filter(isUuid), elementsDeleted: removed, elementsKept: kept, alsoDeleted } });
+      return { ok: true, number: p.number, title: p.title, changeSetsDeleted: csGone.map((c) => c.number), elementsDeleted: removed, elementsKept: kept, alsoDeleted };
     });
   }
 

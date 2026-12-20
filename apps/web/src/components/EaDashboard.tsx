@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { Empty, ErrorBox, Loading } from '@/components/ui';
 import { useCatalog } from '@/lib/catalog';
 import { useFetch } from '@/lib/api';
-import { InventoryFollowUp } from '@/components/InventoryFollowUp';
 import { useI18n } from '@/i18n';
 
 type Bucket = 'all' | 'overdue' | 'attention' | 'onTrack' | 'done';
@@ -18,6 +17,10 @@ const BUCKETS: { key: Bucket; tone: 'danger' | 'warning' | 'success' | 'accent' 
 const WINDOWS = [7, 30, 90];
 
 interface Project {
+  kind: 'project' | 'inventory' | 'change_set';
+  href: string;
+  code?: string;
+  titleAr?: string;
   id: string;
   seq: number;
   title: string;
@@ -99,8 +102,6 @@ export function EaDashboard() {
         </button>
       </header>
 
-      <InventoryFollowUp />
-
       <div className="ea-kpis" role="group" aria-label={t('ea.projects')}>
         {BUCKETS.map((b) => (
           <button key={b.key} type="button" className="ea-kpi" data-tone={b.tone} aria-pressed={bucket === b.key} onClick={() => setBucket(b.key)}>
@@ -132,15 +133,16 @@ export function EaDashboard() {
               </thead>
               <tbody>
                 {shown.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={`${p.kind}-${p.id}`}>
                     <td>
-                      <Link href={`/requests/${p.id}`}>
-                        #{p.seq} {p.title}
+                      <span className="bunyan-badge" data-tone={p.kind === 'project' ? 'brand' : p.kind === 'inventory' ? 'accent' : 'info'}>{t(`ea.kind.${p.kind}`)}</span>{' '}
+                      <Link href={p.href}>
+                        {p.kind === 'inventory' ? `${p.code} · ${obj(p.title, p.titleAr ?? null)}` : `#${p.seq} ${p.title}`}
                       </Link>
                     </td>
                     <td>{dept(p)}</td>
-                    <td>{money(p.amount)}</td>
-                    <td>{money(p.spent)}</td>
+                    <td>{p.kind === 'project' ? money(p.amount) : '—'}</td>
+                    <td>{p.kind === 'project' ? money(p.spent) : '—'}</td>
                     <td>{t('ea.days', { n: fmtNumber(p.idleDays) })}</td>
                     <td>
                       <span className="bunyan-badge" data-tone={bucket === 'all' ? toneOf(p) : BUCKETS.find((b) => b.key === bucket)?.tone}>

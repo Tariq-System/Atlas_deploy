@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Badge, Button, Empty, Icon, useErrorToast, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/i18n';
 
 /**
@@ -13,6 +14,7 @@ import { useI18n } from '@/i18n';
  */
 export function InventorySuggestions({ requestId }) {
   const { t, loc } = useI18n();
+  const { typeName } = useCatalog();
   const { toast } = useToast();
   const onError = useErrorToast();
   const [data, setData] = useState(null);
@@ -60,7 +62,7 @@ export function InventorySuggestions({ requestId }) {
             <article key={sj.id} className="inv-sugg-card">
               <header>
                 <Link href={`/repository/${sj.id}`}><b>{loc(sj.name, sj.nameAr)}</b></Link>
-                <Badge>{t(`inv.type.${sj.typeKey}`)}</Badge>
+                <Badge>{typeName(sj.typeKey)}</Badge>
               </header>
               <h4>{t('inv.sugg.links')}</h4>
               {sj.links.length === 0 ? <p className="inv-hint">{t('inv.sugg.noLinks')}</p> : (
@@ -71,7 +73,7 @@ export function InventorySuggestions({ requestId }) {
                       <li key={key}>
                         <div>
                           <span className="inv-sugg-dir">{l.direction === 'out' ? t('inv.sugg.out') : t('inv.sugg.in')}</span> <Badge tone="accent">{t(`rel.${l.relation}`)}</Badge>{' '}
-                          <Link href={`/repository/${l.id}`}>{loc(l.name, l.nameAr)}</Link> <small className="muted">{t(`inv.type.${l.typeKey}`)}</small>
+                          <Link href={`/repository/${l.id}`}>{loc(l.name, l.nameAr)}</Link> <small className="muted">{typeName(l.typeKey)}</small>
                           {l.reason ? <p className="inv-hint">{l.reason}</p> : null}
                         </div>
                         <Button size="sm" disabled={!!done[key]} onClick={() => create(sj, l)}>

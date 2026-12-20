@@ -308,7 +308,11 @@ describe('review date, the whole office, deleting a request, and dictation', () 
     expect((await architect.post('/repository/relationships', { relation: 'association', sourceId: other, targetId: keep })).status).toBe(201);
     const imp = (await admin.get(`/inventory/requests/${a}/deletion-impact`)).body;
     expect(imp.objects.length).toBe(2);
-    expect(imp.objects.find((o: any) => o.id === keep).reason).toBe('linked_elsewhere');
+    const risky = imp.objects.find((o: any) => o.id === keep);
+    expect(risky.level).toBe('risky');
+    expect(risky.dependents.relationships).toBe(1);
+    expect(risky.dependents.linked.map((x: any) => x.name)).toContain('Outside Entity');
+    expect(imp.objects.find((o: any) => o.id !== keep).level).toBe('safe');
     const res = await admin.del(`/inventory/requests/${a}?withObjects=1`);
     expect(res.status).toBe(200);
     expect(res.body.elementsKept.map((e: any) => e.id)).toContain(keep);
@@ -386,5 +390,144 @@ describe('unique code, what needs me, and opportunities to build relationships',
     expect((await architect.post('/repository/relationships', { relation: 'access', sourceId: app.body.id, targetId: res.subjects[0].id })).status).toBe(201);
     const again = (await architect.post(`/inventory/requests/${id}/suggestions`)).body;
     expect(again.subjects[0].links.find((l: any) => l.id === app.body.id && l.relation === 'access')).toBeUndefined();
+  });
+});
+
+describe('the dashboard of the office carries the inventory requests in its five boxes', () => {
+  it('puts a request under review in "needs intervention", an overdue-free open one on track and an applied one done', async () => {
+    const before = (await admin.get('/dashboard/ea')).body.projects;
+    const id = await sent('APPLICATION');
+    const running = (await admin.get('/dashboard/ea')).body.projects;
+    expect(running.counts.onTrack).toBe(before.counts.onTrack + 1);
+    expect(running.counts.all).toBe(before.counts.all + 1);
+    await manager.put(`/inventory/requests/${id}/no-items`, { reason: 'Nothing to inventory in this department.' });
+    await manager.post(`/inventory/requests/${id}/submit`);
+    const review = (await architect.get('/dashboard/ea')).body.projects;
+    const item = review.items.attention.find((x: any) => x.id === id);
+    expect(item).toMatchObject({ kind: 'inventory', reason: 'inv_review', href: `/inventory/${id}` });
+    expect(item.code).toMatch(/^INV-/);
+    expect((await architect.post(`/inventory/requests/${id}/approve`)).status).toBe(200);
+    const done = (await architect.get('/dashboard/ea')).body.projects;
+    expect(done.items.done.find((x: any) => x.id === id)?.reason).toBe('inv_applied');
+  });
+});
+
+describe('deleting an element leaves nothing that points at it', () => {
+  it('cleans the records of inventory requests, the history of what a request wrote, and the drawings', async () => {
+    const makeApp = async (name: string) => (await architect.post('/repository/objects', { typeKey: 'application_component', name, nameAr: name, description: `The ${name} for the cleaning test.`, attributes: { owner: 'Inventory Ops Unit' } })).body.id as string;
+    // 1) a request that is applied and wrote an element: deleting that element removes it from the request, and the request still works
+    const id = await sent('APPLICATION');
+    await manager.post(`/inventory/requests/${id}/items`, { operation: 'CREATE', payload: { name: 'مطبّق سيحذف تطبيقه', description: 'تطبيق سيُحذف بعد الاعتماد', application_category: 'CORE', technical_owner_id: unit, criticality: 'LOW', lifecycle_status: 'ACTIVE', provider_refs: [], consumer_refs: [] } });
+    expect((await manager.post(`/inventory/requests/${id}/submit`)).status).toBe(200);
+    expect((await architect.post(`/inventory/requests/${id}/approve`)).status).toBe(200);
+    const written = (await admin.get(`/inventory/requests/${id}`)).body.items[0].appliedIds[0];
+    // a drawing that shows it
+    const diagram = await architect.post('/diagrams', { name: 'Cleaning drawing', viewpointKey: 'application_cooperation', objectIds: [written, provider] });
+    expect(diagram.status).toBe(201);
+    expect((await admin.del(`/repository/objects/${written}`)).status).toBe(200);
+    const after = (await admin.get(`/inventory/requests/${id}`)).body;
+    expect(after.items[0].appliedIds).toEqual([]);
+    expect(after.items[0].appliedObjectId).toBeNull();
+    expect((await admin.get(`/inventory/requests/${id}/deletion-impact`)).body.objects).toEqual([]);
+    const d = (await architect.get(`/diagrams/${diagram.body.id}`)).body;
+    expect(JSON.stringify(d)).not.toContain(written);
+    // 2) a request still being filled, that picked an application as a source and as the existing one to link: both go when the application is deleted
+    const target = await makeApp('Doomed application');
+    const id2 = await sent('DATA');
+    const item = await manager.post(`/inventory/requests/${id2}/items`, { operation: 'CREATE', payload: { name_ar: 'كيان مرتبط بتطبيق سيحذف', description_ar: 'وصف', classification: 'PUBLIC', source_ref: target } });
+    expect(item.status).toBe(201);
+    const id3 = await sent('APPLICATION');
+    await manager.post(`/inventory/requests/${id3}/items`, { operation: 'LINK', targetObjectId: target, payload: {} });
+    expect((await admin.del(`/repository/objects/${target}`)).status).toBe(200);
+    const d2 = (await manager.get(`/inventory/requests/${id2}`)).body;
+    expect(d2.items[0].payload.source_ref).toBeNull();
+    const d3 = (await manager.get(`/inventory/requests/${id3}`)).body;
+    expect(d3.items[0].targetObjectId).toBeNull();
+    expect(d3.errors.map((e: any) => e.code)).toContain('target_missing');
+    expect((await manager.post(`/inventory/requests/${id3}/submit`)).status).toBe(400);
+  });
+});
+
+
+describe('deleting a request with a core element, after the warning', () => {
+  it('keeps a risky element unless the person names it, then deletes it with its links; an element a decision depends on never goes', async () => {
+    const make = async (name: string) => {
+      const id = await sent('DATA');
+      await manager.post(`/inventory/requests/${id}/items`, { operation: 'CREATE', payload: { name_ar: name, description_ar: `وصف ${name}`, classification: 'PUBLIC' } });
+      expect((await manager.post(`/inventory/requests/${id}/submit`)).status).toBe(200);
+      expect((await architect.post(`/inventory/requests/${id}/approve`)).status).toBe(200);
+      const ent = (await admin.get(`/inventory/requests/${id}`)).body.items[0].appliedIds[0] as string;
+      return { id, ent };
+    };
+    const outside = (await architect.post('/repository/objects', { typeKey: 'data_object', name: 'Another Outside Entity', nameAr: 'كيان خارجي آخر', description: 'An entity outside the inventory.' })).body.id;
+    // a request whose element something else depends on: kept without the person's word, deleted with it
+    const a = await make('كيان أساسي واحد');
+    expect((await architect.post('/repository/relationships', { relation: 'association', sourceId: outside, targetId: a.ent })).status).toBe(201);
+    const kept = await admin.del(`/inventory/requests/${a.id}?withObjects=1`);
+    expect(kept.body.elementsKept.map((x: any) => x.reason)).toEqual(['has_dependents']);
+    const b = await make('كيان أساسي اثنان');
+    expect((await architect.post('/repository/relationships', { relation: 'association', sourceId: outside, targetId: b.ent })).status).toBe(201);
+    const forced = await admin.del(`/inventory/requests/${b.id}?withObjects=1&force=${b.ent}`);
+    expect(forced.status).toBe(200);
+    expect(forced.body.elementsKept).toEqual([]);
+    expect((await admin.get(`/repository/objects/${b.ent}`)).status).toBe(404);
+    const left = (await admin.get(`/repository/objects/${outside}`)).body.outgoing;
+    expect(left).toHaveLength(1); // the link of the deleted element went with it, the other one stays
+    expect(JSON.stringify(left)).toContain(a.ent);
+    expect(JSON.stringify(left)).not.toContain(b.ent);
+    // an element an architecture decision depends on is never deleted, even when named
+    const c = await make('كيان يعتمد عليه قرار');
+    const dec = await architect.post('/decisions', {
+      title: 'Keep the entity as the single source',
+      context: 'The entity is used by several services, so a decision about it is recorded in the register.',
+      options: [
+        { name: 'Keep it', description: 'One entity for everybody in the organization', consequences: 'Simple', scores: [5, 4] },
+        { name: 'Split it', description: 'One entity per service of the organization', consequences: 'Many copies', scores: [2, 3] },
+      ],
+      decision: 'Keep one entity.',
+      rationale: 'One owner and one meaning is cheaper to keep right than many copies of it in many places.',
+      consequences: 'Simpler data.',
+      tradeoffs: 'We accept less freedom per service.',
+      characteristics: ['maintainability'],
+      structural: false,
+      criteria: [{ name: 'Simplicity', weight: 0.5 }, { name: 'Cost', weight: 0.5 }],
+      admPhase: 'C',
+      revisitDate: '2099-01-01',
+      elementIds: [c.ent],
+    });
+    expect(dec.status, JSON.stringify(dec.body)).toBe(201);
+    const impact = (await admin.get(`/inventory/requests/${c.id}/deletion-impact`)).body.objects[0];
+    expect(impact.level).toBe('blocked');
+    expect(impact.dependents.decisions.length).toBe(1);
+    const refused = await admin.del(`/inventory/requests/${c.id}?withObjects=1&force=${c.ent}`);
+    expect(refused.body.elementsKept.map((x: any) => x.reason)).toEqual(['has_decisions']);
+    expect((await admin.get(`/repository/objects/${c.ent}`)).status).toBe(200);
+  });
+});
+
+describe('every other place that remembers an element', () => {
+  it('drops the items of an open change set and a draft proposal that name a deleted element', async () => {
+    const target = (await architect.post('/repository/objects', { typeKey: 'application_component', name: 'Soon Gone App', nameAr: 'تطبيق سيزول', description: 'An application that is deleted while a change set mentions it.', attributes: { owner: 'Inventory Ops Unit' } })).body.id;
+    const keep = (await architect.post('/repository/objects', { typeKey: 'application_component', name: 'Staying App', nameAr: 'تطبيق يبقى', description: 'An application that stays.', attributes: { owner: 'Inventory Ops Unit' } })).body.id;
+    const cs = await architect.post('/governance/change-sets', { title: 'Mentions a doomed element', description: 'A draft change set that mentions an element that will be deleted.' });
+    expect((await architect.post(`/governance/change-sets/${cs.body.id}/items`, { op: 'create_relationship', payload: { relation: 'flow', sourceId: keep, targetId: target } })).status).toBe(201);
+    expect((await architect.post(`/governance/change-sets/${cs.body.id}/items`, { op: 'update_object', targetId: keep, payload: { description: 'Updated description of the staying app.' } })).status).toBe(201);
+    expect((await admin.del(`/repository/objects/${target}`)).status).toBe(200);
+    const after = (await architect.get(`/governance/change-sets/${cs.body.id}`)).body;
+    expect(after.items.map((i: any) => i.op)).toEqual(['update_object']); // only the item about the deleted element left
+  });
+
+  it('refuses to delete a department that an inventory request still uses, and says what holds it', async () => {
+    const sub = await admin.post('/departments', { nameAr: 'إدارة اختبار الحذف', nameEn: 'Delete Test Dept', managerId: manager.user.id, advisorId: architect.user.id, budget: 1000, scope: 'Scope of the test department', directions: 'Directions of it', characteristics: 'Characteristics of it' });
+    expect(sub.status).toBe(201);
+    const rec = (await admin.get(`/inventory/recipients?departmentId=${sub.body.id}`)).body;
+    const r = await admin.post('/inventory/requests', { templateType: 'DATA', departmentId: sub.body.id, recipientUserId: rec[0].id, dueAt: tomorrow() });
+    expect(r.status).toBe(201);
+    const del = await admin.del(`/departments/${sub.body.id}`);
+    expect(del.status).toBe(409);
+    expect(del.body.code).toBe('department_in_use');
+    expect(del.body.params.inventories).toBe(1);
+    expect((await admin.del(`/inventory/requests/${r.body.id}`)).status).toBe(200);
+    expect((await admin.del(`/departments/${sub.body.id}`)).status).toBe(200);
   });
 });

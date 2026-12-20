@@ -5641,12 +5641,6 @@ button.oc-u-head:hover { transform: translateY(-2px); box-shadow: var(--shadow-f
 @keyframes inv-pulse { 0% { box-shadow: 0 0 0 0 rgba(245, 184, 46, .55); } 70% { box-shadow: 0 0 0 9px rgba(245, 184, 46, 0); } 100% { box-shadow: 0 0 0 0 rgba(245, 184, 46, 0); } }
 @media (prefers-reduced-motion: reduce) { .bunyan-nav-count[data-tone='warning'] { animation: none; } }
 .inv-ref-new { border: 1px dashed var(--warning-fill) !important; background: var(--warning-bg) !important; margin-bottom: 4px; }
-.inv-follow-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-3); } .inv-follow-head h3 { margin: 0; }
-.inv-follow-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
-.inv-follow-card { display: grid; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border-inline-start: 4px solid var(--border-strong); }
-.inv-follow-card b { font-size: 26px; font-variant-numeric: tabular-nums; } .inv-follow-card span { font-size: 12.5px; color: var(--text-secondary); }
-.inv-follow-card[data-tone='warning'] { border-inline-start-color: var(--warning-fill); } .inv-follow-card[data-tone='danger'] { border-inline-start-color: var(--danger-fill); } .inv-follow-card[data-tone='accent'] { border-inline-start-color: var(--accent-fill); } .inv-follow-card[data-tone='info'] { border-inline-start-color: #3b82f6; }
-.inv-follow-card[data-hot='1'] { background: var(--warning-bg); }
 .inv-sugg { margin-top: var(--space-5); display: grid; gap: var(--space-3); }
 .inv-sugg > header { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; align-items: flex-start; }
 .inv-sugg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
@@ -5656,3 +5650,19 @@ button.oc-u-head:hover { transform: translateY(-2px); box-shadow: var(--shadow-f
 .inv-sugg-card li { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--surface-2); border-radius: 10px; }
 .inv-sugg-card li p { margin: 2px 0 0; } .inv-sugg-dir { font-size: 12px; color: var(--text-muted); }
 .inv-sugg-views { display: flex; gap: 6px; flex-wrap: wrap; } .inv-chip-link { background: var(--accent-bg); color: var(--accent-text); border-radius: 999px; padding: 3px 12px; font-size: 12.5px; text-decoration: none; }
+
+.inv-gone { color: var(--text-muted); text-decoration: line-through; font-size: 12.5px; }
+
+/* what deleting takes: the elements that go, and the red warning for the ones others depend on */
+.rm { display: grid; gap: var(--space-3); }
+.rm-list, .rm-extra { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 340px; overflow: auto; }
+.rm-safe { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 10px; background: var(--surface-2); border-radius: 8px; }
+.rm-risk { border: 2px solid var(--danger-fill); background: var(--danger-bg); color: var(--danger-text); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.rm-risk[data-blocked="1"] { border-style: dashed; }
+.rm-risk header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rm-risk header small { opacity: .8; }
+.rm-risk ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: 13px; }
+.rm-risk li { list-style: disc; }
+.rm-consequence { margin: 0; font-weight: 600; font-size: 13px; }
+.rm-core { background: var(--danger-fill); color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 11.5px; font-weight: 700; }
+.rm .inv-check[data-off="1"] { opacity: .55; }

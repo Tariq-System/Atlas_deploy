@@ -518,4 +518,17 @@ describe('deleting a proposal from the list', () => {
     expect((await admin.get(`/diagrams/${diagramId}`)).status).toBe(200);
     expect((await admin.get(`/governance/change-sets/${applied.changeSetId}`)).body.number).toBe(applied.changeSetNumber);
   });
+
+  it('with the option, takes back what an applied proposal wrote: its elements, diagram and unused decision drafts, and keeps its change set', async () => {
+    const applied = (await admin.get('/smart-create/proposals')).body.rows.find((r: any) => r.status === 'applied');
+    expect(applied).toBeTruthy();
+    const imp = (await admin.get(`/smart-create/proposals/${applied.id}/deletion-impact`)).body;
+    expect(imp.objects.length).toBeGreaterThan(0);
+    expect(imp.objects.every((o: any) => o.level === 'safe')).toBe(true); // nobody else depends on them yet
+    expect((await admin.del(`/smart-create/proposals/${applied.id}?withObjects=1`)).status).toBe(200);
+    for (const o of imp.objects) expect((await admin.get(`/repository/objects/${o.id}`)).status).toBe(404);
+    if (imp.diagram) expect((await admin.get(`/diagrams/${imp.diagram.id}`)).status).toBe(404);
+    expect((await admin.get(`/governance/change-sets/${applied.changeSetId}`)).body.number).toBe(applied.changeSetNumber); // the record of the approval stays
+    expect((await admin.del(`/smart-create/proposals/${applied.id}?withObjects=1`)).status).toBe(404);
+  });
 });

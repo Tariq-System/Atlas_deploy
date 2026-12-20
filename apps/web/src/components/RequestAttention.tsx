@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Icon } from './ui';
-import { useFetch } from '@/lib/api';
+import { useAttention } from '@/lib/attention';
 import { useI18n } from '@/i18n';
 
 interface Item {
@@ -20,7 +20,7 @@ interface Attention {
  */
 export function RequestAttention() {
   const { t, fmtNumber } = useI18n();
-  const a = useFetch<Attention>('/requests/attention');
+  const a = { data: useAttention().requests as Attention | null };
   if (!a.data) return null;
   const rows: { key: string; tone: string; item: Item; text: string; hint: string; scope: string }[] = [
     { key: 'advice', tone: 'warning', item: a.data.awaitingAdvice, text: 'attn.advice', hint: 'attn.adviceHint', scope: 'consults' },

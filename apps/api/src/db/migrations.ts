@@ -1011,6 +1011,28 @@ alter table inventory_requests alter column code set not null;
 create unique index inventory_requests_code_idx on inventory_requests(org_id, code);
 `;
 
+/** Counting the relationships of each relationship type (the metamodel pages) reads this column: an index keeps it quick as the repository grows. */
+const relationshipTypeIndex = `
+create index if not exists relationships_type_key_idx on relationships(type_key);
+`;
+
+/**
+ * References that point at an element which is already gone: left by deletions made before the repository learnt to clean them.
+ * The records of inventory requests (what an applied request created, the existing record a record links to) and the drawings.
+ */
+const cleanDanglingReferences = `
+update inventory_items i set
+  applied_ids = coalesce((select jsonb_agg(x) from jsonb_array_elements_text(i.applied_ids) x where exists (select 1 from objects o where o.id::text = x)), '[]'::jsonb),
+  applied_object_id = case when i.applied_object_id is not null and exists (select 1 from objects o where o.id = i.applied_object_id) then i.applied_object_id else null end,
+  target_object_id = case when i.target_object_id is not null and exists (select 1 from objects o where o.id = i.target_object_id) then i.target_object_id else null end
+where i.applied_ids <> '[]'::jsonb or i.applied_object_id is not null or i.target_object_id is not null;
+update inventory_events e set details = jsonb_set(e.details, '{createdObjects}', coalesce((select jsonb_agg(x) from jsonb_array_elements_text(e.details->'createdObjects') x where exists (select 1 from objects o where o.id::text = x)), '[]'::jsonb))
+where e.action = 'applied' and e.details ? 'createdObjects';
+update diagrams d set content = jsonb_set(jsonb_set(d.content, '{nodes}', coalesce((select jsonb_agg(n) from jsonb_array_elements(d.content->'nodes') n where exists (select 1 from objects o where o.id::text = n->>'objectId')), '[]'::jsonb)),
+  '{edges}', coalesce((select jsonb_agg(e) from jsonb_array_elements(d.content->'edges') e where exists (select 1 from objects o where o.id::text = e->>'sourceId') and exists (select 1 from objects o where o.id::text = e->>'targetId')), '[]'::jsonb))
+where jsonb_typeof(d.content->'nodes') = 'array' and jsonb_typeof(d.content->'edges') = 'array';
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -1039,4 +1061,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 25, name: 'service_inventory', sql: serviceInventory },
   { version: 26, name: 'inventory_review_date', sql: inventoryReviewDate },
   { version: 27, name: 'inventory_code', sql: inventoryCode },
+  { version: 28, name: 'relationship_type_index', sql: relationshipTypeIndex },
+  { version: 29, name: 'clean_dangling_references', sql: cleanDanglingReferences },
 ];

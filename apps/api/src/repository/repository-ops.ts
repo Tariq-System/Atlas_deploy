@@ -7,6 +7,7 @@ import { isUuid, str } from '../common/util';
 import { Q, json } from '../db/db.service';
 import { AppError, badRequest, conflict, notFound } from '../errors';
 import { Catalog, MetamodelService } from '../metamodel/metamodel.service';
+import { forgetObject } from './object-refs';
 
 export type OpKind = 'create_object' | 'update_object' | 'delete_object' | 'create_relationship' | 'delete_relationship';
 export const OP_KINDS: OpKind[] = ['create_object', 'update_object', 'delete_object', 'create_relationship', 'delete_relationship'];
@@ -222,6 +223,11 @@ export class RepositoryOps {
         const rels = Number((await q.query('select count(*)::int as n from relationships where source_id = $1 or target_id = $1', [cur.id])).rows[0].n);
         await this.snapshot(q, cur, 'delete', a, ctx.changeSetId);
         await q.query('delete from objects where id = $1', [cur.id]);
+        // nothing keeps pointing at an element that is gone
+        await forgetObject(q, cur.id, {
+          exceptChangeSetId: ctx.changeSetId,
+          onChangeSetItemRemoved: (x) => this.audit.log(q, a, { action: 'change_set.item_removed', entityType: 'change_set', entityId: x.changeSetId, details: { number: x.number, op: x.op, reason: 'element_deleted', element: cur.name } }),
+        });
         await this.audit.log(q, a, { action: 'object.deleted', entityType: 'object', entityId: cur.id, details: { type: cur.type_key, name: cur.name, relationships: rels, changeSet: ctx.changeSetId } });
         return { id: cur.id, kind: 'object' };
       }

@@ -5,6 +5,8 @@ import { DbService } from '../db/db.service';
 import { currentFiscalYear } from '../departments/fiscal';
 import { forbidden } from '../errors';
 import { LicensesService } from '../licenses/licenses.service';
+import { GovernanceService } from '../governance/governance.service';
+import { TEMPLATES, TemplateType } from '../inventory/inventory-templates';
 
 /**
  * The rules that sort a project into a bucket. They are returned with the dashboard, so that what the page says is what the code does.
@@ -56,6 +58,9 @@ export function classify(r: Pick<Row, 'status' | 'executionStatus' | 'idleDays' 
 }
 
 const ITEMS = 10;
+const DAY = 86400000;
+
+type Extra = { kind: 'inventory' | 'change_set'; bucket: Exclude<Bucket, 'all'>; reason: string; id: string; seq: number; code?: string; title: string; titleAr?: string; href: string; departmentNameAr: string | null; departmentNameEn: string | null; amount: number; spent: number; idleDays: number };
 
 @Injectable()
 export class DashboardService {
@@ -63,7 +68,52 @@ export class DashboardService {
     private readonly db: DbService,
     private readonly auth: AuthService,
     private readonly licenses: LicensesService,
+    private readonly gov: GovernanceService,
   ) {}
+
+  /**
+   * The services besides the projects that concern the person, sorted into the same boxes as the projects: inventory requests (the whole
+   * office sees all of them) and change sets (the ones waiting for this person, and the ones this person made).
+   */
+  private async otherServices(ctx: AuthCtx): Promise<Extra[]> {
+    const out: Extra[] = [];
+    const inv = await this.db.tx(ctx, async (q) =>
+      (
+        await q.query(
+          `select r.id, r.number, r.code, r.template_type as "templateType", r.status, r.due_at as "dueAt", r.created_by as "createdBy", r.updated_at as "updatedAt",
+                  d.name_ar as "departmentNameAr", d.name_en as "departmentNameEn"
+             from inventory_requests r join departments d on d.id = r.department_id
+            order by r.updated_at desc limit 400`,
+        )
+      ).rows,
+    );
+    for (const r of inv as any[]) {
+      const idle = Math.max(0, Math.floor((Date.now() - new Date(r.updatedAt).getTime()) / DAY));
+      const late = ['SENT', 'IN_PROGRESS', 'RETURNED'].includes(r.status) && new Date(r.dueAt).getTime() < Date.now();
+      let bucket: Extra['bucket'];
+      let reason: string;
+      if (r.status === 'APPLIED') [bucket, reason] = ['done', 'inv_applied'];
+      else if (r.status === 'UNDER_REVIEW') [bucket, reason] = ['attention', 'inv_review'];
+      else if (late) [bucket, reason] = ['overdue', 'inv_overdue'];
+      else if (r.status === 'DRAFT') [bucket, reason] = r.createdBy === ctx.userId ? ['attention', 'inv_draft'] : ['onTrack', 'inv_draft_other'];
+      else [bucket, reason] = ['onTrack', r.status === 'RETURNED' ? 'inv_returned' : 'inv_running'];
+      const tpl = TEMPLATES[r.templateType as TemplateType];
+      out.push({ kind: 'inventory', bucket, reason, id: r.id, seq: Number(r.number), code: r.code, title: tpl.name.en, titleAr: tpl.name.ar, href: `/inventory/${r.id}`, departmentNameAr: r.departmentNameAr, departmentNameEn: r.departmentNameEn, amount: 0, spent: 0, idleDays: idle });
+    }
+    // change sets: only for people who can read the repository (the same rule as the approvals page)
+    if (this.auth.allows(ctx.role, ctx.username, 'repo.read')) {
+      const inbox: any = await this.gov.inbox(ctx);
+      const push = (cs: any, bucket: Extra['bucket'], reason: string) =>
+        out.push({ kind: 'change_set', bucket, reason, id: cs.id, seq: Number(cs.number), title: cs.title, href: `/governance/change-sets/${cs.id}`, departmentNameAr: null, departmentNameEn: null, amount: 0, spent: 0, idleDays: Math.max(0, Math.floor((Date.now() - new Date(cs.submittedAt ?? cs.createdAt).getTime()) / DAY)) });
+      const waiting = new Set<string>();
+      for (const cs of inbox.awaitingMe ?? []) {
+        waiting.add(cs.id);
+        push(cs, 'attention', 'cs_awaiting_me');
+      }
+      for (const cs of inbox.mine ?? []) if (!waiting.has(cs.id)) push(cs, cs.status === 'draft' ? 'attention' : 'onTrack', cs.status === 'draft' ? 'cs_draft' : 'cs_mine');
+    }
+    return out;
+  }
 
   /**
    * The dashboard of a member of the advisory office: the projects of the departments he or she advises (an administrator sees all),
@@ -94,12 +144,20 @@ export class DashboardService {
       const c = classify(r, year);
       buckets[c.bucket].push({ bucket: c.bucket, id: r.id, seq: Number(r.seq), title: r.title, departmentNameAr: r.departmentNameAr, departmentNameEn: r.departmentNameEn, amount: r.amount, spent: r.spent, status: r.status, executionStatus: r.executionStatus, idleDays: r.idleDays, reason: c.reason });
     }
+    for (const list of Object.values(buckets)) for (const it of list) {
+      it.kind = 'project';
+      it.href = `/requests/${it.id}`;
+    }
+    // the other services that concern this person, in the same five boxes: inventory requests and change sets
+    const extra = await this.otherServices(ctx);
+    for (const it of extra) buckets[it.bucket as Exclude<Bucket, 'all'>].push(it);
+    const total = projectsRows.length + extra.length;
     const sorted = (list: any[]) => [...list].sort((a, b) => b.idleDays - a.idleDays);
-    const counts = { all: projectsRows.length, overdue: buckets.overdue.length, attention: buckets.attention.length, onTrack: buckets.onTrack.length, done: buckets.done.length };
+    const counts = { all: total, overdue: buckets.overdue.length, attention: buckets.attention.length, onTrack: buckets.onTrack.length, done: buckets.done.length };
     // the whole list in one view: every project in the scope, the most idle first
     const everything = sorted([...buckets.overdue, ...buckets.attention, ...buckets.onTrack, ...buckets.done]);
     const projects = {
-      total: projectsRows.length,
+      total,
       counts,
       items: { all: everything.slice(0, ITEMS * 3), overdue: sorted(buckets.overdue).slice(0, ITEMS), attention: sorted(buckets.attention).slice(0, ITEMS), onTrack: sorted(buckets.onTrack).slice(0, ITEMS), done: sorted(buckets.done).slice(0, ITEMS) },
       amount: projectsRows.filter((r) => r.status === 'approved' && r.executionStatus !== 'cancelled').reduce((n, r) => n + r.amount, 0),

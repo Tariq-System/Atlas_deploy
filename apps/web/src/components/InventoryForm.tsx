@@ -116,7 +116,7 @@ export function RefSelect({ kind, value, onChange, multi = false, parentId, excl
           {shown.map((r) => (
             <button type="button" role="option" key={r.id} onClick={() => pick(r.id)}>
               <b>{loc(r.name, r.nameAr)}</b>
-              <small>{t(`inv.type.${r.typeKey}`)}</small>
+              <small>{loc(r.typeNameEn, r.typeNameAr) || r.typeKey}</small>
             </button>
           ))}
           {onNew && q.trim() ? (

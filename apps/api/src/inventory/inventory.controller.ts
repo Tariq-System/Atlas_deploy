@@ -93,8 +93,8 @@ export class InventoryController {
   @Authenticated()
   @Delete('requests/:id')
   @HttpCode(200)
-  remove(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('withObjects') withObjects?: string) {
-    return this.inv.remove(ctx, id, withObjects === 'true' || withObjects === '1');
+  remove(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('withObjects') withObjects?: string, @Query('force') force?: string) {
+    return this.inv.remove(ctx, id, withObjects === 'true' || withObjects === '1', String(force ?? '').split(',').filter(Boolean));
   }
 
   @Authenticated()

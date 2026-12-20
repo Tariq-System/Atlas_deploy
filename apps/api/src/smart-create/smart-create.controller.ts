@@ -83,9 +83,15 @@ export class SmartCreateController {
 
   /** Delete a proposal from the list (its change set is kept). */
   @RequirePermission('changeset.create')
+  @Get('proposals/:id/deletion-impact')
+  deletionImpact(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.smart.deletionImpact(ctx, id);
+  }
+
+  @RequirePermission('changeset.create')
   @Delete('proposals/:id')
-  remove(@Auth() ctx: AuthCtx, @Param('id') id: string) {
-    return this.smart.remove(ctx, id);
+  remove(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('withObjects') withObjects?: string, @Query('force') force?: string) {
+    return this.smart.remove(ctx, id, withObjects === 'true' || withObjects === '1', String(force ?? '').split(',').filter(Boolean));
   }
 
   @RequirePermission('changeset.create')

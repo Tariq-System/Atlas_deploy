@@ -2,14 +2,13 @@
 'use client';
 import Link from 'next/link';
 import { Icon } from './ui';
-import { useFetch } from '@/lib/api';
+import { useAttention } from '@/lib/attention';
 import { useI18n } from '@/i18n';
 
 /** A message at the top of the pages for whoever has inventory requests waiting: the manager to fill in or fix, the office to review. */
 export function InventoryAttention() {
   const { t, fmtNumber } = useI18n();
-  const a = useFetch('/inventory/attention');
-  const d = a.data;
+  const d = useAttention().inventory;
   if (!d || !d.count) return null;
   const rows = d.office
     ? [
