@@ -8,6 +8,7 @@ import { Person } from '@/components/common';
 import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { MoneyInput } from '@/components/MoneyInput';
+import { OrgChart } from '@/components/OrgChart';
 import { useI18n } from '@/i18n';
 export default function DepartmentsPage() {
     var _editing_nameAr, _editing_nameEn, _editing_scope, _editing_directions, _editing_characteristics;
@@ -17,6 +18,7 @@ export default function DepartmentsPage() {
     const onError = useErrorToast();
     const list = useFetch('/departments');
     const [editing, setEditing] = useState(null);
+    const [view, setView] = useState('chart');
     const manage = can('dept.manage');
     const users = useFetch(editing ? '/directory/users' : null);
     // the top level starts open and everything below starts closed; this set holds the departments the user toggled
@@ -156,6 +158,50 @@ export default function DepartmentsPage() {
                 onRetry: list.reload
             }),
             /*#__PURE__*/ _jsxs("div", {
+                className: "oc-view",
+                role: "group",
+                "aria-label": t('org.view'),
+                children: [
+                    /*#__PURE__*/ _jsxs("button", {
+                        type: "button",
+                        "aria-pressed": view === 'chart',
+                        onClick: ()=>setView('chart'),
+                        children: [
+                            /*#__PURE__*/ _jsx(Icon, {
+                                name: "diagram"
+                            }),
+                            " ",
+                            t('org.view.chart')
+                        ]
+                    }),
+                    /*#__PURE__*/ _jsxs("button", {
+                        type: "button",
+                        "aria-pressed": view === 'list',
+                        onClick: ()=>setView('list'),
+                        children: [
+                            /*#__PURE__*/ _jsx(Icon, {
+                                name: "list"
+                            }),
+                            " ",
+                            t('org.view.list')
+                        ]
+                    })
+                ]
+            }),
+            view === 'chart' ? /*#__PURE__*/ _jsxs(_Fragment, {
+                children: [
+                    list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
+                    list.data && list.data.rows.length === 0 ? /*#__PURE__*/ _jsx(Empty, {
+                        children: t('dept.empty')
+                    }) : null,
+                    list.data && list.data.rows.length > 0 ? /*#__PURE__*/ _jsx(OrgChart, {
+                        rows: list.data.rows,
+                        manage: manage,
+                        onEdit: edit
+                    }) : null
+                ]
+            }) : null,
+            view === 'list' ? /*#__PURE__*/ _jsxs("div", {
                 className: "bunyan-surface",
                 children: [
                     list.loading && !list.data ? /*#__PURE__*/ _jsx(Loading, {}) : null,
@@ -332,7 +378,7 @@ export default function DepartmentsPage() {
                         })
                     }) : null
                 ]
-            }),
+            }) : null,
             editing ? /*#__PURE__*/ _jsx(Dialog, {
                 title: editing.id ? t('dept.edit') : t('dept.new'),
                 onClose: ()=>setEditing(null),

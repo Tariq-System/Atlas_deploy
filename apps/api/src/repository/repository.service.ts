@@ -535,7 +535,11 @@ export class RepositoryService {
    * Write entry point used by the API. Governed edits (and any edit that names a draft change set)
    * are routed to the approval path instead of changing the repository directly.
    */
-  async write(ctx: AuthCtx, o: Operation, changeSetId?: string): Promise<WriteResult> {
+  async write(ctx: AuthCtx, o: Operation, changeSetId?: string, diagramId?: string): Promise<WriteResult> {
+    // the diagram an edit was drawn on: the change set it creates remembers it, and goes with the diagram when that is deleted
+    const mark = async (q: Q, id: string) => {
+      if (diagramId && isUuid(diagramId)) await q.query('update change_sets set diagram_id = $2 where id = $1 and diagram_id is null', [id, diagramId]);
+    };
     return this.db.tx(ctx, async (q) => {
       if (changeSetId) {
         if (!isUuid(changeSetId)) throw notFound('change_set_not_found');
@@ -544,6 +548,7 @@ export class RepositoryService {
         if (cs.created_by !== ctx.userId) throw badRequest('not_change_set_author');
         if (cs.status !== 'draft') throw badRequest('change_set_not_draft');
         const item = await this.gov.appendItem(q, ctx.orgId, changeSetId, o);
+        await mark(q, changeSetId);
         return { routed: true as const, changeSetId, seq: item.seq };
       }
       const policy = await this.gov.loadPolicy(q);
@@ -552,7 +557,9 @@ export class RepositoryService {
         const catalog = await this.mm.loadCatalog(q);
         const clean = await this.ops.validate(q, o, catalog); // reject invalid edits before they reach reviewers
         const title = await this.ops.describe(q, clean);
-        return this.gov.routeSingle(ctx, q, clean, title);
+        const routed = await this.gov.routeSingle(ctx, q, clean, title);
+        await mark(q, routed.changeSetId);
+        return routed;
       }
       const catalog = await this.mm.loadCatalog(q);
       const clean = await this.ops.validate(q, o, catalog);

@@ -75,27 +75,27 @@ export function Logo(param) {
         "aria-hidden": "true",
         focusable: "false",
         children: light ? [
-            /*#__PURE__*/ _jsx("polygon", { fill: "#1E4A9A", points: "363,265 590,133 818,265 708,328 590,265 475,328" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#2F6EC4", points: "363,268 475,328 475,605 363,545" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "525,418 590,452 818,322 818,445 590,580 525,545" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#2F6EC4", points: "708,570 818,510 818,610 708,665" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "363,605 590,735 818,600 818,730 590,855 363,735" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#2F6EC4", points: "363,785 590,905 818,785 818,915 590,1035 363,915" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#1E4A9A", points: "200,362 312,425 312,878 200,815" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#1E4A9A", points: "868,425 980,362 980,815 868,878" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "200,362 312,298 312,425" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "868,425 868,298 980,362" })
+            /*#__PURE__*/ _jsx("polygon", { fill: "#1E4A9A", points: "363,265 590,133 818,265 708,328 590,265 475,328" }, "p0"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#2F6EC4", points: "363,268 475,328 475,605 363,545" }, "p1"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "525,418 590,452 818,322 818,445 590,580 525,545" }, "p2"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#2F6EC4", points: "708,570 818,510 818,610 708,665" }, "p3"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "363,605 590,735 818,600 818,730 590,855 363,735" }, "p4"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#2F6EC4", points: "363,785 590,905 818,785 818,915 590,1035 363,915" }, "p5"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#1E4A9A", points: "200,362 312,425 312,878 200,815" }, "p6"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#1E4A9A", points: "868,425 980,362 980,815 868,878" }, "p7"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "200,362 312,298 312,425" }, "p8"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#B8872F", points: "868,425 868,298 980,362" }, "p9")
         ] : [
-            /*#__PURE__*/ _jsx("polygon", { fill: "#3B82F6", points: "363,265 590,133 818,265 708,328 590,265 475,328" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#6FA5F8", points: "363,268 475,328 475,605 363,545" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "525,418 590,452 818,322 818,445 590,580 525,545" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#6FA5F8", points: "708,570 818,510 818,610 708,665" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "363,605 590,735 818,600 818,730 590,855 363,735" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#6FA5F8", points: "363,785 590,905 818,785 818,915 590,1035 363,915" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#3B82F6", points: "200,362 312,425 312,878 200,815" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#3B82F6", points: "868,425 980,362 980,815 868,878" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "200,362 312,298 312,425" }),
-            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "868,425 868,298 980,362" })
+            /*#__PURE__*/ _jsx("polygon", { fill: "#3B82F6", points: "363,265 590,133 818,265 708,328 590,265 475,328" }, "p0"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#6FA5F8", points: "363,268 475,328 475,605 363,545" }, "p1"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "525,418 590,452 818,322 818,445 590,580 525,545" }, "p2"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#6FA5F8", points: "708,570 818,510 818,610 708,665" }, "p3"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "363,605 590,735 818,600 818,730 590,855 363,735" }, "p4"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#6FA5F8", points: "363,785 590,905 818,785 818,915 590,1035 363,915" }, "p5"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#3B82F6", points: "200,362 312,425 312,878 200,815" }, "p6"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#3B82F6", points: "868,425 980,362 980,815 868,878" }, "p7"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "200,362 312,298 312,425" }, "p8"),
+            /*#__PURE__*/ _jsx("polygon", { fill: "#D4AA54", points: "868,425 868,298 980,362" }, "p9")
         ]
     });
 }

@@ -46,6 +46,8 @@ import { RelationshipMapController } from './repository/relationship-map.control
 import { SttService } from './smart-create/stt.service';
 import { RelationshipMapService } from './repository/relationship-map.service';
 import { SmartCreateController } from './smart-create/smart-create.controller';
+import { InventoryController } from './inventory/inventory.controller';
+import { InventoryService } from './inventory/inventory.service';
 import { SmartCreateService } from './smart-create/smart-create.service';
 import { SeedService } from './seed/seed.service';
 import { BackupService } from './security/backup.service';
@@ -78,6 +80,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       DashboardController,
       ArchitectureController,
       SmartCreateController,
+      InventoryController,
     ],
     providers: [
       { provide: CONFIG, useValue: config },
@@ -107,6 +110,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       DashboardService,
       ArchitectureService,
       SmartCreateService,
+      InventoryService,
       BackupService,
       IsolationService,
       SchedulerService,

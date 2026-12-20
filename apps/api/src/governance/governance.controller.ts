@@ -121,6 +121,13 @@ export class GovernanceController {
   }
 
   @RequirePermission('changeset.create')
+  @Delete('change-sets/:id')
+  @HttpCode(200)
+  remove(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.gov.remove(ctx, id);
+  }
+
+  @RequirePermission('changeset.create')
   @Post('change-sets/:id/items')
   addItem(@Auth() ctx: AuthCtx, @Param('id') id: string, @Body() body: any) {
     return this.gov.addItem(ctx, id, body);

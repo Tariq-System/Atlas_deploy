@@ -33,6 +33,9 @@ export const PERMISSIONS = [
   'dept.advise',
   'dept.view',
   'decision.write',
+  'inventory.manage',
+  'inventory.review',
+  'inventory.fill',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -59,6 +62,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'isolation.view',
     'dept.manage',
     'decision.write',
+    'inventory.manage',
+    'inventory.review',
   ],
   architect: [
     ...READ_ALL,
@@ -73,11 +78,13 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'questionnaire.respond',
     'dept.advise',
     'decision.write',
+    'inventory.manage',
+    'inventory.review',
   ],
-  contributor: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'decision.write', 'task.write', 'questionnaire.respond', 'dept.request'],
+  contributor: [...READ_ALL, 'repo.write', 'diagram.write', 'changeset.create', 'decision.write', 'task.write', 'questionnaire.respond', 'dept.request', 'inventory.fill'],
   // a department manager sees only what belongs to the department he or she manages: no repository, diagrams, governance or
   // other departments (the department services scope every answer to the manager's own departments)
-  department_manager: ['dept.view', 'dept.request'],
+  department_manager: ['dept.view', 'dept.request', 'inventory.fill'],
   viewer: [...READ_ALL],
   auditor: [...READ_ALL, 'audit.read', 'isolation.view'],
 };

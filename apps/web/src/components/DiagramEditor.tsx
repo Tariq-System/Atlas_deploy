@@ -376,11 +376,15 @@ function Editor(param) {
             const r = await api("/diagrams/".concat(id).concat(withElements ? '?withElements=true' : ''), {
                 method: 'DELETE'
             });
-            toast(withElements ? t('diag.deletedWith', {
+            const csGone = r.changeSetsDeleted && r.changeSetsDeleted.length ? ' ' + t('diag.deletedCs', {
+                n: r.changeSetsDeleted.length,
+                list: r.changeSetsDeleted.map((x)=>'#' + x).join(', ')
+            }) : '';
+            toast((withElements ? t('diag.deletedWith', {
                 n: r.deleted.length,
                 m: r.sentForApproval.length,
                 k: r.kept.length
-            }) : t('diag.deleted'));
+            }) : t('diag.deleted')) + csGone);
             router.push('/diagrams');
         } catch (e) {
             onError(e);
@@ -776,6 +780,7 @@ function Editor(param) {
                 ]
             }),
             connect ? /*#__PURE__*/ _jsx(ConnectDialog, {
+                diagramId: id,
                 source: nodes.find((n)=>n.id === connect.source).data.object,
                 target: nodes.find((n)=>n.id === connect.target).data.object,
                 onClose: ()=>setConnect(null),
@@ -880,7 +885,7 @@ function Editor(param) {
 }
 const ALL_RELATIONS = ['composition', 'aggregation', 'assignment', 'realization', 'serving', 'access', 'influence', 'association', 'triggering', 'flow', 'specialization'];
 /** Choose the relation for a new connection: only relations the metamodel allows are offered. */ function ConnectDialog(param) {
-    let { source, target, onClose, onCreated } = param;
+    let { source, target, onClose, onCreated, diagramId } = param;
     const { t, loc } = useI18n();
     const { toast } = useToast();
     const [allowed, setAllowed] = useState(null);
@@ -912,7 +917,9 @@ const ALL_RELATIONS = ['composition', 'aggregation', 'assignment', 'realization'
                 body: {
                     relation,
                     sourceId: source.id,
-                    targetId: target.id
+                    targetId: target.id,
+                    // the change set this connection may create belongs to the diagram, and goes when the diagram is deleted
+                    diagramId
                 }
             });
             var _res_number;

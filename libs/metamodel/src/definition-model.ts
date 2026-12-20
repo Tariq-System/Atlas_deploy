@@ -33,6 +33,7 @@ export const DEFINITION_COMPONENTS: DefinitionComponentDef[] = [
   c('business_process', 'Business process', 'عملية الأعمال', 'business', ['business_process']),
   c('business_event', 'Business event', 'حدث الأعمال', 'business', ['business_event']),
   c('business_service', 'Business service', 'خدمة الأعمال', 'business', ['business_service']),
+  c('beneficiary_journey', 'Beneficiary journey', 'رحلة المستفيد', 'business', ['beneficiary_journey', 'journey_stage']),
   c('business_interface', 'Business interface', 'واجهة الأعمال', 'business', ['business_interface']),
   c('product', 'Product', 'المنتج', 'business', ['product']),
   c('contract', 'Contract', 'العقد', 'business', ['contract']),
@@ -44,7 +45,7 @@ export const DEFINITION_COMPONENTS: DefinitionComponentDef[] = [
   c('application_service', 'Application service', 'الخدمة التطبيقية', 'application', ['application_service']),
   c('application_interface', 'Integration interface', 'واجهة التكامل', 'application', ['application_interface']),
   c('application_behavior', 'Application behavior', 'السلوك التطبيقي', 'application', ['application_function', 'application_process', 'application_event']),
-  c('data_entity', 'Data entity', 'كيان البيانات', 'data', ['data_object']),
+  c('data_entity', 'Data entity', 'كيان البيانات', 'data', ['data_object', 'data_attribute']),
   c('data_store', 'Data store', 'مخزن البيانات', 'data', ['data_store']),
   c('data_domain', 'Data domain', 'مجال البيانات', 'data', ['data_domain']),
   // Technology (7)
@@ -63,5 +64,5 @@ export const DEFINITION_COMPONENTS: DefinitionComponentDef[] = [
   c('work_package_event', 'Work package and event', 'حزمة العمل والحدث', 'implementation', ['work_package', 'implementation_event']),
   c('deliverable', 'Deliverable', 'المخرَج', 'implementation', ['deliverable']),
   c('plateau', 'Plateau', 'المرحلة الانتقالية', 'implementation', ['plateau']),
-  c('gap', 'Gap', 'الفجوة', 'implementation', ['gap']),
+  c('gap', 'Gap', 'الفجوة', 'implementation', ['gap', 'improvement_opportunity']),
 ];

@@ -257,7 +257,7 @@ describe('organization structure', () => {
     const m = await h.login('abdulrahman_f', '123');
     const me = (await m.get('/auth/me')).body;
     expect(me.role).toBe('department_manager');
-    expect(me.permissions.sort()).toEqual(['dept.request', 'dept.view']);
+    expect(me.permissions.sort()).toEqual(['dept.request', 'dept.view', 'inventory.fill']);
     // the repository, the diagrams, the governance and the metamodel are closed
     for (const path of ['/repository/objects', '/diagrams', '/governance/inbox', '/decisions', '/metamodel/overview']) {
       expect([403, 404], path).toContain((await m.get(path)).status);

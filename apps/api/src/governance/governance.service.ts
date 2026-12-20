@@ -13,6 +13,7 @@ import {
   validateWorkflow,
 } from '@bunyan/metamodel';
 import { AuditService } from '../audit/audit.service';
+import { deleteChangeSets } from './change-set-delete';
 import { normName } from '../common/names';
 import { AuthService } from '../auth/auth.service';
 import { Actor, AuthCtx } from '../common/auth-context';
@@ -549,7 +550,8 @@ export class GovernanceService {
 
   private async nextNumber(q: Q, orgId: string): Promise<number> {
     await q.query("select pg_advisory_xact_lock(hashtext('cs:' || $1::text))", [orgId]);
-    return Number((await q.query('select coalesce(max(number), 0)::int + 1 as n from change_sets')).rows[0].n);
+    // a number is never given twice: the numbers of change sets that were deleted (kept in the audit log) count too
+    return Number((await q.query("select greatest(coalesce((select max(number) from change_sets), 0), coalesce((select max((details->>'number')::int) from audit_log where action = 'change_set.deleted'), 0))::int + 1 as n")).rows[0].n);
   }
 
   /** Create an empty draft change set (in the caller's transaction). */
@@ -616,6 +618,22 @@ export class GovernanceService {
       if (!title) throw badRequest('title_required');
       await q.query('update change_sets set title = $2, description = $3 where id = $1', [id, title, input.description !== undefined ? str(input.description, 2000) || null : cs.description]);
       return { ok: true };
+    });
+  }
+
+  /**
+   * Delete a change set for good: its author or the administrator, at any point before it is applied. What it held goes with it
+   * (see deleteChangeSets). An applied change set stays: its changes are already in the repository.
+   */
+  async remove(ctx: AuthCtx, id: string) {
+    if (!isUuid(id)) throw notFound('change_set_not_found');
+    return this.db.tx(ctx, async (q) => {
+      const cs = (await q.query('select id, number, title, status, created_by from change_sets where id = $1 for update', [id])).rows[0];
+      if (!cs) throw notFound('change_set_not_found');
+      if (cs.created_by !== ctx.userId && ctx.role !== 'administrator') throw forbidden('not_change_set_author');
+      if (cs.status === 'applied') throw conflict('change_set_applied');
+      const gone = await deleteChangeSets(q, this.audit, this.auth.actor(ctx), [id], 'deleted_by_user');
+      return { ok: true, number: Number(cs.number), title: cs.title, deleted: gone.length };
     });
   }
 

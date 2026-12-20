@@ -112,14 +112,14 @@ export class RepositoryController {
   @RequirePermission('repo.write')
   @Post('relationships')
   async createRelationship(@Auth() ctx: AuthCtx, @Body() body: any, @Res({ passthrough: true }) res: Response) {
-    const { changeSetId, ...payload } = body ?? {};
-    return reply(res, await this.repo.write(ctx, { op: 'create_relationship', payload }, changeSetId), true);
+    const { changeSetId, diagramId, ...payload } = body ?? {};
+    return reply(res, await this.repo.write(ctx, { op: 'create_relationship', payload }, changeSetId, diagramId), true);
   }
 
   @RequirePermission('repo.write')
   @Delete('relationships/:id')
   @HttpCode(200)
-  async deleteRelationship(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('changeSetId') changeSetId: string | undefined, @Res({ passthrough: true }) res: Response) {
-    return reply(res, await this.repo.write(ctx, { op: 'delete_relationship', targetId: id, payload: {} }, changeSetId), false);
+  async deleteRelationship(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('changeSetId') changeSetId: string | undefined, @Res({ passthrough: true }) res: Response, @Query('diagramId') diagramId?: string) {
+    return reply(res, await this.repo.write(ctx, { op: 'delete_relationship', targetId: id, payload: {} }, changeSetId, diagramId), false);
   }
 }

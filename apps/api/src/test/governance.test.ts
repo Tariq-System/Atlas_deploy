@@ -292,3 +292,35 @@ describe('workflow engine', () => {
     expect((await huda.get(`/governance/change-sets/${cs.body.id}`)).body.status).toBe('draft');
   });
 });
+
+describe('deleting a change set', () => {
+  it('lets its author delete it for good, takes its items and events with it, and never gives its number again', async () => {
+    const cs = await noura.post('/governance/change-sets', { title: 'Not needed any more', description: 'Made by a test and deleted by its author.' });
+    expect(cs.status).toBe(201);
+    const number = (await noura.get(`/governance/change-sets/${cs.body.id}`)).body.number;
+    expect(number).toBeGreaterThan(0);
+    // somebody else cannot, a viewer cannot
+    expect((await sara.del(`/governance/change-sets/${cs.body.id}`)).status).toBe(403);
+    expect((await lina.del(`/governance/change-sets/${cs.body.id}`)).status).toBe(403);
+    const res = await noura.del(`/governance/change-sets/${cs.body.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, number, deleted: 1 });
+    expect((await noura.get(`/governance/change-sets/${cs.body.id}`)).status).toBe(404);
+    expect((await noura.del(`/governance/change-sets/${cs.body.id}`)).status).toBe(404);
+    const log = (await admin.get('/admin/audit?action=change_set.deleted')).body;
+    expect(JSON.stringify(log)).toContain('Not needed any more');
+    const next = await noura.post('/governance/change-sets', { title: 'The next one', description: 'Made after the deleted one.' });
+    expect((await noura.get(`/governance/change-sets/${next.body.id}`)).body.number).toBeGreaterThan(number);
+  });
+
+  it('lets the administrator delete the change set of somebody else, even one waiting for review', async () => {
+    const cs = await noura.post('/governance/change-sets', { title: 'Waiting for review', description: 'Made by a test and deleted by the administrator.' });
+    const added = await noura.post(`/governance/change-sets/${cs.body.id}/items`, { op: 'create_object', payload: { typeKey: 'application_component', name: 'Waiting App', nameAr: 'تطبيق', description: 'An application made only to wait for review.' } });
+    expect([200, 201]).toContain(added.status);
+    expect((await noura.post(`/governance/change-sets/${cs.body.id}/transition`, { transition: 'submit' })).status).toBe(200);
+    expect((await admin.del(`/governance/change-sets/${cs.body.id}`)).status).toBe(200);
+    expect((await admin.get(`/governance/change-sets/${cs.body.id}`)).status).toBe(404);
+    // nothing of it reached the repository
+    expect(await find(admin, 'Waiting App')).toBeUndefined();
+  });
+});

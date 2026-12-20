@@ -31,7 +31,12 @@ export type NotificationKind =
   | 'decision_returned'
   | 'decision_revisit_due'
   | 'change_set_overdue'
-  | 'change_set_escalated';
+  | 'change_set_escalated'
+  | 'inventory_sent'
+  | 'inventory_submitted'
+  | 'inventory_returned'
+  | 'inventory_applied'
+  | 'inventory_extended';
 
 @Injectable()
 export class NotificationsService {

@@ -92,6 +92,12 @@ const NAV = [
                 href: '/smart-create',
                 label: 'nav.smartCreate',
                 icon: 'clipboard'
+            },
+            {
+                href: '/inventory',
+                label: 'nav.inventory',
+                icon: 'inbox',
+                permission: 'inventory.manage'
             }
         ]
     },
@@ -160,6 +166,12 @@ const NAV = [
                 href: '/licenses',
                 label: 'nav.licenses',
                 icon: 'key'
+            },
+            {
+                href: '/inventory',
+                label: 'nav.inventory',
+                icon: 'inbox',
+                permission: 'inventory.fill'
             }
         ]
     },

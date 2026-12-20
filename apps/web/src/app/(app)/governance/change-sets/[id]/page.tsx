@@ -2,7 +2,7 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge, Button, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { Person, SourceBadge, StateBadge, TypeBadge } from '@/components/common';
@@ -107,6 +107,7 @@ export default function ChangeSetPage() {
     const { id } = useParams();
     const { t, loc, fmtDateTime } = useI18n();
     const { me } = useMe();
+    const router = useRouter();
     const { toast } = useToast();
     const onError = useErrorToast();
     const cs = useFetch("/governance/change-sets/".concat(id));
@@ -139,6 +140,26 @@ export default function ChangeSetPage() {
         } catch (e) {
             onError(e);
         } finally{
+            setBusy(false);
+        }
+    }
+    // the author or the administrator may delete a change set that was not applied; it goes from the database with its items
+    const canDelete = c.status !== 'applied' && (isAuthor || me.role === 'administrator');
+    async function removeChangeSet() {
+        if (!window.confirm(t('cs.deleteConfirm', {
+            n: c.number
+        }))) return;
+        setBusy(true);
+        try {
+            await api("/governance/change-sets/".concat(id), {
+                method: 'DELETE'
+            });
+            toast(t('cs.deletedToast', {
+                n: c.number
+            }));
+            router.push('/governance/change-sets');
+        } catch (e) {
+            onError(e);
             setBusy(false);
         }
     }
@@ -181,7 +202,19 @@ export default function ChangeSetPage() {
                         }),
                         /*#__PURE__*/ _jsx(SourceBadge, {
                             source: c.source
-                        })
+                        }),
+                        canDelete ? /*#__PURE__*/ _jsxs(Button, {
+                            variant: "danger",
+                            disabled: busy,
+                            onClick: removeChangeSet,
+                            children: [
+                                /*#__PURE__*/ _jsx(Icon, {
+                                    name: "trash"
+                                }),
+                                " ",
+                                t('cs.delete')
+                            ]
+                        }) : null
                     ]
                 })
             }),

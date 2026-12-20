@@ -30,6 +30,12 @@ composition capability capability
 composition organization_unit organization_unit
 composition business_object business_object
 composition data_object data_object
+composition data_object data_attribute
+composition beneficiary_journey journey_stage
+association journey_stage gap
+association improvement_opportunity gap
+serving business_service beneficiary_journey
+assignment organization_unit application_component
 composition product business_service
 composition product contract
 composition work_package work_package

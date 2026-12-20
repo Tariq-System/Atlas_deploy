@@ -124,3 +124,26 @@ describe('deleting a diagram', () => {
     expect(await exists(own)).toBe(true);
   });
 });
+
+describe('change sets proposed through a diagram', () => {
+  it('are deleted with the diagram when nobody applied them, and the ones of other diagrams stay', async () => {
+    const a = await element('Cs A');
+    const b = await element('Cs B');
+    const c = await element('Cs C');
+    const d1 = await diagram('Cs diagram one', [a, b]);
+    const d2 = await diagram('Cs diagram two', [b, c]);
+    expect((await admin.put('/governance/policy', { governedOps: ['update_object', 'create_relationship'] })).status).toBe(200);
+    const r1 = await architect.post('/repository/relationships', { relation: 'flow', sourceId: a, targetId: b, diagramId: d1 });
+    const r2 = await architect.post('/repository/relationships', { relation: 'flow', sourceId: b, targetId: c, diagramId: d2 });
+    expect(r1.body.routed).toBe(true);
+    expect(r2.body.routed).toBe(true);
+    expect((await architect.get(`/governance/change-sets/${r1.body.changeSetId}`)).status).toBe(200);
+    const res = await architect.del(`/diagrams/${d1}`);
+    expect(res.status).toBe(200);
+    expect(res.body.changeSetsDeleted).toEqual([r1.body.number]);
+    expect((await architect.get(`/governance/change-sets/${r1.body.changeSetId}`)).status).toBe(404);
+    // the change set of the other diagram is untouched
+    expect((await architect.get(`/governance/change-sets/${r2.body.changeSetId}`)).status).toBe(200);
+    expect((await admin.put('/governance/policy', { governedOps: ['update_object'] })).status).toBe(200);
+  });
+});

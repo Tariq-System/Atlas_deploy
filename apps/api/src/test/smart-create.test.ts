@@ -484,7 +484,7 @@ describe('deleting a proposal from the list', () => {
     expect((await admin.del('/smart-create/proposals/not-an-id')).status).toBe(404);
   });
 
-  it('keeps the change set: a proposal under review cannot be deleted, and a deleted one leaves its change set as it was', async () => {
+  it('a proposal under review cannot be deleted; once its change set is withdrawn, deleting the proposal deletes the change set too', async () => {
     const p = (await admin.post('/smart-create/proposals', input({ title: 'Nimbus Harbor Registry' }))).body;
     for (const it of p.items.filter((i: any) => i.valid && i.status === 'pending')) await admin.patch(`/smart-create/proposals/${p.id}/items/${it.id}`, { status: 'accepted' });
     const sub = await admin.post(`/smart-create/proposals/${p.id}/submit`);
@@ -496,14 +496,16 @@ describe('deleting a proposal from the list', () => {
     const blocked = await admin.del(`/smart-create/proposals/${p.id}`);
     expect(blocked.status).toBe(409);
     expect(blocked.body.code).toBe('proposal_in_progress');
-    // the change set is withdrawn: now the proposal can go, and the change set is still there with the same number
+    // the change set is withdrawn: now the proposal can go, and its change set with it
     expect((await admin.post(`/governance/change-sets/${csId}/transition`, { transition: 'withdraw', comment: 'not needed' })).status).toBe(200);
     expect((await rowOf(admin, p.id)).canDelete).toBe(true);
-    expect((await admin.del(`/smart-create/proposals/${p.id}`)).status).toBe(200);
-    const cs = (await admin.get(`/governance/change-sets/${csId}`)).body;
-    expect(cs.number).toBe(csNumber);
-    expect(cs.status).toBe('withdrawn');
-    expect(cs.items.length).toBeGreaterThan(0);
+    const del = await admin.del(`/smart-create/proposals/${p.id}`);
+    expect(del.status).toBe(200);
+    expect(del.body.changeSetsDeleted).toEqual([csNumber]);
+    expect((await admin.get(`/governance/change-sets/${csId}`)).status).toBe(404);
+    // its number is never given to another change set
+    const next = await admin.post('/governance/change-sets', { title: 'After the deleted one', description: 'A change set made after the deleted one.' });
+    expect((await admin.get(`/governance/change-sets/${next.body.id}`)).body.number).toBeGreaterThan(csNumber);
   });
 
   it('removes the record of an applied proposal but leaves everything it created and its change set', async () => {

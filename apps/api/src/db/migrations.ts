@@ -43,7 +43,7 @@ const BASE_TENANT_TABLES = [
 const DEPARTMENT_TABLES = ['departments', 'project_requests', 'request_events'] as const;
 
 /** Every table that holds organization data. */
-export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates', 'decisions', 'decision_elements', 'decision_approvals', 'decision_events', 'audit_checkpoint_retirements', 'smart_proposals'] as const;
+export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates', 'decisions', 'decision_elements', 'decision_approvals', 'decision_events', 'audit_checkpoint_retirements', 'smart_proposals', 'inventory_requests', 'inventory_items', 'inventory_events'] as const;
 
 /** Append-only tables: the application role may only read and insert. */
 export const APPEND_ONLY_TABLES = ['audit_log'] as const;
@@ -919,6 +919,84 @@ create policy tenant_isolation on smart_proposals using (org_id = app_org()) wit
 grant select, insert, update, delete on smart_proposals to bunyan_app;
 `;
 
+/** A change set made from a diagram remembers the diagram, so that deleting the diagram can delete what was proposed through it. */
+const changeSetDiagram = `
+alter table change_sets add column diagram_id uuid;
+create index change_sets_diagram_idx on change_sets(diagram_id) where diagram_id is not null;
+`;
+
+/**
+ * Service inventory (حصر الخدمات): a request from the enterprise architecture office to a department manager, the records the manager
+ * enters (staging, not yet architecture), and the events of the request. What is approved is applied to the repository in one transaction.
+ */
+const serviceInventory = `
+create table inventory_requests (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id),
+  number int not null,
+  template_type text not null check (template_type in ('DATA','EXPERIENCE','APPLICATION')),
+  template_version int not null default 1,
+  department_id uuid not null references departments(id),
+  recipient_user_id uuid not null references users(id),
+  created_by uuid not null references users(id),
+  sent_by uuid references users(id),
+  sent_at timestamptz,
+  due_at timestamptz not null,
+  instructions text,
+  status text not null default 'DRAFT' check (status in ('DRAFT','SENT','IN_PROGRESS','UNDER_REVIEW','RETURNED','APPLIED')),
+  submitted_at timestamptz,
+  submit_count int not null default 0,
+  reviewed_by uuid references users(id),
+  applied_at timestamptz,
+  no_items_reason text,
+  return_notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (org_id, number)
+);
+create index inventory_requests_status_idx on inventory_requests(org_id, status);
+create index inventory_requests_recipient_idx on inventory_requests(recipient_user_id);
+create index inventory_requests_department_idx on inventory_requests(department_id);
+
+create table inventory_items (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id),
+  request_id uuid not null references inventory_requests(id) on delete cascade,
+  position int not null default 0,
+  operation text not null check (operation in ('CREATE','LINK','UPDATE')),
+  target_object_id uuid,
+  base_version int,
+  payload jsonb not null default '{}'::jsonb,
+  applied_object_id uuid,
+  applied_ids jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index inventory_items_request_idx on inventory_items(request_id);
+
+create table inventory_events (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id),
+  request_id uuid not null references inventory_requests(id) on delete cascade,
+  actor_id uuid references users(id),
+  action text not null,
+  from_status text,
+  to_status text,
+  notes text,
+  details jsonb not null default '{}'::jsonb,
+  at timestamptz not null default now()
+);
+create index inventory_events_request_idx on inventory_events(request_id, at);
+
+alter table inventory_requests enable row level security;
+alter table inventory_items enable row level security;
+alter table inventory_events enable row level security;
+create policy tenant_isolation on inventory_requests using (org_id = app_org()) with check (org_id = app_org());
+create policy tenant_isolation on inventory_items using (org_id = app_org()) with check (org_id = app_org());
+create policy tenant_isolation on inventory_events using (org_id = app_org()) with check (org_id = app_org());
+grant select, insert, update, delete on inventory_requests, inventory_items, inventory_events to bunyan_app;
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -943,4 +1021,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 21, name: 'smart_create', sql: smartCreate },
   { version: 22, name: 'workflow_versions', sql: workflowVersions },
   { version: 23, name: 'app_meta', sql: appMeta },
+  { version: 24, name: 'change_set_diagram', sql: changeSetDiagram },
+  { version: 25, name: 'service_inventory', sql: serviceInventory },
 ];

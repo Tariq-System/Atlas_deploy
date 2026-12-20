@@ -12,6 +12,7 @@ import { GovernanceService } from '../governance/governance.service';
 import { Catalog, MetamodelService } from '../metamodel/metamodel.service';
 import { Operation, RefMap, RepositoryOps } from '../repository/repository-ops';
 import { RepositoryService } from '../repository/repository.service';
+import { deleteChangeSets } from '../governance/change-set-delete';
 
 /** The description of a new system is at most this long (the page shows a counter, the server refuses more). */
 export const MAX_DESCRIPTION = 1500;
@@ -728,21 +729,22 @@ export class SmartCreateService {
   }
 
   /**
-   * Takes a proposal out of the list for good, so that the same name can be used again. Only the proposal goes: its change set stays as it
-   * is (change sets are the record of what was reviewed, and nothing refers to the proposal), and so does everything that was created
-   * from it in the repository. A proposal whose change set is still being reviewed or approved cannot be deleted.
+   * Takes a proposal out of the list for good, so that the same name can be used again. Its change set goes with it when nobody applied it;
+   * what was created from it in the repository stays (an applied change set stays too, as the record of the approval). A proposal whose change set is still being reviewed or approved cannot be deleted.
    */
   async remove(ctx: AuthCtx, id: string) {
     if (!isUuid(id)) throw notFound('proposal_not_found');
     return this.db.tx(ctx, async (q) => {
-      const p = (await q.query('select p.id, p.number, p.title, p.status, p.created_by, cs.number as cs_number, cs.status as cs_status from smart_proposals p left join change_sets cs on cs.id = p.change_set_id where p.id = $1 for update of p', [id])).rows[0];
+      const p = (await q.query('select p.id, p.number, p.title, p.status, p.created_by, p.change_set_id, cs.number as cs_number, cs.status as cs_status from smart_proposals p left join change_sets cs on cs.id = p.change_set_id where p.id = $1 for update of p', [id])).rows[0];
       if (!p) throw notFound('proposal_not_found');
       if (p.created_by !== ctx.userId && ctx.role !== 'administrator') throw forbidden('proposal_not_author');
       const free = ['draft', 'discarded', 'applied'].includes(p.status) || (p.status === 'submitted' && ['rejected', 'withdrawn'].includes(p.cs_status));
       if (!free) throw conflict('proposal_in_progress');
       await q.query('delete from smart_proposals where id = $1', [id]);
+      // its change set goes too, unless it was applied (then what it changed is in the repository and the change set is the record of the approval)
+      const csGone = p.change_set_id && p.cs_status !== 'applied' ? await deleteChangeSets(q, this.audit, this.auth.actor(ctx), [p.change_set_id], 'proposal_deleted') : [];
       await this.audit.log(q, this.auth.actor(ctx), { action: 'smart_create.deleted', entityType: 'smart_proposal', entityId: id, details: { number: p.number, title: p.title, status: p.status, changeSetNumber: p.cs_number ?? null } });
-      return { ok: true, number: p.number, title: p.title };
+      return { ok: true, number: p.number, title: p.title, changeSetsDeleted: csGone.map((c) => c.number) };
     });
   }
 

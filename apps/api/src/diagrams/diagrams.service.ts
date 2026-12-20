@@ -8,6 +8,7 @@ import { compareNames } from '../common/names';
 import { DbService, Q, json } from '../db/db.service';
 import { badRequest, conflict, forbidden, notFound } from '../errors';
 import { RepositoryService } from '../repository/repository.service';
+import { deleteChangeSets } from '../governance/change-set-delete';
 
 export interface DiagramNode {
   objectId: string;
@@ -269,12 +270,22 @@ export class DiagramsService {
     if (!isUuid(id)) throw notFound('diagram_not_found');
     if (withElements && !can(ctx.role, 'repo.write')) throw forbidden('forbidden');
     const impact = withElements ? await this.deletionImpact(ctx, id) : null;
+    let changeSetsDeleted: number[] = [];
     await this.db.tx(ctx, async (q) => {
       const r = await q.query('delete from diagrams where id = $1 returning name', [id]);
       if (!r.rows[0]) throw notFound('diagram_not_found');
-      await this.audit.log(q, this.auth.actor(ctx), { action: 'diagram.deleted', entityType: 'diagram', entityId: id, details: { name: r.rows[0].name, withElements } });
+      // the change sets proposed through this diagram that nobody applied go with it (an applied one is history and stays)
+      const linked = (await q.query("select id from change_sets where diagram_id = $1 and status <> 'applied'", [id])).rows.map((c: any) => c.id as string);
+      const gone = await deleteChangeSets(q, this.audit, this.auth.actor(ctx), linked, 'diagram_deleted');
+      await this.audit.log(q, this.auth.actor(ctx), {
+        action: 'diagram.deleted',
+        entityType: 'diagram',
+        entityId: id,
+        details: { name: r.rows[0].name, withElements, changeSetsDeleted: gone.map((c) => Number(c.number)) },
+      });
+      changeSetsDeleted = gone.map((c) => Number(c.number));
     });
-    const out = { ok: true, deleted: [] as string[], sentForApproval: [] as string[], kept: [] as { id: string; name: string; reason: string }[] };
+    const out = { ok: true, changeSetsDeleted, deleted: [] as string[], sentForApproval: [] as string[], kept: [] as { id: string; name: string; reason: string }[] };
     if (!impact) return out;
     for (const e of impact.elements) {
       if (!e.exclusive) out.kept.push({ id: e.id, name: e.name, reason: 'shared' });

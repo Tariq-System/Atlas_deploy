@@ -61,6 +61,72 @@ export const ATTR_CLASSIFICATION: AttributeDef = {
   ],
 };
 
+/** Levels of data classification used by the inventory (stable codes, lower case in the repository). */
+export const ATTR_CLASS_LEVEL: AttributeDef = {
+  key: 'classification_level',
+  en: 'Classification level',
+  ar: 'مستوى التصنيف',
+  type: 'enum',
+  options: [opt('top_secret', 'Top secret', 'سري للغاية'), opt('secret', 'Secret', 'سري'), opt('restricted', 'Restricted', 'مقيد'), opt('public', 'Public', 'عام')],
+};
+export const ATTR_DATA_TYPE: AttributeDef = {
+  key: 'data_type',
+  en: 'Data type',
+  ar: 'نوع البيانات',
+  type: 'enum',
+  options: [opt('text', 'Text', 'نص'), opt('integer', 'Integer', 'عدد صحيح'), opt('decimal', 'Decimal', 'عدد عشري'), opt('date', 'Date', 'تاريخ'), opt('datetime', 'Date and time', 'تاريخ ووقت'), opt('boolean', 'Yes / no', 'منطقي (نعم/لا)')],
+};
+export const ATTR_APP_CATEGORY: AttributeDef = {
+  key: 'app_category',
+  en: 'Application category',
+  ar: 'تصنيف التطبيق',
+  type: 'enum',
+  options: [
+    opt('access', 'Access application', 'تطبيق الوصول'),
+    opt('core', 'Core application', 'تطبيق أساسي'),
+    opt('support', 'Supporting application', 'تطبيق داعم'),
+    opt('data', 'Data application', 'تطبيق البيانات'),
+    opt('infrastructure', 'Infrastructure application', 'تطبيق البنية التحتية'),
+    opt('security', 'Security application', 'تطبيق الأمن'),
+    opt('integration', 'Integration application', 'تطبيق التكامل'),
+  ],
+};
+export const ATTR_APP_STATUS: AttributeDef = {
+  key: 'app_status',
+  en: 'Application status',
+  ar: 'حالة التطبيق',
+  type: 'enum',
+  options: [
+    opt('under_development', 'Under development', 'تحت التطوير'),
+    opt('phase_in', 'Newly launched', 'أطلق حديثاً'),
+    opt('active', 'Active', 'نشط'),
+    opt('phase_out', 'Planned for closure', 'مخطط للإقفال'),
+    opt('retired', 'Retired', 'متوقف/مقفل'),
+  ],
+};
+/** Applications also have a "critical" level (the other types keep three). */
+export const ATTR_CRITICALITY_APP: AttributeDef = {
+  key: 'criticality',
+  en: 'Criticality',
+  ar: 'الأهمية',
+  type: 'enum',
+  options: [opt('low', 'Low', 'منخفضة'), opt('medium', 'Medium', 'متوسطة'), opt('high', 'High', 'عالية'), opt('critical', 'Critical', 'حرجة')],
+};
+export const ATTR_IMPACT: AttributeDef = {
+  key: 'expected_impact',
+  en: 'Expected impact',
+  ar: 'الأثر المتوقع',
+  type: 'enum',
+  options: [opt('low', 'Low', 'منخفض'), opt('medium', 'Medium', 'متوسط'), opt('high', 'High', 'عالي')],
+};
+export const ATTR_FEASIBILITY: AttributeDef = {
+  key: 'feasibility',
+  en: 'Feasibility',
+  ar: 'إمكانية التطبيق',
+  type: 'enum',
+  options: [opt('low', 'Low', 'منخفضة'), opt('medium', 'Medium', 'متوسطة'), opt('high', 'High', 'عالية')],
+};
+
 type Row = [key: string, layer: Layer, en: string, ar: string, archimate: string | null, attrs: AttributeDef[]];
 
 const BASIC = [ATTR_OWNER, ATTR_LIFECYCLE];
@@ -93,18 +159,21 @@ const rows: Row[] = [
   ['business_interaction', 'business', 'Business interaction', 'تفاعل أعمال', 'Business Interaction', [ATTR_OWNER]],
   ['business_event', 'business', 'Business event', 'حدث أعمال', 'Business Event', [ATTR_OWNER]],
   ['business_service', 'business', 'Business service', 'خدمة أعمال', 'Business Service', [ATTR_OWNER, ATTR_LIFECYCLE, ATTR_CRITICALITY]],
+  ['beneficiary_journey', 'business', 'Beneficiary journey', 'رحلة المستفيد', null, [ATTR_OWNER]],
+  ['journey_stage', 'business', 'Journey stage', 'مرحلة الرحلة', null, [ATTR_OWNER]],
   ['business_object', 'business', 'Business object', 'كائن أعمال', 'Business Object', [ATTR_OWNER, ATTR_CLASSIFICATION]],
   ['contract', 'business', 'Contract', 'عقد', 'Contract', [ATTR_OWNER, ATTR_VENDOR, ATTR_COST, ATTR_TARGET_DATE]],
   ['product', 'business', 'Product', 'منتج', 'Product', [ATTR_OWNER, ATTR_LIFECYCLE]],
   // Application (8)
-  ['application_component', 'application', 'Application component', 'مكوّن تطبيقي', 'Application Component', [...IT, ATTR_VENDOR, ATTR_SOURCING, ATTR_VERSION, ATTR_COMPLIANCE]],
+  ['application_component', 'application', 'Application component', 'مكوّن تطبيقي', 'Application Component', [ATTR_OWNER, ATTR_LIFECYCLE, ATTR_CRITICALITY_APP, ATTR_COST, ATTR_VENDOR, ATTR_SOURCING, ATTR_VERSION, ATTR_COMPLIANCE, ATTR_APP_CATEGORY, ATTR_APP_STATUS]],
   ['application_collaboration', 'application', 'Application collaboration', 'تعاون تطبيقي', 'Application Collaboration', [ATTR_OWNER]],
   ['application_interface', 'application', 'Application interface', 'واجهة تكامل', 'Application Interface', [ATTR_OWNER, ATTR_LIFECYCLE]],
   ['application_function', 'application', 'Application function', 'وظيفة تطبيقية', 'Application Function', [ATTR_OWNER]],
   ['application_process', 'application', 'Application process', 'عملية تطبيقية', 'Application Process', [ATTR_OWNER]],
   ['application_event', 'application', 'Application event', 'حدث تطبيقي', 'Application Event', [ATTR_OWNER]],
   ['application_service', 'application', 'Application service', 'خدمة تطبيقية', 'Application Service', [ATTR_OWNER, ATTR_LIFECYCLE]],
-  ['data_object', 'data', 'Data object', 'كيان بيانات', 'Data Object', [ATTR_OWNER, ATTR_CLASSIFICATION, ATTR_SOURCING]],
+  ['data_object', 'data', 'Data object', 'كيان بيانات', 'Data Object', [ATTR_OWNER, ATTR_CLASSIFICATION, ATTR_SOURCING, ATTR_CLASS_LEVEL]],
+  ['data_attribute', 'data', 'Data attribute', 'سمة بيانات', null, [ATTR_OWNER, ATTR_DATA_TYPE, ATTR_CLASS_LEVEL]],
   ['data_store', 'data', 'Data store', 'مخزن بيانات', 'Data Store', [ATTR_OWNER, ATTR_LIFECYCLE, ATTR_CLASSIFICATION, ATTR_SOURCING]],
   ['data_domain', 'data', 'Data domain', 'مجال بيانات', 'Data Domain', [ATTR_OWNER, ATTR_CLASSIFICATION]],
   // Technology (10)
@@ -128,6 +197,7 @@ const rows: Row[] = [
   ['implementation_event', 'implementation', 'Implementation event', 'حدث تنفيذي', 'Implementation Event', [ATTR_OWNER, ATTR_TARGET_DATE]],
   ['plateau', 'implementation', 'Plateau', 'مرحلة انتقالية', 'Plateau', [ATTR_OWNER, ATTR_TARGET_DATE]],
   ['gap', 'implementation', 'Gap', 'فجوة', 'Gap', [ATTR_OWNER, ATTR_PRIORITY]],
+  ['improvement_opportunity', 'implementation', 'Improvement opportunity', 'فرصة تحسين', null, [ATTR_OWNER, ATTR_IMPACT, ATTR_FEASIBILITY, ATTR_PRIORITY]],
   // Composite and organization (3)
   ['location', 'other', 'Location', 'موقع', 'Location', [ATTR_OWNER]],
   ['grouping', 'other', 'Grouping', 'تجميع', 'Grouping', [ATTR_OWNER]],

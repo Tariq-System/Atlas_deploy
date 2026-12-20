@@ -30,7 +30,7 @@ export interface Catalog {
 const KEY_RE = /^[a-z][a-z0-9_]{1,48}$/;
 
 /** Attributes added to the standard catalogue after the first installations: they are copied into types that already exist. */
-const ADDED_LATER = ['sourcing'];
+const ADDED_LATER = ['sourcing', 'classification_level', 'data_type', 'app_category', 'app_status', 'criticality', 'expected_impact', 'feasibility'];
 
 @Injectable()
 export class MetamodelService {
@@ -136,6 +136,9 @@ export class MetamodelService {
         viewpoints: await n('select count(*)::int as n from viewpoints'),
         definitionComponents: await n('select count(*)::int as n from definition_components'),
         templatesApplied: await n('select count(*)::int as n from applied_templates'),
+        // the relationships really drawn in the repository (the Relationships page counts these), not the rules that allow them
+        relationshipInstances: await n('select count(*)::int as n from relationships'),
+        relationshipInstancesWithoutRule: await n('select count(*)::int as n from relationships r where not exists (select 1 from relationship_types t where t.key = r.type_key)'),
       };
     });
   }
@@ -166,7 +169,8 @@ export class MetamodelService {
       }
       return (
         await q.query(
-          `select key, relation, source_type as "sourceType", target_type as "targetType", name_en as "nameEn", name_ar as "nameAr", is_standard as "isStandard", source
+          `select key, relation, source_type as "sourceType", target_type as "targetType", name_en as "nameEn", name_ar as "nameAr", is_standard as "isStandard", source,
+                  (select count(*)::int from relationships r where r.type_key = relationship_types.key) as "instanceCount"
            from relationship_types ${where.length ? 'where ' + where.join(' and ') : ''} order by relation, source_type, target_type`,
           params,
         )
@@ -202,17 +206,42 @@ export class MetamodelService {
   async templates(ctx: AuthCtx) {
     return this.db.tx(ctx, async (q) => {
       const applied = new Map((await q.query('select template_key, applied_at from applied_templates')).rows.map((r) => [r.template_key, r.applied_at]));
-      return EXTENSION_TEMPLATES.map((t) => ({
-        key: t.key,
-        nameEn: t.en,
-        nameAr: t.ar,
-        descriptionEn: t.descriptionEn,
-        descriptionAr: t.descriptionAr,
-        objectTypes: t.objectTypes.map((o) => ({ key: o.key, nameEn: o.en, nameAr: o.ar })),
-        relationshipTypeCount: t.relationshipTypes.length,
-        extraAttributeCount: t.extraAttributes.reduce((s, a) => s + a.attributes.length, 0),
-        appliedAt: applied.get(t.key) ?? null,
-      }));
+      return EXTENSION_TEMPLATES.map((t) => {
+        // what the template adds, in words, so the page can show it before it is applied
+        const names = new Map<string, { en: string; ar: string }>();
+        for (const o of OBJECT_TYPES) names.set(o.key, { en: o.en, ar: o.ar });
+        for (const o of t.objectTypes) names.set(o.key, { en: o.en, ar: o.ar });
+        const nm = (k: string) => names.get(k) ?? { en: k, ar: k };
+        return {
+          key: t.key,
+          nameEn: t.en,
+          nameAr: t.ar,
+          descriptionEn: t.descriptionEn,
+          descriptionAr: t.descriptionAr,
+          objectTypes: t.objectTypes.map((o) => ({
+            key: o.key,
+            nameEn: o.en,
+            nameAr: o.ar,
+            layer: o.layer,
+            attributes: o.attributes.map((a) => ({ key: a.key, nameEn: a.en, nameAr: a.ar, type: a.type })),
+          })),
+          relationshipTypes: t.relationshipTypes.map((r) => ({
+            relation: r.relation,
+            sourceEn: nm(r.source).en,
+            sourceAr: nm(r.source).ar,
+            targetEn: nm(r.target).en,
+            targetAr: nm(r.target).ar,
+          })),
+          extraAttributes: t.extraAttributes.map((x) => ({
+            typeEn: nm(x.type).en,
+            typeAr: nm(x.type).ar,
+            attributes: x.attributes.map((a) => ({ key: a.key, nameEn: a.en, nameAr: a.ar, type: a.type })),
+          })),
+          relationshipTypeCount: t.relationshipTypes.length,
+          extraAttributeCount: t.extraAttributes.reduce((s, a) => s + a.attributes.length, 0),
+          appliedAt: applied.get(t.key) ?? null,
+        };
+      });
     });
   }
 

@@ -91,32 +91,32 @@ function MetamodelInner() {
                 children: [
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.objectTypes'),
-                        onClick: ()=>setDetail('types'),
+                        onClick: ()=>router.push('/metamodel/explore/types'),
                         value: fmtNumber((_overview_data_objectTypes = (_overview_data = overview.data) === null || _overview_data === void 0 ? void 0 : _overview_data.objectTypes) !== null && _overview_data_objectTypes !== void 0 ? _overview_data_objectTypes : 0),
                         hint: t('mm.objectTypesHint'),
                         tone: "accent"
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.relationshipTypes'),
-                        onClick: ()=>setDetail('relationships'),
+                        onClick: ()=>router.push('/metamodel/explore/relationships'),
                         value: fmtNumber((_overview_data_relationshipTypes = (_overview_data1 = overview.data) === null || _overview_data1 === void 0 ? void 0 : _overview_data1.relationshipTypes) !== null && _overview_data_relationshipTypes !== void 0 ? _overview_data_relationshipTypes : 0),
                         hint: t('mm.relationshipTypesHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.viewpoints'),
-                        onClick: ()=>setDetail('viewpoints'),
+                        onClick: ()=>router.push('/metamodel/explore/viewpoints'),
                         value: fmtNumber((_overview_data_viewpoints = (_overview_data2 = overview.data) === null || _overview_data2 === void 0 ? void 0 : _overview_data2.viewpoints) !== null && _overview_data_viewpoints !== void 0 ? _overview_data_viewpoints : 0),
                         hint: t('mm.viewpointsHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.components'),
-                        onClick: ()=>setDetail('components'),
+                        onClick: ()=>router.push('/metamodel/explore/components'),
                         value: fmtNumber((_overview_data_definitionComponents = (_overview_data3 = overview.data) === null || _overview_data3 === void 0 ? void 0 : _overview_data3.definitionComponents) !== null && _overview_data_definitionComponents !== void 0 ? _overview_data_definitionComponents : 0),
                         hint: t('mm.componentsHint')
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.tabTemplates'),
-                        onClick: ()=>setDetail('templates'),
+                        onClick: ()=>router.push('/metamodel/explore/templates'),
                         value: fmtNumber(templates.data ? templates.data.filter((x)=>x.appliedAt).length : 0) + ' / ' + fmtNumber(templates.data ? templates.data.length : 0),
                         hint: t('mm.templatesHint')
                     })
