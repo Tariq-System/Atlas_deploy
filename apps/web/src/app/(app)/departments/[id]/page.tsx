@@ -12,6 +12,7 @@ import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { Collapsible } from '@/components/Collapsible';
 import { MoneyInput } from '@/components/MoneyInput';
+import { VoiceInput } from '@/components/VoiceInput';
 import { useI18n } from '@/i18n';
 export default function DepartmentPage() {
     const { id } = useParams();
@@ -36,6 +37,8 @@ export default function DepartmentPage() {
     const [creating, setCreating] = useState(false);
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
+    // the voice button shows only when the speech service is connected
+    const stt = useFetch('/smart-create/status');
     const [amount, setAmount] = useState('');
     const d = dept.data;
     const search = useSearchParams();
@@ -681,13 +684,21 @@ export default function DepartmentPage() {
                         /*#__PURE__*/ _jsx(Field, {
                             label: t('req.description'),
                             hint: t('req.descHint'),
-                            children: (fid)=>/*#__PURE__*/ _jsx("textarea", {
-                                    id: fid,
-                                    className: "field",
-                                    rows: 5,
-                                    value: description,
-                                    maxLength: 3000,
-                                    onChange: (e)=>setDescription(e.target.value)
+                            children: (fid)=>/*#__PURE__*/ _jsxs(_Fragment, {
+                                    children: [
+                                        /*#__PURE__*/ _jsx("textarea", {
+                                            id: fid,
+                                            className: "field",
+                                            rows: 5,
+                                            value: description,
+                                            maxLength: 3000,
+                                            onChange: (e)=>setDescription(e.target.value)
+                                        }),
+                                        stt.data && stt.data.sttEnabled ? /*#__PURE__*/ _jsx(VoiceInput, {
+                                            disabled: busy,
+                                            onText: (text)=>setDescription((cur)=>`${cur.trim()} ${text}`.trim().slice(0, 3000))
+                                        }) : null
+                                    ]
                                 })
                         }),
                         /*#__PURE__*/ _jsx(Field, {

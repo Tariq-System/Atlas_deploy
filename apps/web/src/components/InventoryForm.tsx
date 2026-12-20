@@ -14,7 +14,7 @@ export const STATUS_TONE = { DRAFT: undefined, SENT: 'info', IN_PROGRESS: 'accen
 const CLS_TONE = { M: 'danger', R: 'warning', O: undefined, C: 'info' };
 
 /** A dropdown over the repository: type to search, pick one (or many). Stores the identifiers, never free text. */
-export function RefSelect({ kind, value, onChange, multi = false, parentId, exclude = [], proposals = [], disabled, placeholder, id, invalid }) {
+export function RefSelect({ kind, value, onChange, multi = false, parentId, exclude = [], proposals = [], disabled, placeholder, id, invalid, onNew }) {
   const { t, loc } = useI18n();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -22,6 +22,11 @@ export function RefSelect({ kind, value, onChange, multi = false, parentId, excl
   const [names, setNames] = useState({});
   const box = useRef(null);
   const values = multi ? value ?? [] : value ? [value] : [];
+  // what was typed is only a search, never a value: it becomes a proposal when the person moves on without choosing
+  const typed = useRef('');
+  typed.current = q;
+  const asNew = useRef(onNew);
+  asNew.current = onNew;
 
   const label = (v) => {
     if (typeof v === 'string' && v.startsWith('item:')) return proposals.find((p) => p.value === v)?.label ?? t('inv.proposed');
@@ -54,7 +59,14 @@ export function RefSelect({ kind, value, onChange, multi = false, parentId, excl
 
   useEffect(() => {
     const off = (e) => {
-      if (box.current && !box.current.contains(e.target)) setOpen(false);
+      if (box.current && !box.current.contains(e.target)) {
+        setOpen(false);
+        const text = typed.current.trim();
+        if (text && asNew.current) {
+          asNew.current(text);
+          setQ('');
+        }
+      }
     };
     document.addEventListener('mousedown', off);
     return () => document.removeEventListener('mousedown', off);
@@ -107,6 +119,12 @@ export function RefSelect({ kind, value, onChange, multi = false, parentId, excl
               <small>{t(`inv.type.${r.typeKey}`)}</small>
             </button>
           ))}
+          {onNew && q.trim() ? (
+            <button type="button" role="option" className="inv-ref-new" onClick={() => { onNew(q.trim()); setQ(''); setOpen(false); }}>
+              <b>+ {t('inv.proposeThis', { name: q.trim() })}</b>
+              <small>{t('inv.proposed')}</small>
+            </button>
+          ) : null}
           {props.length ? <p className="inv-ref-group">{t('inv.proposedGroup')}</p> : null}
           {props.map((p) => (
             <button type="button" role="option" key={p.value} onClick={() => pick(p.value)}>
@@ -114,7 +132,7 @@ export function RefSelect({ kind, value, onChange, multi = false, parentId, excl
               <small>{t('inv.proposed')}</small>
             </button>
           ))}
-          {!shown.length && !props.length ? <p className="inv-ref-empty">{t('inv.noResults')}</p> : null}
+          {!shown.length && !props.length && !(onNew && q.trim()) ? <p className="inv-ref-empty">{t('inv.noResults')}</p> : null}
         </div>
       ) : null}
     </div>
@@ -130,7 +148,7 @@ function RefOrNew({ kind, value, onChange, parentId, disabled, forceNew, invalid
       {isNew ? (
         <input id={id} className="field" value={value?.name ?? ''} maxLength={200} disabled={disabled} onChange={(e) => onChange(e.target.value ? { name: e.target.value } : { name: '' })} placeholder={t('inv.newNamePlaceholder')} data-invalid={invalid ? '1' : undefined} />
       ) : (
-        <RefSelect id={id} kind={kind} value={value?.id ?? null} parentId={parentId} disabled={disabled} invalid={invalid} onChange={(v) => onChange(v ? { id: v } : null)} />
+        <RefSelect id={id} kind={kind} value={value?.id ?? null} parentId={parentId} disabled={disabled} invalid={invalid} onChange={(v) => onChange(v ? { id: v } : null)} onNew={(text) => onChange({ name: text })} />
       )}
       {!disabled && !forceNew ? (
         <button type="button" className="inv-link" onClick={() => onChange(isNew ? null : { name: '' })}>
@@ -363,10 +381,10 @@ export function ItemFormDialog({ request, template, enums, item, others, refs, e
         {type === 'EXPERIENCE' ? (
           <>
             <FieldRow def={def('journey_ref')} locale={locale} templateType={type} error={err('journey_ref')}>
-              <RefOrNew kind="journey" value={p.journey_ref} onChange={(v) => set({ journey_ref: v, stage_ref: null })} invalid={!!err('journey_ref')} />
+              <RefOrNew kind="journey" value={p.journey_ref} onChange={(v) => set({ journey_ref: v, ...(v?.id !== p.journey_ref?.id && p.stage_ref?.id ? { stage_ref: null } : {}) })} invalid={!!err('journey_ref')} />
             </FieldRow>
             <FieldRow def={def('stage_ref')} locale={locale} templateType={type} error={err('stage_ref')}>
-              <RefOrNew kind="stage" value={p.stage_ref} onChange={(v) => set({ stage_ref: v })} parentId={p.journey_ref?.id} forceNew={p.journey_ref?.name !== undefined} disabled={!p.journey_ref} invalid={!!err('stage_ref')} />
+              <RefOrNew kind="stage" value={p.stage_ref} onChange={(v) => set({ stage_ref: v })} parentId={p.journey_ref?.id} forceNew={!p.journey_ref?.id} invalid={!!err('stage_ref')} />
             </FieldRow>
             <FieldRow def={def('gap_description')} locale={locale} templateType={type} error={err('gap_description')} wide>
               <textarea className="field" rows={2} maxLength={1000} value={p.gap_description ?? ''} onChange={(e) => set({ gap_description: e.target.value })} />

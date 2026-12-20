@@ -7,7 +7,8 @@ import { Icon } from './ui';
 const KEY = 'bunyan_nav_closed';
 
 /** Collapsible navigation sections. The state is remembered in this browser; the section of the current page always opens. */
-export function NavTree({ sections, active, approvals, pathname, rail, t, onCollapseAll }) {
+export function NavTree({ sections, active, approvals, badges = {}, pathname, rail, t, onCollapseAll }) {
+  const countOf = (item) => (item.badge === 'approvals' ? approvals : item.badge ? badges[item.badge] ?? 0 : 0);
   const [closed, setClosed] = useState([]);
   useEffect(() => {
     try { setClosed(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* ignore */ }
@@ -28,7 +29,8 @@ export function NavTree({ sections, active, approvals, pathname, rail, t, onColl
 
   return sections.map((section) => {
     const open = rail || !closed.includes(section.label);
-    const hasBadge = section.items.some((i) => i.badge === 'approvals') && approvals > 0;
+    const hasBadge = section.items.some((i) => countOf(i) > 0);
+    const sectionCount = section.items.reduce((s, i) => s + countOf(i), 0);
     const id = 'nav-' + section.label.replace(/\W+/g, '-');
     return (
       <div className="nav-group" key={section.label} data-open={open}>
@@ -40,7 +42,7 @@ export function NavTree({ sections, active, approvals, pathname, rail, t, onColl
           onClick={() => setClosed((c) => (c.includes(section.label) ? c.filter((x) => x !== section.label) : [...c, section.label]))}
         >
           <span className="nav-section-title">{t(section.label)}</span>
-          {!open && hasBadge ? <span className="bunyan-nav-count" aria-label={String(approvals)}>{approvals}</span> : null}
+          {!open && hasBadge ? <span className="bunyan-nav-count" data-tone="warning" aria-label={String(sectionCount)}>{sectionCount}</span> : null}
           <span className="nav-chevron"><Icon name="chevron" /></span>
         </button>
         <div className="nav-items" id={id} data-open={open}>
@@ -57,7 +59,7 @@ export function NavTree({ sections, active, approvals, pathname, rail, t, onColl
                   <Icon name={item.icon} />
                   <span>{t(item.label)}</span>
                 </span>
-                {item.badge === 'approvals' && approvals > 0 ? <span className="bunyan-nav-count">{approvals}</span> : null}
+                {countOf(item) > 0 ? <span className="bunyan-nav-count" data-tone={item.badge === 'approvals' ? undefined : 'warning'} aria-label={t('nav.attention', { n: countOf(item) })}>{countOf(item)}</span> : null}
               </Link>
             ))}
           </div>

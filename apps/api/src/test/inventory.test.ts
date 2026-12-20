@@ -242,3 +242,149 @@ describe('reassigning, the field help and the audit trail', () => {
     expect(JSON.stringify(log)).toContain('inventory.applied');
   });
 });
+
+describe('review date, the whole office, deleting a request, and dictation', () => {
+  it('reflects the review date on the roadmap, in its year', async () => {
+    const rec = (await admin.get(`/inventory/recipients?departmentId=${dept.id}`)).body;
+    const base = { templateType: 'DATA', departmentId: dept.id, recipientUserId: rec[0].id, dueAt: tomorrow() };
+    expect((await admin.post('/inventory/requests', { ...base, reviewAt: '2020-01-01' })).body.code).toBe('review_date_in_past');
+    expect((await admin.post('/inventory/requests', { ...base, reviewAt: 'next year' })).body.code).toBe('invalid_review_date');
+    const r = await admin.post('/inventory/requests', { ...base, reviewAt: '2028-05-01' });
+    expect(r.status).toBe(201);
+    const road = (await architect.get('/architecture/roadmap')).body;
+    const y = road.years.find((x: any) => x.year === 2028);
+    const item = y.items.find((i: any) => i.kind === 'inventory_review' && i.href === `/inventory/${r.body.id}`);
+    expect(item).toBeTruthy();
+    expect(item.date).toBe('2028-05-01');
+    expect((await detail(admin, r.body.id)).reviewAt).toBe('2028-05-01');
+  });
+
+  it('shows every request to every member of the office, with who it waits for, and lets them filter their own', async () => {
+    const id = await sent('APPLICATION');
+    const asArchitect = (await architect.get('/inventory/requests?limit=200')).body.rows;
+    const row = asArchitect.find((x: any) => x.id === id);
+    expect(row).toBeTruthy();
+    expect(row.waitingFor).toBe('recipient');
+    expect((await architect.get(`/inventory/requests/${id}`)).status).toBe(200);
+    expect((await architect.get(`/inventory/requests/${id}`)).body.events.length).toBeGreaterThan(1);
+    const mine = (await architect.get('/inventory/requests?createdByMe=1&limit=200')).body.rows;
+    expect(mine.find((x: any) => x.id === id)).toBeUndefined();
+    expect((await admin.get('/inventory/requests?createdByMe=1&limit=200')).body.rows.find((x: any) => x.id === id)).toBeTruthy();
+    expect((await architect.get('/inventory/requests?status=SENT&limit=200')).body.rows.every((x: any) => x.status === 'SENT')).toBe(true);
+  });
+
+  it('deletes a request with its records and events, only for the office, and never gives its number again', async () => {
+    const id = await newRequest('DATA');
+    const number = (await detail(admin, id)).number;
+    expect((await manager.del(`/inventory/requests/${id}`)).status).toBe(403);
+    expect((await admin.post(`/inventory/requests/${id}/send`)).status).toBe(200);
+    await manager.post(`/inventory/requests/${id}/items`, { operation: 'CREATE', payload: { name_ar: 'سجل سيحذف' } });
+    expect((await admin.del(`/inventory/requests/${id}?withObjects=1`)).body.code).toBe('inventory_not_applied');
+    const res = await architect.del(`/inventory/requests/${id}`);
+    expect(res.status).toBe(200);
+    expect((await admin.get(`/inventory/requests/${id}`)).status).toBe(404);
+    const again = await newRequest('DATA');
+    expect((await detail(admin, again)).number).toBeGreaterThan(number);
+  });
+
+  it('deletes an applied request with what it wrote, but keeps what somebody else linked, and touches no other request', async () => {
+    const make = async (name: string) => {
+      const id = await sent('DATA');
+      await manager.post(`/inventory/requests/${id}/items`, {
+        operation: 'CREATE',
+        payload: { name_ar: name, description_ar: `وصف ${name}`, classification: 'PUBLIC', source_ref: provider, attributes: [{ attribute_name_ar: `سمة ${name}`, attribute_description: 'وصف السمة هنا', data_type: 'TEXT' }] },
+      });
+      expect((await manager.post(`/inventory/requests/${id}/submit`)).status).toBe(200);
+      expect((await architect.post(`/inventory/requests/${id}/approve`)).status).toBe(200);
+      return id;
+    };
+    const find = async (q: string, type = 'data_object') => (await admin.get('/repository/objects?q=' + encodeURIComponent(q))).body.rows.filter((o: any) => o.typeKey === type);
+    const a = await make('كيان يحذف مع طلبه');
+    const b = await make('كيان يبقى مع طلبه');
+    expect(await find('كيان يحذف مع طلبه')).toHaveLength(1);
+    // somebody links the first entity to another element after the inventory: that link is not the request's
+    const keep = (await find('كيان يحذف مع طلبه'))[0].id;
+    const other = (await architect.post('/repository/objects', { typeKey: 'data_object', name: 'Outside Entity', nameAr: 'كيان خارجي', description: 'An entity made outside the inventory.' })).body.id;
+    expect((await architect.post('/repository/relationships', { relation: 'association', sourceId: other, targetId: keep })).status).toBe(201);
+    const imp = (await admin.get(`/inventory/requests/${a}/deletion-impact`)).body;
+    expect(imp.objects.length).toBe(2);
+    expect(imp.objects.find((o: any) => o.id === keep).reason).toBe('linked_elsewhere');
+    const res = await admin.del(`/inventory/requests/${a}?withObjects=1`);
+    expect(res.status).toBe(200);
+    expect(res.body.elementsKept.map((e: any) => e.id)).toContain(keep);
+    expect((await admin.get(`/inventory/requests/${a}`)).status).toBe(404);
+    // the attribute (nobody else touched it) went; the entity somebody linked stayed, and its link too
+    expect(await find('سمة كيان يحذف مع طلبه', 'data_attribute')).toHaveLength(0);
+    expect(await find('كيان يحذف مع طلبه')).toHaveLength(1);
+    expect((await admin.get(`/repository/objects/${keep}`)).body.incoming.length).toBe(1);
+    // the other request and what it wrote are untouched
+    expect((await detail(admin, b)).status).toBe('APPLIED');
+    expect(await find('كيان يبقى مع طلبه')).toHaveLength(1);
+    expect(await find('سمة كيان يبقى مع طلبه', 'data_attribute')).toHaveLength(1);
+    // and deleting the second one with its elements takes them
+    expect((await admin.del(`/inventory/requests/${b}?withObjects=1`)).body.elementsKept).toEqual([]);
+    expect(await find('كيان يبقى مع طلبه')).toHaveLength(0);
+    expect(await find('سمة كيان يبقى مع طلبه', 'data_attribute')).toHaveLength(0);
+  });
+
+  it('lets the manager of a department use the voice button of the description, not everybody', async () => {
+    const m = await manager.post('/smart-create/transcribe?language=ar', {});
+    expect(m.status).not.toBe(403); // the speech service is not connected in the tests: 503, but the person is allowed
+    expect((await viewer.post('/smart-create/transcribe?language=ar', {})).status).toBe(403);
+    expect((await manager.get('/smart-create/status')).status).toBe(200);
+  });
+});
+
+describe('unique code, what needs me, and opportunities to build relationships', () => {
+  it('gives every request a unique code and finds it by the code', async () => {
+    const a = await newRequest('DATA');
+    const b = await newRequest('EXPERIENCE');
+    const da = await detail(admin, a);
+    const db = await detail(admin, b);
+    expect(da.code).toMatch(/^INV-\d{4}-\d{4}$/);
+    expect(db.code).not.toBe(da.code);
+    const found = (await admin.get(`/inventory/requests?q=${da.code}`)).body.rows;
+    expect(found.map((x: any) => x.id)).toEqual([a]);
+    expect((await admin.get('/inventory/requests?q=Applications')).status).toBe(200); // the search over several columns works
+  });
+
+  it('counts what waits for the manager and for each member of the office, from the database', async () => {
+    const before = (await manager.get('/inventory/attention')).body.count;
+    const id = await sent('APPLICATION');
+    const m = (await manager.get('/inventory/attention')).body;
+    expect(m.count).toBe(before + 1);
+    expect(m.items.find((x: any) => x.id === id).reason).toBe('new');
+    expect((await other.get('/inventory/attention')).body.count).toBe(0);
+    const reviewBefore = (await architect.get('/inventory/attention')).body.counts.review;
+    await manager.put(`/inventory/requests/${id}/no-items`, { reason: 'Nothing to inventory in this department.' });
+    await manager.post(`/inventory/requests/${id}/submit`);
+    const a = (await architect.get('/inventory/attention')).body;
+    expect(a.counts.review).toBe(reviewBefore + 1);
+    expect(a.items.find((x: any) => x.id === id).reason).toBe('review');
+    expect((await manager.get('/inventory/attention')).body.count).toBe(before);
+    const draft = await newRequest('DATA'); // a draft I made waits for me, not for a colleague
+    expect((await admin.get('/inventory/attention')).body.items.find((x: any) => x.id === draft).reason).toBe('draft');
+    expect((await architect.get('/inventory/attention')).body.items.find((x: any) => x.id === draft)).toBeUndefined();
+    expect((await viewer.get('/inventory/attention')).body.count).toBe(0);
+  });
+
+  it('proposes links for what an applied request wrote, only those the metamodel allows, and only for the office', async () => {
+    const app = await architect.post('/repository/objects', { typeKey: 'application_component', name: 'Employee Roster System', nameAr: 'نظام Roster Employee', description: 'Keeps the roster of employees.', attributes: { owner: 'Inventory Ops Unit' } });
+    expect(app.status).toBe(201);
+    const id = await sent('DATA');
+    await manager.post(`/inventory/requests/${id}/items`, { operation: 'CREATE', payload: { name_ar: 'Employee Roster Entity', description_ar: 'The roster of employees', classification: 'PUBLIC' } });
+    expect((await architect.post(`/inventory/requests/${id}/suggestions`)).body.code).toBe('inventory_not_applied_yet');
+    expect((await manager.post(`/inventory/requests/${id}/submit`)).status).toBe(200);
+    expect((await architect.post(`/inventory/requests/${id}/approve`)).status).toBe(200);
+    expect((await manager.post(`/inventory/requests/${id}/suggestions`)).status).toBe(403);
+    const res = (await architect.post(`/inventory/requests/${id}/suggestions`)).body;
+    expect(res.subjects).toHaveLength(1);
+    const link = res.subjects[0].links.find((l: any) => l.id === app.body.id);
+    expect(link).toMatchObject({ relation: 'access', direction: 'in' }); // an application reads the entity
+    expect(res.subjects[0].viewpoints.length).toBeGreaterThan(0);
+    // what already exists is not proposed again
+    expect((await architect.post('/repository/relationships', { relation: 'access', sourceId: app.body.id, targetId: res.subjects[0].id })).status).toBe(201);
+    const again = (await architect.post(`/inventory/requests/${id}/suggestions`)).body;
+    expect(again.subjects[0].links.find((l: any) => l.id === app.body.id && l.relation === 'access')).toBeUndefined();
+  });
+});

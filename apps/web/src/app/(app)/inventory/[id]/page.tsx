@@ -1,29 +1,14 @@
 // @ts-nocheck
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ItemFormDialog, STATUS_TONE } from '@/components/InventoryForm';
+import { InventoryTrack } from '@/components/InventoryTrack';
+import { InventorySuggestions } from '@/components/InventorySuggestions';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { useI18n } from '@/i18n';
-
-const FLOW = ['SENT', 'IN_PROGRESS', 'UNDER_REVIEW', 'APPLIED'];
-
-function Flow({ status, returned }) {
-  const { t } = useI18n();
-  const idx = status === 'DRAFT' ? -1 : status === 'RETURNED' ? 1 : FLOW.indexOf(status);
-  return (
-    <ol className="inv-flow" aria-label={t('inv.status')}>
-      {FLOW.map((s, i) => (
-        <li key={s} data-state={i < idx ? 'done' : i === idx ? 'now' : 'todo'} data-returned={returned && i === 1 ? '1' : undefined}>
-          <span>{i < idx ? '✓' : i + 1}</span>
-          <b>{t(`inv.status.${s}`)}</b>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /** What a record says, in one line. */
 function useSummary(type, refs) {
@@ -136,6 +121,9 @@ export default function InventoryRequestPage() {
   const [who, setWho] = useState('');
   const [people, setPeople] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [impact, setImpact] = useState(null);
+  const [withObjects, setWith] = useState(false);
+  const router = useRouter();
   const r = res.data;
   const type = r?.templateType;
   const tpl = lookups.data?.templates.find((x) => x.type === type);
@@ -146,6 +134,12 @@ export default function InventoryRequestPage() {
   if (!r || !tpl) return <Loading />;
   const min = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const errorsOf = (itemId) => r.errors.filter((e) => e.itemId === itemId);
+  // the name of the field in the words of the template, never its key
+  const fieldLabel = (field) => {
+    const key = field.replace(/^attributes\.\d+\./, '');
+    const d = tpl.fields.find((f) => f.key === key);
+    return d ? loc(d.label.en, d.label.ar) : key;
+  };
 
   async function run(path, body, done) {
     setBusy(true);
@@ -172,6 +166,26 @@ export default function InventoryRequestPage() {
       onError(x);
     }
   }
+  async function openDelete() {
+    try {
+      setImpact(await api(`/inventory/requests/${id}/deletion-impact`));
+      setWith(false);
+      setDialog('delete');
+    } catch (x) {
+      onError(x);
+    }
+  }
+  async function doDelete() {
+    setBusy(true);
+    try {
+      const res = await api(`/inventory/requests/${id}${withObjects ? '?withObjects=1' : ''}`, { method: 'DELETE' });
+      toast(withObjects ? t('inv.deletedWith', { n: res.number, a: res.elementsDeleted.length, b: res.elementsKept.length }) : t('inv.deletedOnly', { n: res.number }));
+      router.push('/inventory');
+    } catch (x) {
+      onError(x);
+      setBusy(false);
+    }
+  }
   async function openReassign() {
     try {
       setPeople(await api(`/inventory/recipients?departmentId=${r.departmentId}`));
@@ -187,10 +201,10 @@ export default function InventoryRequestPage() {
   return (
     <>
       <nav aria-label={t('common.breadcrumb')} className="small">
-        <Link href="/inventory">{t('inv.title')}</Link> / #{r.number}
+        <Link href="/inventory">{t('inv.title')}</Link> / {r.code}
       </nav>
       <PageHead
-        eyebrow={`#${r.number}`}
+        eyebrow={r.code}
         title={`${typeLabel} — ${loc(r.departmentNameEn, r.departmentNameAr)}`}
         lede={loc(tpl.produces.en, tpl.produces.ar)}
         actions={
@@ -200,7 +214,7 @@ export default function InventoryRequestPage() {
           </>
         }
       />
-      <Flow status={r.status} returned={r.status === 'RETURNED'} />
+      <InventoryTrack request={r} />
 
       {r.status === 'RETURNED' && r.returnNotes ? (
         <div className="banner" data-tone="warning" role="note">
@@ -216,6 +230,7 @@ export default function InventoryRequestPage() {
         <div><span>{t('inv.sentBy')}</span><b>{r.sentByName ? r.sentByName.split(',')[0] : r.createdByName.split(',')[0]}</b></div>
         <div><span>{t('inv.dueAt')}</span><b>{fmtDate(r.dueAt)}</b></div>
         <div><span>{t('inv.version')}</span><b>{fmtNumber(r.submitCount)}</b></div>
+        {r.reviewAt ? <div><span>{t('inv.reviewAt')}</span><b>{fmtDate(r.reviewAt)}</b></div> : null}
         {r.instructions ? <div className="inv-meta-wide"><span>{t('inv.instructions')}</span><p>{r.instructions}</p></div> : null}
       </section>
 
@@ -228,6 +243,7 @@ export default function InventoryRequestPage() {
         {a.review ? <Button onClick={() => setDialog('return')}>{t('inv.return')}</Button> : null}
         {a.extend ? <Button onClick={() => setDialog('extend')}>{t('inv.extend')}</Button> : null}
         {a.reassign ? <Button onClick={openReassign}>{t('inv.reassign')}</Button> : null}
+        {a.delete ? <Button variant="danger" onClick={openDelete}><Icon name="trash" /> {t('inv.delete')}</Button> : null}
       </div>
       {a.fill && r.errors.length > 0 ? <p className="inv-hint">{t('inv.fixBeforeSubmit', { n: fmtNumber(new Set(r.errors.map((e) => e.itemId)).size) })}</p> : null}
       {a.review && r.errors.length > 0 ? <p className="inv-hint">{t('inv.reviewErrors')}</p> : null}
@@ -260,7 +276,7 @@ export default function InventoryRequestPage() {
                 <ItemBody it={it} type={type} refs={r.refs} enums={enums} tpl={tpl} />
                 {errs.length ? (
                   <ul className="inv-item-errors">
-                    {errs.map((e, k) => <li key={k}><code>{e.field.replace('attributes.', '').replace(/^\d+\./, '')}</code> {t(`inv.err.${e.code}`)}</li>)}
+                    {errs.map((e, k) => <li key={k}><b>{fieldLabel(e.field)}</b>: {t(`inv.err.${e.code}`)}</li>)}
                   </ul>
                 ) : null}
                 {r.status === 'APPLIED' && it.appliedIds?.length ? (
@@ -273,6 +289,8 @@ export default function InventoryRequestPage() {
           })}
         </ul>
       )}
+
+      {a.suggest ? <InventorySuggestions requestId={id} /> : null}
 
       <h2 className="inv-h2">{t('inv.history')}</h2>
       <ol className="inv-events">
@@ -322,6 +340,31 @@ export default function InventoryRequestPage() {
         <Dialog title={t('inv.extend')} onClose={() => setDialog(null)} actions={<><Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !date} onClick={() => run('/extend', { dueAt: date, note: text }, t('inv.extended'))}>{t('inv.extend')}</Button></>}>
           <Field label={t('inv.newDue')}>{(fid) => <input id={fid} type="date" className="field" min={min} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
           <Field label={t('inv.extendNote')}>{(fid) => <input id={fid} className="field" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />}</Field>
+        </Dialog>
+      ) : null}
+      {dialog === 'delete' && impact ? (
+        <Dialog
+          title={t('inv.delete')}
+          onClose={() => setDialog(null)}
+          actions={<><Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button><Button variant="danger" disabled={busy} onClick={doDelete}><Icon name="trash" /> {t('inv.deleteConfirm')}</Button></>}
+        >
+          <p>{t('inv.deleteBody', { n: impact.number, records: fmtNumber(impact.records) })}</p>
+          {impact.status === 'APPLIED' && impact.objects.length > 0 ? (
+            <>
+              <label className="inv-check">
+                <input type="checkbox" checked={withObjects} onChange={(e) => setWith(e.target.checked)} /> {t('inv.deleteWithObjects', { n: fmtNumber(impact.objects.filter((o) => o.removable).length) })}
+              </label>
+              <p className="inv-hint">{t('inv.deleteWithNote')}</p>
+              <ul className="inv-impact">
+                {impact.objects.map((o) => (
+                  <li key={o.id} data-keep={o.removable ? undefined : '1'}>
+                    <b>{loc(o.name, o.nameAr)}</b> <small>{t(`inv.type.${o.typeKey}`)}</small>
+                    {o.removable ? <Badge tone={withObjects ? 'danger' : undefined}>{withObjects ? t('inv.willDelete') : t('inv.canDelete')}</Badge> : <Badge tone="success">{t(`inv.keepWhy.${o.reason}`)}</Badge>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : impact.status === 'APPLIED' ? <p className="inv-hint">{t('inv.deleteNothingWritten')}</p> : null}
         </Dialog>
       ) : null}
       {dialog === 'reassign' ? (

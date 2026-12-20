@@ -97,6 +97,15 @@ export class ArchitectureService {
       // the review date of an architecture decision: it counts in the year of that date, beside the other dated work
       const reviews = (await q.query("select id, number, title, status, to_char(revisit_date, 'YYYY-MM-DD') as date, extract(year from revisit_date)::int as y, revisit_date <= current_date as due from decisions where revisit_date is not null and status in ('draft','in_review','approved','implemented','verified')")).rows as any[];
       for (const d of reviews) items.push({ year: d.y, kind: 'decision_review', title: `ADR-${String(d.number).padStart(4, '0')} ${d.title}`, titleAr: null, href: `/decisions/${d.id}`, note: d.status, date: d.date, due: Boolean(d.due) && ['approved', 'implemented', 'verified'].includes(d.status) });
+      // the review date of an inventory request counts in its year, beside the other dated work
+      const inv = (
+        await q.query(
+          `select r.id, r.number, r.status, to_char(r.review_at, 'YYYY-MM-DD') as date, extract(year from r.review_at)::int as y, r.review_at <= current_date and r.status <> 'APPLIED' as due,
+                  d.name_en as "deptEn", d.name_ar as "deptAr"
+           from inventory_requests r join departments d on d.id = r.department_id where r.review_at is not null`,
+        )
+      ).rows as any[];
+      for (const r of inv) items.push({ year: r.y, kind: 'inventory_review', title: `Service inventory #${r.number} — ${r.deptEn}`, titleAr: `حصر الخدمات #${r.number} — ${r.deptAr}`, href: `/inventory/${r.id}`, note: r.status, date: r.date, due: r.due });
       const now = new Date().getFullYear();
       const years = new Set<number>([now, now + 1, now + 2]);
       for (const i of items) years.add(i.year);

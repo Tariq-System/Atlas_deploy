@@ -5,7 +5,7 @@ import { useFetch } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/i18n';
 
-const KIND_TONE: Record<string, string> = { project: 'brand', license_expiry: 'danger', license_payment: 'warning', element: 'accent', decision_review: 'info' };
+const KIND_TONE: Record<string, string> = { project: 'brand', license_expiry: 'danger', license_payment: 'warning', element: 'accent', decision_review: 'info', inventory_review: 'accent' };
 
 /**
  * The roadmap by year (waves): the current situation and what is planned. Each year lists, by title only, the projects that run in
@@ -35,8 +35,17 @@ export default function RoadmapPage() {
                   {y.items.map((i: any, k: number) => (
                     <li key={`${i.kind}-${i.href}-${k}`}>
                       <Badge tone={KIND_TONE[i.kind]}>{i.kind === 'element' ? typeName(i.note) : t(`roadmap.kind.${i.kind}`)}</Badge>{' '}
-                      <Link href={i.href}>{i.kind === 'element' ? loc(i.title, i.titleAr) : i.title}</Link>
+                      <Link href={i.href}>{i.kind === 'element' || i.kind === 'inventory_review' ? loc(i.title, i.titleAr) : i.title}</Link>
                       {i.kind === 'project' && i.note ? <span className="small muted"> · {t(`roadmap.note.${i.note}`)}</span> : null}
+                      {i.kind === 'inventory_review' ? (
+                        <span className="small muted">
+                          {' · '}
+                          {t('roadmap.review.on', { date: fmtDate(i.date) })}
+                          {' · '}
+                          {t(`inv.status.${i.note}`)}
+                          {i.due ? <> {' '}<Badge tone="danger">{t('roadmap.review.due')}</Badge></> : null}
+                        </span>
+                      ) : null}
                       {i.kind === 'decision_review' ? (
                         <span className="small muted">
                           {' · '}

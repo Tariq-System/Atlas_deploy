@@ -14,6 +14,7 @@ import { NotificationBell } from './NotificationBell';
 import { Assistant } from './Assistant';
 import { VersionFooter } from './VersionFooter';
 import { RequestAttention } from './RequestAttention';
+import { InventoryAttention } from './InventoryAttention';
 import { NavTree } from './NavTree';
 import { CommandPalette } from './CommandPalette';
 const NAV = [
@@ -97,7 +98,8 @@ const NAV = [
                 href: '/inventory',
                 label: 'nav.inventory',
                 icon: 'inbox',
-                permission: 'inventory.manage'
+                permission: 'inventory.manage',
+                badge: 'inventory'
             }
         ]
     },
@@ -149,7 +151,8 @@ const NAV = [
             {
                 href: '/requests',
                 label: 'nav.requests',
-                icon: 'inbox'
+                icon: 'inbox',
+                badge: 'requests'
             },
             {
                 href: '/supervision',
@@ -171,7 +174,8 @@ const NAV = [
                 href: '/inventory',
                 label: 'nav.inventory',
                 icon: 'inbox',
-                permission: 'inventory.fill'
+                permission: 'inventory.fill',
+                badge: 'inventory'
             }
         ]
     },
@@ -225,6 +229,23 @@ export function Shell(param) {
     const me = useFetch('/auth/me');
     // a department manager has no repository or governance: nothing to ask for
     const inbox = useFetch(me.data && me.data.permissions.includes('repo.read') ? '/governance/inbox' : null);
+    // what waits for this person on a service: the number shows on the item of the menu (inventory requests, project requests)
+    const invAttn = useFetch(me.data && me.data.permissions.some((p)=>p.startsWith('inventory.')) ? '/inventory/attention' : null);
+    const reqAttn = useFetch(me.data ? '/requests/attention' : null);
+    useEffect(()=>{
+        if (!me.data) return;
+        invAttn.reload();
+        reqAttn.reload();
+    }, [
+        pathname
+    ]);
+    useEffect(()=>{
+        const id = setInterval(()=>{
+            invAttn.reload();
+            reqAttn.reload();
+        }, 60000);
+        return ()=>clearInterval(id);
+    }, []);
     const main = useRef(null);
     useEffect(()=>setOpen(false), [
         pathname
@@ -246,6 +267,11 @@ export function Shell(param) {
     const user = me.data;
     var _inbox_data_awaitingMe_length;
     const approvals = (_inbox_data_awaitingMe_length = (_inbox_data = inbox.data) === null || _inbox_data === void 0 ? void 0 : _inbox_data.awaitingMe.length) !== null && _inbox_data_awaitingMe_length !== void 0 ? _inbox_data_awaitingMe_length : 0;
+    const ra = reqAttn.data;
+    const badges = {
+        inventory: invAttn.data ? invAttn.data.count : 0,
+        requests: ra ? (ra.awaitingAdvice?.count ?? 0) + (ra.autoRejected?.count ?? 0) + (ra.needsClarification?.count ?? 0) : 0
+    };
     const bleed = BLEED.test(pathname);
     const matches = (item)=>item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/');
     // when two items match (for example /repository and /repository/quality), the most specific one is the active page
@@ -326,6 +352,7 @@ export function Shell(param) {
                                     sections: visible,
                                     active: active,
                                     approvals: approvals,
+                                    badges: badges,
                                     pathname: pathname,
                                     rail: rail,
                                     t: t,
@@ -492,6 +519,7 @@ export function Shell(param) {
                                 children: /*#__PURE__*/ _jsxs(CatalogProvider, {
                                     children: [
                                         bleed ? null : /*#__PURE__*/ _jsx(RequestAttention, {}),
+                                        bleed || !user.permissions.some((p)=>p.startsWith('inventory.')) ? null : /*#__PURE__*/ _jsx(InventoryAttention, {}),
                                         children,
                                         bleed ? null : /*#__PURE__*/ _jsx(VersionFooter, {})
                                     ]

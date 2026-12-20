@@ -3,7 +3,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCtx } from '../common/auth-context';
 import { AppConfig, CONFIG } from '../config';
-import { badGateway, badRequest, unavailable } from '../errors';
+import { badGateway, badRequest, forbidden, unavailable } from '../errors';
 
 /** Languages the voice button offers; Deepgram's Nova-3 model covers all three. */
 export const STT_LANGUAGES = ['ar', 'en', 'fr'] as const;
@@ -29,6 +29,8 @@ export class SttService {
   }
 
   async transcribe(ctx: AuthCtx, audio: unknown, contentType: string | undefined, language: string | undefined): Promise<{ text: string; language: string; seconds: number | null }> {
+    // the manager of a department dictates the description of a project request: the voice button is not only for Smart create
+    if (!this.auth.allows(ctx.role, ctx.username, 'changeset.create') && !this.auth.allows(ctx.role, ctx.username, 'dept.request')) throw forbidden('forbidden');
     if (!this.enabled) throw unavailable('stt_off');
     const lang = (STT_LANGUAGES as readonly string[]).includes(String(language)) ? String(language) : 'ar';
     if (!Buffer.isBuffer(audio) || audio.length === 0) throw badRequest('audio_empty');

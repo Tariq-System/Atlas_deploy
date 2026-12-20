@@ -43,12 +43,13 @@ export class InventoryController {
     @Query('template') template?: string,
     @Query('department') department?: string,
     @Query('mine') mine?: string,
+    @Query('createdByMe') createdByMe?: string,
     @Query('q') q?: string,
     @Query('overdue') overdue?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
-    return this.inv.list(ctx, { status, template, department, mine: mine === 'true' || mine === '1', q, overdue: overdue === 'true' || overdue === '1', limit: Number(limit), offset: Number(offset) });
+    return this.inv.list(ctx, { status, template, department, mine: mine === 'true' || mine === '1', createdByMe: createdByMe === 'true' || createdByMe === '1', q, overdue: overdue === 'true' || overdue === '1', limit: Number(limit), offset: Number(offset) });
   }
 
   @Authenticated()
@@ -67,6 +68,33 @@ export class InventoryController {
   @Patch('requests/:id')
   update(@Auth() ctx: AuthCtx, @Param('id') id: string, @Body() body: any) {
     return this.inv.update(ctx, id, body ?? {});
+  }
+
+  /** What waits for the caller: the count for the menu and the rows of the follow-up board. */
+  @Authenticated()
+  @Get('attention')
+  attention(@Auth() ctx: AuthCtx) {
+    return this.inv.attention(ctx);
+  }
+
+  @Authenticated()
+  @Post('requests/:id/suggestions')
+  @HttpCode(200)
+  suggestions(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.inv.suggestions(ctx, id);
+  }
+
+  @Authenticated()
+  @Get('requests/:id/deletion-impact')
+  deletionImpact(@Auth() ctx: AuthCtx, @Param('id') id: string) {
+    return this.inv.deletionImpact(ctx, id);
+  }
+
+  @Authenticated()
+  @Delete('requests/:id')
+  @HttpCode(200)
+  remove(@Auth() ctx: AuthCtx, @Param('id') id: string, @Query('withObjects') withObjects?: string) {
+    return this.inv.remove(ctx, id, withObjects === 'true' || withObjects === '1');
   }
 
   @Authenticated()

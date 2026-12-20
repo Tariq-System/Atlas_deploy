@@ -997,6 +997,20 @@ create policy tenant_isolation on inventory_events using (org_id = app_org()) wi
 grant select, insert, update, delete on inventory_requests, inventory_items, inventory_events to bunyan_app;
 `;
 
+/** The review date of an inventory request: it shows on the roadmap in its year. */
+const inventoryReviewDate = `
+alter table inventory_requests add column review_at date;
+create index inventory_requests_review_idx on inventory_requests(review_at) where review_at is not null;
+`;
+
+/** Every inventory request has a unique code written when it is created (INV-2026-0005); the number alone repeats across years of work. */
+const inventoryCode = `
+alter table inventory_requests add column code text;
+update inventory_requests set code = 'INV-' || to_char(created_at, 'YYYY') || '-' || lpad(number::text, 4, '0');
+alter table inventory_requests alter column code set not null;
+create unique index inventory_requests_code_idx on inventory_requests(org_id, code);
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -1023,4 +1037,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 23, name: 'app_meta', sql: appMeta },
   { version: 24, name: 'change_set_diagram', sql: changeSetDiagram },
   { version: 25, name: 'service_inventory', sql: serviceInventory },
+  { version: 26, name: 'inventory_review_date', sql: inventoryReviewDate },
+  { version: 27, name: 'inventory_code', sql: inventoryCode },
 ];

@@ -19,6 +19,7 @@ function NewRequestDialog({ templates, onClose, onCreated }) {
   const [dept, setDept] = useState('');
   const [recipient, setRecipient] = useState('');
   const [due, setDue] = useState('');
+  const [review, setReview] = useState('');
   const [instructions, setInstructions] = useState('');
   const [recipients, setRecipients] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -38,7 +39,7 @@ function NewRequestDialog({ templates, onClose, onCreated }) {
     e.preventDefault();
     setSaving(true);
     try {
-      const r = await api('/inventory/requests', { method: 'POST', body: { templateType: type, departmentId: dept, recipientUserId: recipient, dueAt: due, instructions } });
+      const r = await api('/inventory/requests', { method: 'POST', body: { templateType: type, departmentId: dept, recipientUserId: recipient, dueAt: due, reviewAt: review || undefined, instructions } });
       onCreated(r);
     } catch (x) {
       onError(x);
@@ -96,6 +97,9 @@ function NewRequestDialog({ templates, onClose, onCreated }) {
         <Field label={t('inv.dueAt')} hint={t('inv.dueHint')}>
           {(id) => <input id={id} type="date" className="field" min={min} value={due} onChange={(e) => setDue(e.target.value)} />}
         </Field>
+        <Field label={t('inv.reviewAt')} hint={t('inv.reviewAtHint')}>
+          {(id) => <input id={id} type="date" className="field" min={min} value={review} onChange={(e) => setReview(e.target.value)} />}
+        </Field>
         <Field label={t('inv.instructions')} hint={t('inv.instructionsHint')}>
           {(id) => <textarea id={id} className="field" rows={3} maxLength={2000} value={instructions} onChange={(e) => setInstructions(e.target.value)} />}
         </Field>
@@ -112,10 +116,11 @@ export default function InventoryPage() {
   const [status, setStatus] = useState('');
   const [template, setTemplate] = useState('');
   const [overdue, setOverdue] = useState(false);
+  const [createdByMe, setCreatedByMe] = useState(false);
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   const lookups = useFetch('/inventory/lookups');
-  const list = useFetch(`/inventory/requests?${new URLSearchParams({ ...(status && { status }), ...(template && { template }), ...(overdue && { overdue: '1' }), ...(q && { q }) })}`);
+  const list = useFetch(`/inventory/requests?${new URLSearchParams({ ...(status && { status }), ...(template && { template }), ...(overdue && { overdue: '1' }), ...(createdByMe && { createdByMe: '1' }), ...(q && { q }) })}`);
   const manage = me.permissions.includes('inventory.manage');
   const templates = lookups.data?.templates ?? [];
   const tname = (type) => {
@@ -166,6 +171,7 @@ export default function InventoryPage() {
           {(lookups.data?.statuses ?? []).map((s) => <option key={s} value={s}>{t(`inv.status.${s}`)}</option>)}
         </select>
         <label className="inv-check"><input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} /> {t('inv.onlyOverdue')}</label>
+        {manage ? <label className="inv-check"><input type="checkbox" checked={createdByMe} onChange={(e) => setCreatedByMe(e.target.checked)} /> {t('inv.createdByMe')}</label> : null}
       </div>
       <ErrorBox error={list.error} onRetry={list.reload} />
       {list.loading && !list.data ? <Loading /> : null}
@@ -181,19 +187,25 @@ export default function InventoryPage() {
                 <th scope="col">{t('inv.department')}</th>
                 <th scope="col">{t('inv.recipient')}</th>
                 <th scope="col">{t('inv.dueAt')}</th>
+                <th scope="col">{t('inv.reviewAt')}</th>
                 <th scope="col">{t('inv.records')}</th>
+                {manage ? <th scope="col">{t('inv.createdBy')}</th> : null}
+                <th scope="col">{t('inv.waitingFor')}</th>
                 <th scope="col">{t('inv.status')}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><Link href={`/inventory/${r.id}`}>#{r.number}</Link></td>
+                  <td><Link href={`/inventory/${r.id}`}>{r.code}</Link></td>
                   <td>{tname(r.templateType)}</td>
                   <td>{loc(r.departmentNameEn, r.departmentNameAr)}</td>
                   <td>{r.recipientName.split(',')[0]}</td>
                   <td>{fmtDate(r.dueAt)} {r.overdue ? <Badge tone="danger">{t('inv.overdue')}</Badge> : null}</td>
+                  <td>{r.reviewAt ? fmtDate(r.reviewAt) : <span className="muted">—</span>}</td>
                   <td>{fmtNumber(r.itemCount)}</td>
+                  {manage ? <td>{r.createdByName.split(',')[0]}</td> : null}
+                  <td>{r.waitingFor ? (r.waitingFor === 'recipient' ? r.recipientName.split(',')[0] : t(`inv.track.who.${r.waitingFor}`)) : <span className="muted">—</span>}</td>
                   <td><Badge tone={STATUS_TONE[r.status]}>{t(`inv.status.${r.status}`)}</Badge></td>
                 </tr>
               ))}

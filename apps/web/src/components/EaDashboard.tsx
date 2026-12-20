@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Empty, ErrorBox, Loading } from '@/components/ui';
 import { useCatalog } from '@/lib/catalog';
 import { useFetch } from '@/lib/api';
+import { InventoryFollowUp } from '@/components/InventoryFollowUp';
 import { useI18n } from '@/i18n';
 
 type Bucket = 'all' | 'overdue' | 'attention' | 'onTrack' | 'done';
@@ -97,6 +98,8 @@ export function EaDashboard() {
           {t('ea.refresh')}
         </button>
       </header>
+
+      <InventoryFollowUp />
 
       <div className="ea-kpis" role="group" aria-label={t('ea.projects')}>
         {BUCKETS.map((b) => (
