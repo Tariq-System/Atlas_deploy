@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge, Empty, ErrorBox, Icon, Loading, PageHead } from '@/components/ui';
 import { useFetch } from '@/lib/api';
+import { ViewpointGaps } from '@/components/ViewpointGaps';
 import { useI18n } from '@/i18n';
 
 /**
@@ -671,6 +672,7 @@ function CoverageView({ kind, path }: { kind: 'viewpoints' | 'components'; path:
   const [group, setGroup] = useState('');
   const [state, setState] = useState('all');
   const [q, setQ] = useState('');
+  const [showGaps, setShowGaps] = useState(true);
   const data = res.data;
   const groupKey = kind === 'viewpoints' ? 'origin' : 'domain';
   if (res.error) return <ErrorBox error={res.error} onRetry={res.reload} />;
@@ -708,7 +710,14 @@ function CoverageView({ kind, path }: { kind: 'viewpoints' | 'components'; path:
             <Stat label={t('mx.cov.objects')} value={data.reduce((s, x) => s + (x.instanceCount ?? 0), 0)} />
           </>
         }
-      />
+      >
+        {kind === 'viewpoints' && gaps.length > 0 ? (
+          <button type="button" className="bunyan-btn" data-variant="primary" aria-expanded={showGaps} onClick={() => setShowGaps((v) => !v)}>
+            <Icon name="flow" /> {t('mm.gapsOpen')} ({fmtNumber(gaps.length)})
+          </button>
+        ) : null}
+      </Hero>
+      {kind === 'viewpoints' && showGaps ? <ViewpointGaps onClose={() => setShowGaps(false)} onChanged={res.reload} /> : null}
       <div className="mx-grid">
         <Panel title={t('mx.cov.donut')} hint={t(`mx.${kind}.donutHint`)}>
           <div className="mx-split">

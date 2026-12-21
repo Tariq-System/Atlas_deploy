@@ -1,14 +1,16 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { AuthCtx, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
 import { DbService } from '../db/db.service';
 import { MetamodelService } from './metamodel.service';
+import { GapFixService } from './gap-fix.service';
 
 @Controller('metamodel')
 export class MetamodelController {
   constructor(
     private readonly mm: MetamodelService,
     private readonly db: DbService,
+    private readonly gaps: GapFixService,
   ) {}
 
   @RequirePermission('metamodel.manage')
@@ -123,6 +125,29 @@ export class MetamodelController {
   @Get('viewpoints')
   viewpoints(@Auth() ctx: AuthCtx) {
     return this.mm.viewpoints(ctx);
+  }
+
+  /** The types the viewpoints need and the repository does not have (the gaps), with the viewpoints that need each. */
+  @RequirePermission('repo.read')
+  @Get('viewpoint-gaps')
+  viewpointGaps(@Auth() ctx: AuthCtx, @Query('viewpoint') viewpoint?: string) {
+    return this.gaps.missing(ctx, viewpoint);
+  }
+
+  /** The model drafts the missing objects when the repository shows they exist. Nothing is saved. */
+  @RequirePermission('changeset.create')
+  @Post('viewpoint-gaps/suggest')
+  @HttpCode(200)
+  suggestGaps(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.gaps.suggest(ctx, body ?? {});
+  }
+
+  /** The accepted drafts become one change set, sent for approval. */
+  @RequirePermission('changeset.create')
+  @Post('viewpoint-gaps/apply')
+  @HttpCode(200)
+  applyGaps(@Auth() ctx: AuthCtx, @Body() body: any) {
+    return this.gaps.apply(ctx, body ?? {});
   }
 
   @RequirePermission('repo.read')

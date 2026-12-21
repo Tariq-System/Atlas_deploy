@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { useI18n } from '@/i18n';
 
 /**
- * The form of one record of the service inventory. It is drawn from the definition of the template that the server gives (labels,
+ * The form of one record of the current-state inventory. It is drawn from the definition of the template that the server gives (labels,
  * classes M/R/O/C, closed lists, help text), so the form and the server never disagree about what a field is.
  */
 

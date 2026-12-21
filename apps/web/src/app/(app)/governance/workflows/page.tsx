@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Badge, Button, Dialog, ErrorBox, Field, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
+import { Badge, Button, ErrorBox, Loading, PageHead, useErrorToast, useToast } from '@/components/ui';
 import { api, useFetch } from '@/lib/api';
 import { WorkflowsHelp } from '@/components/WorkflowsHelp';
 import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
 
-/** The workflows of the organization: what each one does, its versions, and the ways to make a new one or a new version. */
+/** The workflows of the organization: what each one does, its versions, and and a new version of each. */
 export default function WorkflowsPage() {
   const { t, loc, fmtNumber } = useI18n();
   const { can } = useMe();
@@ -17,7 +17,6 @@ export default function WorkflowsPage() {
   const router = useRouter();
   const onError = useErrorToast();
   const list = useFetch('/governance/workflows');
-  const [create, setCreate] = useState(null); // { from, key, en, ar }
   const [busy, setBusy] = useState(false);
   const manage = can('workflow.manage');
   const rows = list.data ?? [];
@@ -41,17 +40,6 @@ export default function WorkflowsPage() {
       setBusy(false);
     }
   }
-  async function submitCreate() {
-    setBusy(true);
-    try {
-      const r = await api('/governance/workflows', { method: 'POST', body: create });
-      router.push(`/governance/workflows/${r.key}`);
-    } catch (e) {
-      onError(e);
-      setBusy(false);
-    }
-  }
-
   return (
     <>
       <PageHead
@@ -59,13 +47,6 @@ export default function WorkflowsPage() {
         eyebrow={t('nav.sec.governance')}
         title={t('wf.title')}
         lede={t('wf.lede')}
-        actions={
-          manage ? (
-            <Button variant="primary" onClick={() => setCreate({ from: 'standard_change', key: '', en: '', ar: '' })}>
-              {t('wfe.new')}
-            </Button>
-          ) : null
-        }
       />
       <WorkflowsHelp />
       <ErrorBox error={list.error} onRetry={list.reload} />
@@ -113,11 +94,6 @@ export default function WorkflowsPage() {
                   {t('wfe.newVersion')}
                 </Button>
               ) : null}
-              {manage ? (
-                <Button size="sm" onClick={() => setCreate({ from: w.key, key: '', en: '', ar: '' })}>
-                  {t('wfe.clone')}
-                </Button>
-              ) : null}
               {manage && w.status === 'published' && !w.isDefault ? (
                 <Button size="sm" onClick={() => toggle(w.key, !w.enabled)}>
                   {w.enabled ? t('wf.disable') : t('wf.enable')}
@@ -129,39 +105,6 @@ export default function WorkflowsPage() {
         ))}
       </div>
 
-      {create ? (
-        <Dialog
-          title={t('wfe.new')}
-          onClose={() => setCreate(null)}
-          actions={
-            <Button variant="primary" disabled={busy || !create.key.trim() || !create.en.trim() || !create.ar.trim()} onClick={submitCreate}>
-              {t('wfe.createDraft')}
-            </Button>
-          }
-        >
-          <div style={{ display: 'grid', gap: 12 }}>
-            <p className="small">{t('wfe.new.hint')}</p>
-            <Field label={t('wfe.from')}>
-              {(id) => (
-                <select id={id} className="field" value={create.from} onChange={(e) => setCreate({ ...create, from: e.target.value })}>
-                  {rows
-                    .filter((w) => w.status === 'published')
-                    .map((w) => (
-                      <option key={w.key} value={w.key}>
-                        {loc(w.en, w.ar)}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </Field>
-            <Field label={t('wfe.key')} hint={t('wfe.key.hint')}>
-              {(id) => <input id={id} className="field" dir="ltr" value={create.key} maxLength={40} onChange={(e) => setCreate({ ...create, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} />}
-            </Field>
-            <Field label={t('wfe.nameAr')}>{(id) => <input id={id} className="field" value={create.ar} maxLength={100} onChange={(e) => setCreate({ ...create, ar: e.target.value })} />}</Field>
-            <Field label={t('wfe.nameEn')}>{(id) => <input id={id} className="field" dir="ltr" value={create.en} maxLength={100} onChange={(e) => setCreate({ ...create, en: e.target.value })} />}</Field>
-          </div>
-        </Dialog>
-      ) : null}
     </>
   );
 }

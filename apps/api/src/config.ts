@@ -86,8 +86,8 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     schedulerEnabled: process.env.BUNYAN_SCHEDULER !== 'off',
     schedulerMinutes: num(process.env.BUNYAN_SCHEDULER_MINUTES, 15),
     checkpointHours: num(process.env.BUNYAN_CHECKPOINT_HOURS, 24),
-    backupHours: num(process.env.BUNYAN_BACKUP_HOURS, 24),
-    backupKeep: num(process.env.BUNYAN_BACKUP_KEEP, 7),
+    backupHours: num(process.env.BUNYAN_BACKUP_HOURS, 12),
+    backupKeep: num(process.env.BUNYAN_BACKUP_KEEP, 14),
     structureEditors: process.env.BUNYAN_STRUCTURE_EDITORS
       ? process.env.BUNYAN_STRUCTURE_EDITORS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
       : process.env.BUNYAN_ORG_STRUCTURE === 'off'

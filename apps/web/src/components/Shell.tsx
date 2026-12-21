@@ -33,11 +33,6 @@ const NAV = [
                 label: 'nav.services',
                 icon: 'grid',
                 permission: 'repo.read'
-            },
-            {
-                href: '/guide',
-                label: 'nav.guide',
-                icon: 'compass'
             }
         ]
     },
@@ -49,6 +44,11 @@ const NAV = [
                 href: '/repository',
                 label: 'nav.repository',
                 icon: 'layers'
+            },
+            {
+                href: '/smart-create',
+                label: 'nav.smartCreate',
+                icon: 'clipboard'
             },
             {
                 href: '/repository/quality',
@@ -89,11 +89,6 @@ const NAV = [
                 href: '/roadmap',
                 label: 'nav.roadmap',
                 icon: 'flow'
-            },
-            {
-                href: '/smart-create',
-                label: 'nav.smartCreate',
-                icon: 'clipboard'
             },
             {
                 href: '/inventory',
@@ -200,6 +195,16 @@ const NAV = [
                 label: 'nav.backups',
                 icon: 'save',
                 permission: 'backups.manage'
+            }
+        ]
+    },
+    {
+        label: 'nav.sec.help',
+        items: [
+            {
+                href: '/guide',
+                label: 'nav.guide',
+                icon: 'compass'
             }
         ]
     }

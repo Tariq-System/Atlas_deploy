@@ -1,5 +1,5 @@
 /**
- * The three templates of the service inventory (حصر الخدمات): their fields (at most eight each), the closed lists, and the help text
+ * The three templates of the current-state inventory (حصر الوضع الراهن): their fields (at most eight each), the closed lists, and the help text
  * that explains every field. The web interface draws its forms from this definition and the server validates against the same one,
  * so a value that the form cannot offer is refused when it is sent straight to the API too.
  */

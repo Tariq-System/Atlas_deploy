@@ -1,11 +1,15 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { AuthCtx, Authenticated, RequirePermission } from '../common/auth-context';
 import { Auth } from '../common/decorators';
+import { AuditService } from '../audit/audit.service';
 import { GovernanceService } from './governance.service';
 
 @Controller('governance')
 export class GovernanceController {
-  constructor(private readonly gov: GovernanceService) {}
+  constructor(
+    private readonly gov: GovernanceService,
+    private readonly audit: AuditService,
+  ) {}
 
   @RequirePermission('repo.read')
   @Get('policy')
@@ -81,6 +85,13 @@ export class GovernanceController {
   @Get('inbox')
   inbox(@Auth() ctx: AuthCtx) {
     return this.gov.inbox(ctx);
+  }
+
+  /** The change log: every action that changed the system, with a unique number, status, source, writer, what changed and the date. */
+  @RequirePermission('repo.read')
+  @Get('change-log')
+  changeLog(@Auth() ctx: AuthCtx, @Query('status') status?: string, @Query('source') source?: string, @Query('q') q?: string, @Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.audit.changeLog(ctx.orgId, { status, source, q, limit: Number(limit), offset: Number(offset) });
   }
 
   @RequirePermission('repo.read')

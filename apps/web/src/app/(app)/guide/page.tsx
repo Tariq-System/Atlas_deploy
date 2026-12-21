@@ -13,7 +13,7 @@ const TERMS: { term: Bi; meaning: Bi; example: Bi }[] = [
   { term: { ar: 'النوع (Type)', en: 'Type' }, meaning: { ar: 'تصنيف العنصر. النوع يحدد الخصائص المطلوبة والعلاقات المسموحة.', en: 'The kind of an object. The type decides which attributes it has and which relationships are allowed.' }, example: { ar: 'مكوّن تطبيقي', en: 'Application component' } },
   { term: { ar: 'العلاقة (Relationship)', en: 'Relationship' }, meaning: { ar: 'خط بين عنصرين له اتجاه ومعنى (يخدم، يحقق، يتدفق إلى…).', en: 'A directed, meaningful line between two objects (serves, realises, flows to…).' }, example: { ar: 'نظام الفوترة ← يحقق ← خدمة إصدار الفواتير', en: 'Billing core system → realises → Invoice issuing service' } },
   { term: { ar: 'الخصائص (Attributes)', en: 'Attributes' }, meaning: { ar: 'حقول تصف العنصر: المالك، دورة الحياة، الأهمية، التكلفة السنوية…', en: 'Fields that describe an object: owner, lifecycle, criticality, annual cost…' }, example: { ar: 'المالك: تقنية المالية', en: 'Owner: Finance IT' } },
-  { term: { ar: 'الطبقة (Layer)', en: 'Layer' }, meaning: { ar: 'مجموعة أنواع متقاربة، ولكل طبقة لون: الدوافع، الاستراتيجية، الأعمال، التطبيقات، البيانات، التقنية، التنفيذ.', en: 'A group of related types, each with its own colour: motivation, strategy, business, application, data, technology, implementation.' }, example: { ar: 'التطبيقات', en: 'Application' } },
+  { term: { ar: 'الطبقة (Layer)', en: 'Layer' }, meaning: { ar: 'مجموعة أنواع متقاربة، ولكل طبقة لون: تجربة المستفيدين، الاستراتيجية، الأعمال، التطبيقات، البيانات، التقنية، الأمان.', en: 'A group of related types, each with its own colour: stakeholder experience, strategy, business, application, data, technology, security.' }, example: { ar: 'التطبيقات', en: 'Application' } },
   { term: { ar: 'دورة الحياة', en: 'Lifecycle' }, meaning: { ar: 'أين العنصر من عمره: مخطط له، قيد التشغيل، قيد الإيقاف، متقاعد.', en: 'Where the object is in its life: planned, active, phasing out, retired.' }, example: { ar: 'قيد الإيقاف التدريجي', en: 'Phasing out' } },
   { term: { ar: 'النموذج الوصفي (Metamodel)', en: 'Metamodel' }, meaning: { ar: 'قواعد «اللغة»: ما الأنواع الموجودة وأي علاقة تجوز بين أي نوعين. هو ما يمنع الفوضى.', en: 'The rules of the language: which types exist and which relation is valid between which types. It prevents mess.' }, example: { ar: 'العملية لا «تستضيف» الخادم', en: 'A process cannot "host" a server' } },
   { term: { ar: 'المنظور (Viewpoint)', en: 'Viewpoint' }, meaning: { ar: 'طريقة لعرض جزء من المستودع لجمهور معين (مثلاً: التطبيقات وتكاملاتها).', en: 'A way to show part of the repository to a given audience (for example applications and integrations).' }, example: { ar: 'تعاون التطبيقات', en: 'Application cooperation' } },
@@ -23,13 +23,13 @@ const TERMS: { term: Bi; meaning: Bi; example: Bi }[] = [
 ];
 
 const LAYERS: { key: string; name: Bi; examples: Bi }[] = [
-  { key: 'motivation', name: { ar: 'الدوافع', en: 'Motivation' }, examples: { ar: 'هدف، مبدأ، متطلب، صاحب مصلحة', en: 'Goal, principle, requirement, stakeholder' } },
+  { key: 'motivation', name: { ar: 'تجربة المستفيدين', en: 'Stakeholder experience' }, examples: { ar: 'رحلة المستفيد، مرحلة الرحلة، صاحب مصلحة، نتيجة، قيمة', en: 'Beneficiary journey, journey stage, stakeholder, outcome, value' } },
   { key: 'strategy', name: { ar: 'الاستراتيجية', en: 'Strategy' }, examples: { ar: 'قدرة، سلسلة قيمة، مسار عمل', en: 'Capability, value stream, course of action' } },
   { key: 'business', name: { ar: 'الأعمال', en: 'Business' }, examples: { ar: 'وحدة تنظيمية، دور، عملية، خدمة أعمال', en: 'Organisation unit, role, process, business service' } },
   { key: 'application', name: { ar: 'التطبيقات', en: 'Application' }, examples: { ar: 'مكوّن تطبيقي، خدمة، واجهة تكامل، كيان بيانات', en: 'Application component, service, interface, data object' } },
   { key: 'data', name: { ar: 'البيانات', en: 'Data' }, examples: { ar: 'كيان بيانات، مخزن بيانات، مجال بيانات', en: 'Data object, data store, data domain' } },
   { key: 'technology', name: { ar: 'التقنية', en: 'Technology' }, examples: { ar: 'خادم، برمجية نظام، شبكة، معدّات، منشأة', en: 'Node, system software, network, equipment, facility' } },
-  { key: 'implementation', name: { ar: 'التنفيذ', en: 'Implementation' }, examples: { ar: 'حزمة عمل، مرحلة، فجوة', en: 'Work package, plateau, gap' } },
+  { key: 'implementation', name: { ar: 'الأمان', en: 'Security' }, examples: { ar: 'تصنيف البيانات، قيد أمني، مبدأ أمني، مخزن بيانات حساس، عقدة', en: 'Data classification, security constraint, security principle, sensitive data store, node' } },
 ];
 
 const CHAIN: { layer: string; name: Bi; type: Bi }[] = [

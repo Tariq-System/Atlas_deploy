@@ -105,7 +105,7 @@ export class ArchitectureService {
            from inventory_requests r join departments d on d.id = r.department_id where r.review_at is not null`,
         )
       ).rows as any[];
-      for (const r of inv) items.push({ year: r.y, kind: 'inventory_review', title: `Service inventory #${r.number} — ${r.deptEn}`, titleAr: `حصر الخدمات #${r.number} — ${r.deptAr}`, href: `/inventory/${r.id}`, note: r.status, date: r.date, due: r.due });
+      for (const r of inv) items.push({ year: r.y, kind: 'inventory_review', title: `Current-state inventory #${r.number} — ${r.deptEn}`, titleAr: `حصر الوضع الراهن #${r.number} — ${r.deptAr}`, href: `/inventory/${r.id}`, note: r.status, date: r.date, due: r.due });
       const now = new Date().getFullYear();
       const years = new Set<number>([now, now + 1, now + 2]);
       for (const i of items) years.add(i.year);

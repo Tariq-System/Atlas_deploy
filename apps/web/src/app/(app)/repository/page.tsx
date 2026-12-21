@@ -25,13 +25,11 @@ export default function RepositoryPage() {
     const sp = useSearchParams();
     const [type, setType] = useState(sp.get('type') ?? '');
     const [status, setStatus] = useState('');
-    const [owner, setOwner] = useState(sp.get('owner') ?? '');
     const [layer, setLayer] = useState(sp.get('layer') ?? '');
     const [unit, setUnit] = useState(sp.get('unit') ?? '');
     const [system, setSystem] = useState(sp.get('linkedTo') ?? '');
     const units = useFetch('/repository/units');
     const systems = useFetch('/repository/objects?type=application_component&limit=500');
-    const owners = useFetch('/repository/owners');
     const [offset, setOffset] = useState(0);
     const [creating, setCreating] = useState(false);
     useEffect(()=>{
@@ -43,6 +41,9 @@ export default function RepositoryPage() {
     }, [
         q
     ]);
+    // the layer comes first: choosing one narrows the types (and their counts) to that layer
+    const shownTypes = layer ? types.filter((x)=>x.layer === layer) : types;
+    const layerCount = (l)=>types.filter((x)=>x.layer === l).reduce((n, x)=>n + (x.objectCount || 0), 0);
     const params = new URLSearchParams({
         limit: String(LIMIT),
         offset: String(offset)
@@ -50,7 +51,6 @@ export default function RepositoryPage() {
     if (debounced) params.set('q', debounced);
     if (type) params.set('type', type);
     if (status) params.set('status', status);
-    if (owner) params.set('owner', owner);
     if (layer) params.set('layer', layer);
     if (unit) params.set('unit', unit);
     if (system) params.set('linkedTo', system);
@@ -89,6 +89,30 @@ export default function RepositoryPage() {
                             })
                     }),
                     /*#__PURE__*/ _jsx(Field, {
+                        label: t('repo.layer'),
+                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
+                                id: id,
+                                className: "field",
+                                value: layer,
+                                onChange: (e)=>{
+                                    setLayer(e.target.value);
+                                    // the type list follows the layer: a type of another layer cannot stay chosen
+                                    if (e.target.value && type && typeLayer(type) !== e.target.value) setType('');
+                                    setOffset(0);
+                                },
+                                children: [
+                                    /*#__PURE__*/ _jsx("option", {
+                                        value: "",
+                                        children: t('common.all')
+                                    }),
+                                    layers.map((l)=>/*#__PURE__*/ _jsx("option", {
+                                            value: l,
+                                            children: t("layer.".concat(l)) + ' (' + layerCount(l) + ')'
+                                        }, l))
+                                ]
+                            })
+                    }),
+                    /*#__PURE__*/ _jsx(Field, {
                         label: t('repo.type'),
                         children: (id)=>/*#__PURE__*/ _jsxs("select", {
                                 id: id,
@@ -103,7 +127,7 @@ export default function RepositoryPage() {
                                         value: "",
                                         children: t('common.all')
                                     }),
-                                    types.map((x)=>/*#__PURE__*/ _jsxs("option", {
+                                    shownTypes.map((x)=>/*#__PURE__*/ _jsxs("option", {
                                             value: x.key,
                                             children: [
                                                 loc(x.nameEn, x.nameAr),
@@ -112,28 +136,6 @@ export default function RepositoryPage() {
                                                 ")"
                                             ]
                                         }, x.key))
-                                ]
-                            })
-                    }),
-                    /*#__PURE__*/ _jsx(Field, {
-                        label: t('repo.layer'),
-                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
-                                id: id,
-                                className: "field",
-                                value: layer,
-                                onChange: (e)=>{
-                                    setLayer(e.target.value);
-                                    setOffset(0);
-                                },
-                                children: [
-                                    /*#__PURE__*/ _jsx("option", {
-                                        value: "",
-                                        children: t('common.all')
-                                    }),
-                                    layers.map((l)=>/*#__PURE__*/ _jsx("option", {
-                                            value: l,
-                                            children: t("layer.".concat(l))
-                                        }, l))
                                 ]
                             })
                     }),
@@ -168,37 +170,6 @@ export default function RepositoryPage() {
                                 children: [
                                     /*#__PURE__*/ _jsx("option", { value: "", children: t('common.all') }),
                                     (systems.data?.rows || []).map((o)=>/*#__PURE__*/ _jsx("option", { value: o.id, children: loc(o.name, o.nameAr) }, o.id))
-                                ]
-                            })
-                    }),
-                    /*#__PURE__*/ _jsx(Field, {
-                        label: t('repo.owner'),
-                        children: (id)=>/*#__PURE__*/ _jsxs("select", {
-                                id: id,
-                                className: "field",
-                                value: owner,
-                                onChange: (e)=>{
-                                    setOwner(e.target.value);
-                                    setOffset(0);
-                                },
-                                children: [
-                                    /*#__PURE__*/ _jsx("option", {
-                                        value: "",
-                                        children: t('common.all')
-                                    }),
-                                    /*#__PURE__*/ _jsx("option", {
-                                        value: "-",
-                                        children: t('repo.noOwner')
-                                    }),
-                                    (owners.data || []).map((o)=>/*#__PURE__*/ _jsxs("option", {
-                                            value: o.owner,
-                                            children: [
-                                                o.owner,
-                                                " (",
-                                                o.n,
-                                                ")"
-                                            ]
-                                        }, o.owner))
                                 ]
                             })
                     }),

@@ -154,8 +154,14 @@ export default function BackupsPage() {
                                             children: fmtDateTime(b.createdAt)
                                         }),
                                         /*#__PURE__*/ _jsx("td", {
-                                            children: /*#__PURE__*/ _jsx(Person, {
+                                            children: b.createdByName ? /*#__PURE__*/ _jsx(Person, {
                                                 name: b.createdByName
+                                            }) : /*#__PURE__*/ _jsxs(_Fragment, {
+                                                children: [
+                                                    t('source.system'),
+                                                    " ",
+                                                    /*#__PURE__*/ _jsx(Badge, { children: t('backup.auto') })
+                                                ]
                                             })
                                         }),
                                         /*#__PURE__*/ _jsx("td", {

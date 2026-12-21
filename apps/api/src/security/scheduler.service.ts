@@ -22,7 +22,7 @@ export interface SchedulerReport {
 /**
  * Scheduled maintenance, running inside the API process:
  *  - signs an audit checkpoint when the chain has grown since the last one,
- *  - creates an encrypted backup and runs its restore test (keeps the newest N backups),
+ *  - creates an encrypted backup and runs its restore test every `backupHours` (12 hours: twice a day, independent of backups made by hand),
  *  - removes expired sessions, finished retry keys and old single sign-on states.
  * Every action is recorded in the audit log as the "system" actor.
  */
@@ -100,7 +100,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
         // backup with restore test, then retention
         if (this.cfg.backupHours > 0) {
           const due = await this.db.tx({ orgId }, async (q) => {
-            const last = (await q.query('select extract(epoch from now() - created_at) as age from backups order by created_at desc limit 1')).rows[0];
+            const last = (await q.query('select extract(epoch from now() - created_at) as age from backups where created_by is null order by created_at desc limit 1')).rows[0];
             return !last || Number(last.age) >= this.cfg.backupHours * 3600;
           });
           if (due) {
@@ -118,9 +118,9 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     return report;
   }
 
-  /** Keep the newest `backupKeep` backups and delete the older files and rows. */
+  /** Keep the newest `backupKeep` automatic backups and delete the older ones; a backup made by hand is never removed by the schedule. */
   private async prune(ctx: AuthCtx): Promise<number> {
-    const old = await this.db.tx({ orgId: ctx.orgId }, async (q) => (await q.query('select id, filename from backups order by created_at desc offset $1', [this.cfg.backupKeep])).rows);
+    const old = await this.db.tx({ orgId: ctx.orgId }, async (q) => (await q.query('select id, filename from backups where created_by is null order by created_at desc offset $1', [this.cfg.backupKeep])).rows);
     for (const b of old) {
       try {
         fs.rmSync(path.join(this.cfg.dataDir, 'backups', path.basename(b.filename)), { force: true });

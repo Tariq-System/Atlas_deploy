@@ -3,7 +3,7 @@ import { AuthCtx, Authenticated } from '../common/auth-context';
 import { Auth } from '../common/decorators';
 import { InventoryService } from './inventory.service';
 
-/** Service inventory (حصر الخدمات). The permissions are checked in the service, because several roles share most of the routes. */
+/** Current-state inventory (حصر الوضع الراهن). The permissions are checked in the service, because several roles share most of the routes. */
 @Controller('inventory')
 export class InventoryController {
   constructor(private readonly inv: InventoryService) {}

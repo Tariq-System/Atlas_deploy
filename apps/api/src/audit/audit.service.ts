@@ -3,6 +3,7 @@ import { badRequest, conflict, notFound } from '../errors';
 import { Actor } from '../common/auth-context';
 import { DbService, Q, json } from '../db/db.service';
 import { CryptoService } from '../security/crypto.service';
+import { describeChange } from './change-record';
 
 export interface AuditEntry {
   action: string;
@@ -56,6 +57,15 @@ export class AuditService {
         actor.ip ?? null,
       ],
     );
+    // the change log: one record for every action that changes the system, written in the same transaction
+    const rec = describeChange(entry, !!actor.userId);
+    if (rec) {
+      await q.query(
+        `insert into change_records(org_id, action, title, title_en, status, source, author_id, author_name, entity_type, entity_id, changes)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)`,
+        [actor.orgId, rec.action, rec.title, rec.titleEn, rec.status, rec.source, actor.userId ?? null, actor.name ?? null, entry.entityType ?? null, entry.entityId ?? null, json(entry.details ?? {})],
+      );
+    }
   }
 
   /** Append an entry in its own transaction (used for failures that must be recorded even if the request rolls back). */
@@ -92,6 +102,33 @@ export class AuditService {
         w.params,
       );
       return { total: total.rows[0].n, rows: rows.rows };
+    });
+  }
+
+  /** The change log: the records of every action that changed the system, newest first. */
+  async changeLog(orgId: string, f: { status?: string; source?: string; q?: string; limit?: number; offset?: number }) {
+    const limit = Math.min(Math.max(f.limit || 25, 1), 100);
+    const offset = Math.max(f.offset || 0, 0);
+    return this.db.tx({ orgId }, async (q) => {
+      const params: any[] = [];
+      const parts = ['true'];
+      const add = (sql: string, v: any) => {
+        params.push(v);
+        parts.push(sql.split('?').join(`$${params.length}`));
+      };
+      if (f.status) add('status = ?', f.status);
+      if (f.source) add('source = ?', f.source);
+      if (f.q) add("(title ilike ? or title_en ilike ? or coalesce(author_name,'') ilike ? or ('CR-' || lpad(number::text, 6, '0')) ilike ?)", `%${f.q}%`);
+      const where = parts.join(' and ');
+      const total = (await q.query(`select count(*)::int as n from change_records where ${where}`, params)).rows[0].n;
+      const rows = (
+        await q.query(
+          `select id, number, action, title, title_en as "titleEn", status, source, author_id as "authorId", author_name as "authorName", entity_type as "entityType", entity_id as "entityId", changes, created_at as "createdAt"
+           from change_records where ${where} order by number desc limit ${limit} offset ${offset}`,
+          params,
+        )
+      ).rows.map((r) => ({ ...r, number: Number(r.number), code: `CR-${String(r.number).padStart(6, '0')}` }));
+      return { total, rows };
     });
   }
 

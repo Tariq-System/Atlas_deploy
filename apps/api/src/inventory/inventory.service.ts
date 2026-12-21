@@ -55,7 +55,7 @@ const SEARCH_TYPES: Record<string, string[]> = {
 const lower = (v: unknown) => String(v ?? '').toLowerCase();
 
 /**
- * Service inventory (حصر الخدمات). The office asks a department manager to inventory one kind of architecture (data, beneficiary
+ * Current-state inventory (حصر الوضع الراهن). The office asks a department manager to inventory one kind of architecture (data, beneficiary
  * experience or applications). What the manager enters is staging data; nothing reaches the repository before a reviewer approves, and
  * then everything is written in one transaction through the same repository operations that the rest of the platform uses.
  */

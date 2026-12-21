@@ -4,6 +4,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { Fragment, Suspense, useEffect, useState } from 'react';
 import { ObjectFormDialog } from '@/components/ObjectForm';
 import { MetricDetail } from '@/components/MetricDetail';
+import { ViewpointGaps } from '@/components/ViewpointGaps';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, Metric, PageHead, Tabs, useErrorToast, useToast } from '@/components/ui';
 import { LayerBadge, TypeBadge } from '@/components/common';
@@ -943,6 +944,7 @@ function RelationshipTypeDialog(param) {
 }
 /* --------------------------------------------------------------- viewpoints */ function ViewpointsTab() {
     const [det, setDet] = useState(null);
+    const [showGaps, setShowGaps] = useState(true);
     var _list_data, _list_data1;
     const { t, loc, fmtNumber } = useI18n();
     const { typeName } = useCatalog();
@@ -981,13 +983,14 @@ function RelationshipTypeDialog(param) {
                     }),
                     /*#__PURE__*/ _jsx(Metric, {
                         label: t('mm.vpGaps'),
-                        onClick: ()=>setDet('gaps'),
+                        onClick: ()=>setShowGaps((v)=>!v),
                         value: fmtNumber(((_list_data_length1 = (_list_data1 = list.data) === null || _list_data1 === void 0 ? void 0 : _list_data1.length) !== null && _list_data_length1 !== void 0 ? _list_data_length1 : 0) - covered),
                         tone: "warning",
                         hint: t('mm.vpGapsHint')
                     })
                 ]
             }),
+            showGaps ? /*#__PURE__*/ _jsx(ViewpointGaps, { onClose: ()=>setShowGaps(false), onChanged: ()=>list.reload() }) : null,
             /*#__PURE__*/ _jsxs("div", {
                 className: "filter-bar",
                 role: "search",
@@ -1026,6 +1029,7 @@ function RelationshipTypeDialog(param) {
                                 ]
                             })
                     }),
+                    covered < ((_list_data_length = (_list_data = list.data) === null || _list_data === void 0 ? void 0 : _list_data.length) !== null && _list_data_length !== void 0 ? _list_data_length : 0) ? /*#__PURE__*/ _jsxs(Button, { variant: "primary", "aria-expanded": showGaps, onClick: ()=>setShowGaps((v)=>!v), children: [ /*#__PURE__*/ _jsx(Icon, { name: "flow" }), " ", t('mm.gapsOpen') ] }) : null,
                     can('metamodel.manage') ? /*#__PURE__*/ _jsxs(Button, { variant: "primary", onClick: ()=>setGroup({ kind: 'viewpoint' }), children: [ /*#__PURE__*/ _jsx(Icon, { name: "plus" }), " ", t('mm.newViewpoint') ] }) : null
                 ]
             }),

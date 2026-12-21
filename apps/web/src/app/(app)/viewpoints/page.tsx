@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react';
 import { Badge, Empty, ErrorBox, Field, Loading, PageHead, Tabs } from '@/components/ui';
 import { LayerBadge, TypeBadge } from '@/components/common';
 import { useFetch } from '@/lib/api';
-import { useMe } from '@/lib/me';
 import { useI18n } from '@/i18n';
 
 const ORIGINS = ['archimate', 'togaf', 'nora', 'custom'];
@@ -123,7 +122,6 @@ function DefinitionModel() {
 
 function ViewpointCatalog() {
   const { t, loc, fmtNumber } = useI18n();
-  const { can } = useMe();
   const list = useFetch('/metamodel/viewpoints');
   const [q, setQ] = useState('');
   const [origin, setOrigin] = useState('');
@@ -361,11 +359,6 @@ function ViewpointCatalog() {
                       <Link className="bunyan-btn" href="/metamodel">
                         {t('vpc.inMetamodel')}
                       </Link>
-                      {can('diagram.write') ? (
-                        <Link className="bunyan-btn" data-variant="primary" href={`/diagrams?viewpoint=${encodeURIComponent(v.key)}`}>
-                          {t('vpc.newDiagram')}
-                        </Link>
-                      ) : null}
                     </footer>
                   </article>
                 ))}

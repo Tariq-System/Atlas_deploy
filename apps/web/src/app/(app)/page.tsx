@@ -75,7 +75,7 @@ function CommandCentre() {
                                 value: fmtNumber((_stats_data_withoutOwner = (_stats_data4 = stats.data) === null || _stats_data4 === void 0 ? void 0 : _stats_data4.withoutOwner) !== null && _stats_data_withoutOwner !== void 0 ? _stats_data_withoutOwner : 0),
                                 hint: t('dash.withoutOwnerHint'),
                                 tone: ((_stats_data_withoutOwner1 = (_stats_data5 = stats.data) === null || _stats_data5 === void 0 ? void 0 : _stats_data5.withoutOwner) !== null && _stats_data_withoutOwner1 !== void 0 ? _stats_data_withoutOwner1 : 0) > 0 ? 'warning' : 'success',
-                                href: "/repository?owner=-"
+                                href: "/repository/quality"
                             })
                         ]
                     })

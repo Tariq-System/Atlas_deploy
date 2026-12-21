@@ -38,6 +38,7 @@ import { LicensesService } from './licenses/licenses.service';
 import { HealthController } from './health.controller';
 import { MetamodelController } from './metamodel/metamodel.controller';
 import { MetamodelService } from './metamodel/metamodel.service';
+import { GapFixService } from './metamodel/gap-fix.service';
 import { NotificationsService } from './notifications/notifications.service';
 import { RepositoryOps } from './repository/repository-ops';
 import { RepositoryController } from './repository/repository.controller';
@@ -91,6 +92,7 @@ export function buildModule(config: AppConfig = loadConfig()) {
       AuthService,
       SsoService,
       MetamodelService,
+      GapFixService,
       RepositoryOps,
       NotificationsService,
       GovernanceService,

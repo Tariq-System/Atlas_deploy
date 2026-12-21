@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 
 /**
  * Budget and spending as a dashboard: where the money goes, year by year, a map of the units, the ranking down the
- * hierarchy, and the months. Same figures, filters and reports as before; every chart has its table next to it.
+ * hierarchy. Same figures, filters and reports as before; every chart has its table next to it.
  */
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : part > 0 ? 100 : 0);
@@ -86,19 +86,15 @@ export function BudgetDashboard() {
   const now = new Date().getFullYear();
   const [range, setRange] = useState(defaultRange());
   const [year, setYear] = useState(String(now));
-  const [dept, setDept] = useState('');
   const [openRows, setOpenRows] = useState<Set<string>>(new Set());
   const [pickedYear, setPickedYear] = useState<number | null>(null);
-  const [pickedMonth, setPickedMonth] = useState<number | null>(null);
   const period = useFetch(`/budget/period?from=${range.from}&to=${range.to}`);
   const detailYear = Number(year) >= range.from && Number(year) <= range.to ? year : String(range.from);
   const overview = useFetch(`/budget/overview?year=${detailYear}`);
-  const timeline = useFetch(`/budget/timeline?year=${detailYear}${dept ? `&department=${dept}` : ''}`);
   const q = `from=${range.from}&to=${range.to}`;
   const totals = overview.data?.totals;
   const periodTotals = period.data?.totals;
   const yearsInRange = Array.from({ length: range.to - range.from + 1 }, (_, i) => range.from + i);
-  const monthName = (m: number, style = 'long') => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { month: style as any }).format(new Date(2000, m - 1, 1));
 
   // the units as a tree (the corporation on top, when there is one)
   const { roots, kids } = useMemo(() => {
@@ -137,12 +133,7 @@ export function BudgetDashboard() {
 
   const yearsMax = Math.max(1, ...(period.data?.years ?? []).map((y: any) => Math.max(y.budget, y.committed, y.spent)));
   const yInfo = (period.data?.years ?? []).find((y: any) => y.year === (pickedYear ?? Number(detailYear)));
-  const months = timeline.data?.months ?? [];
-  const maxMonth = Math.max(1, ...months.map((m: any) => m.spent));
-  const maxCum = Math.max(1, ...months.map((m: any) => m.cumulative));
   const ready = useReady();
-  const mInfo = months.find((m: any) => m.month === pickedMonth);
-  const linePath = months.map((m: any, i: number) => `${i === 0 ? 'M' : 'L'}${(i + 0.5) * (100 / 12)},${100 - (m.cumulative / maxCum) * 92}`).join(' ');
 
   return (
     <div className="bd">
@@ -370,99 +361,6 @@ export function BudgetDashboard() {
           </>
         )
       ) : null}
-
-      {/* by month */}
-      <section className="bd-panel">
-        <header>
-          <div>
-            <h2>{t('budget.timeline')}</h2>
-            <p>{t('bd.monthsHint')}</p>
-          </div>
-          <div className="bd-controls bd-controls-tight">
-            <Field label={t('req.department')}>
-              {(id) => (
-                <select id={id} className="field" value={dept} onChange={(e) => setDept(e.target.value)}>
-                  <option value="">{t('budget.totals')}</option>
-                  {(period.data?.departments ?? []).map((r: any) => (
-                    <option key={r.id} value={r.id}>
-                      {loc(r.nameEn, r.nameAr)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          </div>
-        </header>
-        <ErrorBox error={timeline.error} onRetry={timeline.reload} />
-        {timeline.data && timeline.data.spent === 0 ? <Empty>{t('budget.empty')}</Empty> : null}
-        {timeline.data && timeline.data.spent > 0 ? (
-          <>
-            <div className="bd-months">
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="bd-months-line" aria-hidden="true">
-                <path d={linePath} />
-              </svg>
-              {months.map((m: any, i: number) => (
-                <button
-                  key={m.month}
-                  type="button"
-                  className="bd-month"
-                  data-on={pickedMonth === m.month ? '1' : undefined}
-                  onMouseEnter={() => setPickedMonth(m.month)}
-                  onMouseLeave={() => setPickedMonth(null)}
-                  onFocus={() => setPickedMonth(m.month)}
-                  onBlur={() => setPickedMonth(null)}
-                  aria-label={`${monthName(m.month)}: ${full(m.spent)}`}
-                >
-                  <span className="bd-month-col">
-                    <span style={{ height: ready ? `${(m.spent / maxMonth) * 100}%` : '0%', transitionDelay: `${i * 50}ms` }} />
-                  </span>
-                  <small>{monthName(m.month, 'short')}</small>
-                </button>
-              ))}
-            </div>
-            <div className="bd-yinfo" aria-live="polite">
-              {mInfo ? (
-                <>
-                  <strong>{monthName(mInfo.month)}</strong>
-                  <span>{t('budget.payments')}: {fmtNumber(mInfo.payments)}</span>
-                  <span>{t('budget.spent')}: {full(mInfo.spent)}</span>
-                  <span>{t('budget.cumulative')}: {full(mInfo.cumulative)}</span>
-                </>
-              ) : (
-                <span className="muted">
-                  {t('budget.spent')}: <b>{short(timeline.data.spent)}</b> · {t('bd.monthsKey')}
-                </span>
-              )}
-            </div>
-            <details className="bd-table">
-              <summary>{t('bd.showTable')}</summary>
-              <div className="table-scroll">
-                <table className="data-table">
-                  <caption className="sr-only">{t('budget.timeline')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('budget.month')}</th>
-                      <th scope="col">{t('budget.payments')}</th>
-                      <th scope="col">{t('budget.spent')}</th>
-                      <th scope="col">{t('budget.cumulative')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {months.map((m: any) => (
-                      <tr key={m.month}>
-                        <td>{monthName(m.month)}</td>
-                        <td>{m.payments ? fmtNumber(m.payments) : <span className="muted">—</span>}</td>
-                        <td>{m.spent ? fmtNumber(m.spent) : <span className="muted">—</span>}</td>
-                        <td>{fmtNumber(m.cumulative)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          </>
-        ) : null}
-      </section>
     </div>
   );
 }

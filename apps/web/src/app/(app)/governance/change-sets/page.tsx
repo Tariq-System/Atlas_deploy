@@ -4,7 +4,8 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, Pager, useErrorToast } from '@/components/ui';
+import { Button, Dialog, Empty, ErrorBox, Field, Icon, Loading, PageHead, Pager, Tabs, useErrorToast } from '@/components/ui';
+import { ChangeLog } from '@/components/ChangeLog';
 import { Person, SourceBadge, StateBadge } from '@/components/common';
 import { api, useFetch } from '@/lib/api';
 import { useMe } from '@/lib/me';
@@ -21,7 +22,7 @@ const STATES = [
     'rejected',
     'withdrawn'
 ];
-export default function ChangeSetsPage() {
+function ChangeSetsList() {
     const { t, fmtDateTime } = useI18n();
     const { can } = useMe();
     const router = useRouter();
@@ -291,6 +292,26 @@ export default function ChangeSetsPage() {
                     ]
                 })
             }) : null
+        ]
+    });
+}
+
+/** Two views: the change sets (proposals that are reviewed and applied) and the change log (every action that changed the system). */
+export default function ChangeSetsPage() {
+    const { t } = useI18n();
+    const [tab, setTab] = useState('sets');
+    return /*#__PURE__*/ _jsxs(_Fragment, {
+        children: [
+            /*#__PURE__*/ _jsx(Tabs, {
+                label: t('cs.title'),
+                value: tab,
+                onChange: setTab,
+                tabs: [
+                    { key: 'sets', label: t('cs.title') },
+                    { key: 'log', label: t('cl.title') }
+                ]
+            }),
+            tab === 'sets' ? /*#__PURE__*/ _jsx(ChangeSetsList, {}) : /*#__PURE__*/ _jsx(ChangeLog, {})
         ]
     });
 }

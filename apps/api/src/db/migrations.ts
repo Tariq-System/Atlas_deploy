@@ -43,7 +43,7 @@ const BASE_TENANT_TABLES = [
 const DEPARTMENT_TABLES = ['departments', 'project_requests', 'request_events'] as const;
 
 /** Every table that holds organization data. */
-export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates', 'decisions', 'decision_elements', 'decision_approvals', 'decision_events', 'audit_checkpoint_retirements', 'smart_proposals', 'inventory_requests', 'inventory_items', 'inventory_events'] as const;
+export const TENANT_TABLES = [...BASE_TENANT_TABLES, ...DEPARTMENT_TABLES, 'department_budgets', 'request_allocations', 'project_expenses', 'licenses', 'department_delegates', 'decisions', 'decision_elements', 'decision_approvals', 'decision_events', 'audit_checkpoint_retirements', 'smart_proposals', 'inventory_requests', 'inventory_items', 'inventory_events', 'change_records'] as const;
 
 /** Append-only tables: the application role may only read and insert. */
 export const APPEND_ONLY_TABLES = ['audit_log'] as const;
@@ -926,7 +926,7 @@ create index change_sets_diagram_idx on change_sets(diagram_id) where diagram_id
 `;
 
 /**
- * Service inventory (حصر الخدمات): a request from the enterprise architecture office to a department manager, the records the manager
+ * Current-state inventory (حصر الوضع الراهن): a request from the enterprise architecture office to a department manager, the records the manager
  * enters (staging, not yet architecture), and the events of the request. What is approved is applied to the repository in one transaction.
  */
 const serviceInventory = `
@@ -1033,6 +1033,32 @@ update diagrams d set content = jsonb_set(jsonb_set(d.content, '{nodes}', coales
 where jsonb_typeof(d.content->'nodes') = 'array' and jsonb_typeof(d.content->'edges') = 'array';
 `;
 
+/** The change log: one record, with a unique number, for every action that changes the system (written with the audit entry). */
+const changeRecords = `
+create table change_records (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs(id),
+  number bigint generated always as identity,
+  action text not null,
+  title text not null,
+  title_en text not null,
+  status text not null check (status in ('applied','pending','failed','denied')),
+  source text not null check (source in ('user','ai','import','questionnaire','system')),
+  author_id uuid,
+  author_name text,
+  entity_type text,
+  entity_id text,
+  changes jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create unique index change_records_number_idx on change_records(number);
+create index change_records_org_idx on change_records(org_id, created_at desc);
+alter table change_records enable row level security;
+create policy tenant_isolation on change_records using (org_id = app_org()) with check (org_id = app_org());
+grant select, insert on change_records to bunyan_app;
+grant usage, select on all sequences in schema public to bunyan_app;
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'core_identity', sql: core },
   { version: 2, name: 'metamodel_repository', sql: metamodelRepo },
@@ -1063,4 +1089,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 27, name: 'inventory_code', sql: inventoryCode },
   { version: 28, name: 'relationship_type_index', sql: relationshipTypeIndex },
   { version: 29, name: 'clean_dangling_references', sql: cleanDanglingReferences },
+  { version: 30, name: 'change_records', sql: changeRecords },
 ];
