@@ -47,6 +47,9 @@ beforeAll(async () => {
                         { candidate: 99, direction: 'forward', relation: 'serving', why: 'No such candidate.' },
                         { candidate: 1, direction: 'forward', relation: 'not_a_relation', why: 'The metamodel does not know it.' },
                       ],
+                      description: 'The application that serves the lone help process for its users.',
+                      name: 'A renamed app',
+                      owner: 999,
                     })
                   : mode === 'badhelp'
                     ? 'sorry, no json here'
@@ -205,8 +208,15 @@ describe('POST /assistant/element-help', () => {
     expect(r.body.element.id).toBe(lone.id);
     expect(r.body.flags).toEqual(expect.arrayContaining(['isolated', 'noDescription']));
     expect(r.body.aiState).toBe('ok');
-    expect(r.body.ai.model).toBe('test-model');
+    // the model is never named to the person
+    expect(r.body.ai.model).toBeUndefined();
+    expect(JSON.stringify(r.body)).not.toContain('test-model');
     expect(r.body.ai.steps.length).toBe(2);
+    // fixes offered for approval: a description for the empty one; no rename (the name breaks no rule) and no unknown department
+    expect(r.body.fix.description).toContain('lone help process');
+    expect(r.body.fix.name).toBeUndefined();
+    expect(r.body.fix.owner).toBeUndefined();
+    expect(r.body.element.version).toBeGreaterThan(0);
     // the candidate that does not exist and the relation the metamodel does not know are dropped
     for (const l of r.body.ai.links) {
       expect(l.target.id).not.toBe(lone.id);

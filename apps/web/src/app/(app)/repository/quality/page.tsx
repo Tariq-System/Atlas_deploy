@@ -305,7 +305,7 @@ export default function QualityPage() {
             </div>
           )}
           <Pager total={shown.length} offset={offset} limit={PAGE} onChange={setOffset} />
-          {help ? <ElementHelp element={help} flags={help.flags} missing={help.missing} attrName={attrName} onClose={() => setHelp(null)} /> : null}
+          {help ? <ElementHelp element={help} flags={help.flags} missing={help.missing} attrName={attrName} onClose={() => setHelp(null)} onFixed={res.reload} /> : null}
         </section>
       )}
 

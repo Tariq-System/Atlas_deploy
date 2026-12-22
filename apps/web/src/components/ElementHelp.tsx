@@ -2,21 +2,28 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Badge, Dialog, Loading } from '@/components/ui';
+import { Badge, Button, Dialog, Loading, useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { useMe } from '@/lib/me';
 import { errorMessage, useI18n } from '@/i18n';
 
-/** Why the quality check flags this, and what to do about it. Shown at once, before the model answers. */
+/** Why the quality check flags this, and what to do about it. Shown at once, before the AI answers. */
 const FIXABLE = ['isolated', 'noOwner', 'ownerNotLinked', 'noDescription', 'stale', 'namingRule'];
 
 /**
- * Help for the problems of one element of the quality page: the plain steps for each problem (always), then, from the language model,
- * a summary, the steps in order and the elements it could be linked to. Every proposed link was checked against the metamodel by the server.
- * Nothing is saved: the person opens the element and does it.
+ * Help for the problems of one element of the quality page: the plain steps for each problem (always), then, from the AI,
+ * a summary, the steps in order, the elements it could be linked to and the fixes it proposes. Every proposed link was checked
+ * against the metamodel by the server. Nothing is saved until the person ticks the fixes and approves them; they are then saved
+ * through the usual repository writes, so a governed edit goes to a change set for approval like any other.
  */
-export function ElementHelp({ element, flags, missing, attrName, onClose }) {
+export function ElementHelp({ element, flags, missing, attrName, onClose, onFixed }) {
   const { t, locale, loc } = useI18n();
+  const { can } = useMe();
+  const { toast } = useToast();
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  const [picked, setPicked] = useState({});
+  const [applying, setApplying] = useState(false);
+  const [results, setResults] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -33,6 +40,58 @@ export function ElementHelp({ element, flags, missing, attrName, onClose }) {
   const { loading, data, error } = state;
   const ai = data?.ai;
   const problems = flags.filter((f) => FIXABLE.includes(f));
+
+  // every fix the person can approve: the edits of the element itself, then each proposed relationship
+  const fix = data?.fix ?? {};
+  const fixes = [];
+  if (fix.name) fixes.push({ key: 'name', label: t('qh.fix.do.name'), detail: fix.name });
+  if (fix.description) fixes.push({ key: 'description', label: t('qh.fix.do.description'), detail: fix.description });
+  if (fix.owner) fixes.push({ key: 'owner', label: t('qh.fix.do.owner'), detail: loc(fix.owner.name, fix.owner.nameAr) });
+  for (const l of flags.includes('isolated') ? ai?.links ?? [] : []) {
+    const other = loc(l.target.name, l.target.nameAr);
+    const [from, to] = l.direction === 'forward' ? [name, other] : [other, name];
+    fixes.push({ key: `link:${l.target.id}:${l.direction}:${l.relation}`, label: t('qh.fix.do.link'), detail: `${from} «${t(`rel.${l.relation}`)}» ${to}`, link: l });
+  }
+  const isPicked = (k) => picked[k] !== false; // ticked unless the person unticks it
+  const chosen = fixes.filter((f) => isPicked(f.key));
+  const canFix = can('repo.write') && data?.element?.version !== undefined;
+
+  async function apply() {
+    if (!chosen.length) return;
+    setApplying(true);
+    const out = [];
+    const el = data.element;
+    // one edit of the element for its name, description and owner together
+    const payload = {};
+    if (chosen.some((f) => f.key === 'name')) payload.name = fix.name;
+    if (chosen.some((f) => f.key === 'description')) payload.description = fix.description;
+    if (chosen.some((f) => f.key === 'owner')) payload.attributes = { ...(el.attributes ?? {}), owner: fix.owner.value };
+    if (Object.keys(payload).length) {
+      try {
+        const r = await api(`/repository/objects/${el.id}`, { method: 'PUT', body: { ...payload, baseVersion: el.version } });
+        out.push({ key: 'edit', label: t('qh.fix.done.edit'), state: r?.routed ? 'routed' : 'ok', number: r?.number });
+      } catch (e) {
+        out.push({ key: 'edit', label: t('qh.fix.done.edit'), state: 'error', message: errorMessage(t, e?.code, e?.params) });
+      }
+    }
+    for (const f of chosen.filter((x) => x.link)) {
+      const l = f.link;
+      const [sourceId, targetId] = l.direction === 'forward' ? [el.id, l.target.id] : [l.target.id, el.id];
+      try {
+        const r = await api('/repository/relationships', { method: 'POST', body: { relation: l.relation, sourceId, targetId } });
+        out.push({ key: f.key, label: f.detail, state: r?.routed ? 'routed' : 'ok', number: r?.number });
+      } catch (e) {
+        out.push({ key: f.key, label: f.detail, state: 'error', message: errorMessage(t, e?.code, e?.params) });
+      }
+    }
+    setResults(out);
+    setApplying(false);
+    const good = out.filter((x) => x.state !== 'error').length;
+    if (good) {
+      toast(t('qh.fix.toast', { n: good }));
+      onFixed?.();
+    }
+  }
 
   return (
     <Dialog wide title={t('qh.title', { name })} onClose={onClose}>
@@ -108,10 +167,47 @@ export function ElementHelp({ element, flags, missing, attrName, onClose }) {
                   )}
                 </>
               ) : null}
-              <p className="small qh-note">{t('qh.ai.note', { model: ai.model })}</p>
+              <p className="small qh-note">{t('qh.ai.note')}</p>
             </>
           ) : null}
         </section>
+
+        {!loading && fixes.length ? (
+          <section className="qh-fix" aria-label={t('qh.fix.title')}>
+            <h3>{t('qh.fix.title')}</h3>
+            <p className="small">{t('qh.fix.hint')}</p>
+            <ul className="qh-fix-list">
+              {fixes.map((f) => (
+                <li key={f.key}>
+                  <label>
+                    <input type="checkbox" checked={isPicked(f.key)} disabled={applying || !!results} onChange={(e) => setPicked((p) => ({ ...p, [f.key]: e.target.checked }))} />
+                    <span>
+                      <strong>{f.label}</strong>
+                      <span className="small qh-fix-detail">{f.detail}</span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {results ? (
+              <ul className="qh-fix-results" role="status">
+                {results.map((r) => (
+                  <li key={r.key} data-state={r.state}>
+                    <strong>{r.label}</strong>: {r.state === 'ok' ? t('qh.fix.state.ok') : r.state === 'routed' ? t('repo.sentForApproval', { number: r.number ?? '' }) : r.message}
+                  </li>
+                ))}
+              </ul>
+            ) : canFix ? (
+              <div className="row">
+                <Button variant="primary" onClick={apply} disabled={applying || !chosen.length}>
+                  {applying ? t('qh.fix.applying') : t('qh.fix.apply', { n: chosen.length })}
+                </Button>
+              </div>
+            ) : (
+              <p className="small">{t('qh.fix.noWrite')}</p>
+            )}
+          </section>
+        ) : null}
       </div>
     </Dialog>
   );
